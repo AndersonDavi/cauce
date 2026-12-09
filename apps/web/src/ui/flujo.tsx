@@ -5,6 +5,8 @@
 // - Cada tanto, un pulso de emergencia sacude una zona.
 // - Detrás del texto (selector `calma`) las partículas se desvanecen con un borde difuminado, para que se lea.
 // Canvas puro, sin dependencias. Con "reducir movimiento" se dibuja una sola vez y queda quieto.
+// Calidad adaptativa: en equipos modestos arranca con menos partículas; si los cuadros se ponen lentos, quita
+// partículas por tandas y, si ni así alcanza, deja la imagen quieta para no frenar la página.
 
 import { useEffect, useRef } from "react";
 
@@ -53,6 +55,20 @@ const elegir = <T,>(v: T[]): T => v[Math.floor(Math.random() * v.length)]!;
 
 /** Opacidad mínima de una partícula justo detrás del texto, y ancho (px CSS) del difuminado alrededor. */
 const CALMA_MIN = 0.1;
+
+/** Fracción de partículas para arrancar según el equipo (núcleos, memoria, ahorro de datos). */
+function presupuestoInicial(): number {
+  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  let f = 1;
+  if ((nav.hardwareConcurrency ?? 8) <= 4) f *= 0.6;
+  if ((nav.deviceMemory ?? 8) <= 4) f *= 0.7;
+  if (nav.connection?.saveData) f *= 0.5;
+  return f;
+}
+
+/** Duración media de cuadro (ms) por encima de la cual se reduce la carga (~45 cuadros por segundo). */
+const CUADRO_LENTO = 22;
+const MIN_PARTICULAS = 300;
 const CALMA_BORDE = 70;
 
 export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
@@ -75,6 +91,7 @@ export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
     let particulas: Particula[] = [];
     const ondas: Onda[] = [];
     const raton = { x: -1e9, y: -1e9, activo: false };
+    let calidad = presupuestoInicial();
     let zonasCalma: { izq: number; arr: number; der: number; aba: number }[] = [];
 
     // Rectángulos de los elementos de texto en coordenadas del lienzo.
@@ -139,7 +156,7 @@ export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
       ctx.fillStyle = "#09090b";
       ctx.fillRect(0, 0, ancho, alto);
       ctx.lineCap = "round";
-      const n = Math.min(2400, Math.floor(((r.width * r.height) / 600) * densidad));
+      const n = Math.max(MIN_PARTICULAS, Math.min(2400, Math.floor(((r.width * r.height) / 600) * densidad * calidad)));
       particulas = Array.from({ length: n }, nueva);
       medirCalma();
     };
@@ -301,8 +318,36 @@ export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
         addEventListener("pointerdown", tocar);
         document.addEventListener("pointerleave", salir);
       }
-      const bucle = () => {
+      // Mide la duración media de cada tanda de 60 cuadros (salvo la primera, de calentamiento).
+      let previo = 0;
+      let suma = 0;
+      let conteo = 0;
+      let tandas = 0;
+      let lentasAlMinimo = 0;
+      const bucle = (ahora: number) => {
         paso();
+        if (previo) {
+          const dt = ahora - previo;
+          // Saltos largos (pestaña oculta, depurador) no cuentan.
+          if (dt < 250) {
+            suma += dt;
+            conteo++;
+          }
+        }
+        previo = ahora;
+        if (conteo === 60) {
+          const media = suma / conteo;
+          suma = 0;
+          conteo = 0;
+          if (++tandas > 1 && media > CUADRO_LENTO) {
+            if (particulas.length > MIN_PARTICULAS) {
+              calidad *= 0.7;
+              particulas.length = Math.max(MIN_PARTICULAS, Math.floor(particulas.length * 0.7));
+            } else if (++lentasAlMinimo >= 2) {
+              return; // ni con el mínimo alcanza: queda la última imagen, quieta
+            }
+          }
+        }
         cuadro = requestAnimationFrame(bucle);
       };
       cuadro = requestAnimationFrame(bucle);
