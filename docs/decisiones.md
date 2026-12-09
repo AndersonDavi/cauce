@@ -4,6 +4,10 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
 
 ## 2026-12-09
 
+- **El almacén en Postgres usa TypeORM con migraciones.** Es lo que espera encontrar quien conoce NestJS y deja el
+  esquema versionado. Las entidades van con `EntitySchema` (sin decoradores, que necesitan metadatos que `tsx` no
+  emite) y nunca con `synchronize`: cada cambio es una migración. Las geometrías se guardan como GeoJSON en columnas
+  `geometry` de PostGIS, que TypeORM escribe con `ST_GeomFromGeoJSON`.
 - **La API se hace con NestJS, no con Hono ni Fastify.** Da una estructura conocida (módulos, controladores,
   servicios, guards) que un equipo público acostumbrado a Spring o .NET puede heredar, y trae OpenAPI casi gratis
   (`/api/v1/docs`). Corre con `tsx`, sin compilar, como el resto del monorepo; a cambio la inyección de dependencias es

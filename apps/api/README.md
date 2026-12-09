@@ -4,7 +4,8 @@ Back de Cauce: cargas de CSV o XLSX con limpieza y reporte de calidad, versiones
 oficial con `@cauce/motor`, plan y aprobación, alertas por lluvia, notificaciones, auditoría y redacción con IA local
 (QVAC).
 
-Stack: Node 24, TypeScript, NestJS 12 (sobre Express) y Postgres con PostGIS. Rutas y tipos en `@cauce/contrato`.
+Stack: Node 24, TypeScript, NestJS 12 (sobre Express), TypeORM 1.1 y Postgres con PostGIS. Rutas y tipos en
+`@cauce/contrato`.
 
 ## Correr en local
 
@@ -80,10 +81,26 @@ test/                    tests con Vitest y supertest (test/ayudas.ts arma una A
 ## Almacén
 
 - `ALMACEN=memoria`: todo en el proceso. Para desarrollo y tests; se pierde al reiniciar.
-- `ALMACEN=postgres`: tablas `cargas` (cada versión con su reporte y sus datos en JSONB; no se modifican ni se borran)
-  y `parametros_modelo`. Además, los puntos de cada versión de inmuebles y las geometrías de zonas quedan en
-  `inmuebles_geo` y `zonas_geo` (EPSG:4326, índice GiST), listas para consultas espaciales o para abrirlas en QGIS.
-  El esquema se crea solo al arrancar.
+- `ALMACEN=postgres`: TypeORM sobre Postgres con PostGIS. Tablas `cargas` (cada versión con su reporte y sus datos
+  en JSONB; no se modifican ni se borran) y `parametros_modelo`. Además, los puntos de cada versión de inmuebles y las
+  geometrías de zonas quedan en `inmuebles_geo` y `zonas_geo` (EPSG:4326, índice GiST), listas para consultas
+  espaciales o para abrirlas en QGIS.
+
+En `src/almacen/postgres/`:
+
+```
+entidades.ts         entidades de TypeORM (EntitySchema; los tipos de cada fila en postgres.tipos.ts)
+fuente.ts            DataSource: conexión, entidades y migraciones
+migraciones/         cambios al esquema; corren solos al arrancar, con un candado para un solo proceso a la vez
+almacen.postgres.ts  la interfaz Almacen con repositorios de TypeORM
+```
+
+- Las entidades se declaran con `EntitySchema` y no con clases decoradas: `tsx` no emite los metadatos de tipos que
+  piden los decoradores, y así los tipos del contrato no se redefinen como clases.
+- Nunca se usa `synchronize`: un cambio en `entidades.ts` va con una migración nueva en `migraciones/` (se agrega al
+  final de `MIGRACIONES` en `fuente.ts`). El test del almacén falla si las entidades y la base no coinciden.
+- Para generar el SQL de una migración, compara las entidades con una base al día:
+  `driver.createSchemaBuilder().log()` devuelve las consultas que faltan, igual que `typeorm migration:generate`.
 
 Los tests del almacén corren contra Postgres si existe `DATABASE_URL_PRUEBA`; si no, solo contra memoria.
 
