@@ -4,6 +4,36 @@ Back de Cauce: cargas de CSV o XLSX con limpieza y reporte de calidad, versiones
 oficial con `@cauce/motor`, plan y aprobación, alertas por lluvia, notificaciones, auditoría y redacción con IA local
 (QVAC).
 
-Stack: Node 24, TypeScript, Hono o Fastify, Drizzle, Postgres con PostGIS. Rutas y tipos en `@cauce/contrato`.
+Stack: Node 24, TypeScript, NestJS 12 (sobre Express) y Postgres con PostGIS. Rutas y tipos en `@cauce/contrato`.
 
-Secretos solo por variables de entorno (`.env`, nunca en el repo); `.env.example` lista los nombres.
+## Correr en local
+
+```bash
+npm install
+npm run dev:api      # API en http://127.0.0.1:8787/api/v1 (almacén en memoria)
+npm test             # incluye los tests de la API (apps/api/test)
+```
+
+- Estado: `GET /api/v1/salud`.
+- Documentación OpenAPI: `http://127.0.0.1:8787/api/v1/docs` (JSON en `/api/v1/docs.json`).
+- El front en modo real (`VITE_API=real`) llega a la API por el proxy de Vite.
+
+## Cómo está armado
+
+```
+src/main.ts          arranque
+src/app.ts           arma la aplicación (prefijo, errores, OpenAPI); la usan el arranque y los tests
+src/config.ts        variables de entorno
+src/comun/           piezas transversales (formato de errores)
+src/<módulo>/        un módulo de NestJS por grupo de rutas: controller (HTTP) y service (caso de uso)
+test/                tests con Vitest y supertest
+```
+
+- El código corre con `tsx`, sin paso de compilación, igual que el resto del monorepo. Por eso la inyección de
+  dependencias es siempre explícita: `constructor(@Inject(Servicio) private readonly servicio: Servicio)`.
+- Los errores salen como `{ "error": "mensaje en español" }`. Para un error propio se lanza `ErrorApi(estado, mensaje)`.
+- El cálculo no se reimplementa: sale de `@cauce/motor`.
+
+## Variables de entorno
+
+Secretos solo por variables de entorno (`.env`, nunca en el repo). `.env.example` lista los nombres.
