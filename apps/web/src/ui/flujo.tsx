@@ -3,6 +3,7 @@
 //   la tierra cae acelerando como un deslizamiento y el fuego sube como brasas que se apagan.
 // - El mouse revuelve las partículas cercanas; un clic deja caer una gota que empuja hacia afuera.
 // - Cada tanto, un pulso de emergencia sacude una zona.
+// - Detrás del texto (selector `calma`) las partículas se desvanecen con un borde difuminado, para que se lea.
 // Canvas puro, sin dependencias. Con "reducir movimiento" se dibuja una sola vez y queda quieto.
 
 import { useEffect, useRef } from "react";
@@ -50,7 +51,17 @@ const MEZCLA: [Tipo, number][] = [
 
 const elegir = <T,>(v: T[]): T => v[Math.floor(Math.random() * v.length)]!;
 
-export function Flujo({ className, densidad = 1, interactivo = true }: { className?: string; densidad?: number; interactivo?: boolean }) {
+/** Opacidad mínima de una partícula justo detrás del texto, y ancho (px CSS) del difuminado alrededor. */
+const CALMA_MIN = 0.1;
+const CALMA_BORDE = 70;
+
+export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
+  className?: string;
+  densidad?: number;
+  interactivo?: boolean;
+  /** Selector CSS de los elementos detrás de los cuales las partículas se desvanecen. */
+  calma?: string;
+}) {
   const lienzo = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -64,6 +75,33 @@ export function Flujo({ className, densidad = 1, interactivo = true }: { classNa
     let particulas: Particula[] = [];
     const ondas: Onda[] = [];
     const raton = { x: -1e9, y: -1e9, activo: false };
+    let zonasCalma: { izq: number; arr: number; der: number; aba: number }[] = [];
+
+    // Rectángulos de los elementos de texto en coordenadas del lienzo.
+    const medirCalma = () => {
+      if (!calma) return;
+      const base = canvas.getBoundingClientRect();
+      zonasCalma = [...document.querySelectorAll(calma)].map((el) => {
+        const r = el.getBoundingClientRect();
+        return { izq: (r.left - base.left) * dpr, arr: (r.top - base.top) * dpr, der: (r.right - base.left) * dpr, aba: (r.bottom - base.top) * dpr };
+      });
+    };
+
+    /** 1 lejos del texto; baja suave hasta CALMA_MIN al entrar en un rectángulo de calma. */
+    const opacidad = (x: number, y: number) => {
+      let mejor = 1;
+      const borde = CALMA_BORDE * dpr;
+      for (const z of zonasCalma) {
+        const dx = Math.max(z.izq - x, 0, x - z.der);
+        const dy = Math.max(z.arr - y, 0, y - z.aba);
+        const d = Math.hypot(dx, dy);
+        if (d >= borde) continue;
+        const k = d / borde;
+        const suave = k * k * (3 - 2 * k); // smoothstep
+        mejor = Math.min(mejor, CALMA_MIN + (1 - CALMA_MIN) * suave);
+      }
+      return mejor;
+    };
 
     const nueva = (): Particula => {
       let tipo: Tipo = "base";
@@ -103,6 +141,7 @@ export function Flujo({ className, densidad = 1, interactivo = true }: { classNa
       ctx.lineCap = "round";
       const n = Math.min(2400, Math.floor(((r.width * r.height) / 600) * densidad));
       particulas = Array.from({ length: n }, nueva);
+      medirCalma();
     };
 
     // Campo de corrientes: suma de ondas suaves que cambian lento con el tiempo.
@@ -120,8 +159,11 @@ export function Flujo({ className, densidad = 1, interactivo = true }: { classNa
     let siguienteEmergencia = 180 + Math.random() * 240;
     let cuadro = 0;
 
+    let cuadros = 0;
     const paso = () => {
       t += 0.0025;
+      // El texto puede moverse (animación de entrada, cambio de tamaño): se vuelve a medir cada segundo.
+      if (++cuadros % 60 === 0) medirCalma();
       ctx.fillStyle = "rgba(9,9,11,0.07)";
       ctx.fillRect(0, 0, ancho, alto);
 
@@ -186,21 +228,23 @@ export function Flujo({ className, densidad = 1, interactivo = true }: { classNa
         const nx = p.x + dx;
         const ny = p.y + dy;
         ctx.strokeStyle = p.color;
+        const alfa = zonasCalma.length ? opacidad(nx, ny) : 1;
         if (p.tipo !== "base") {
           // Halo suave para que las amenazas se distingan de la corriente.
-          ctx.globalAlpha = 0.18;
+          ctx.globalAlpha = 0.18 * alfa;
           ctx.lineWidth = p.grosor * 3.5;
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
           ctx.lineTo(nx, ny);
           ctx.stroke();
-          ctx.globalAlpha = 1;
         }
+        ctx.globalAlpha = alfa;
         ctx.lineWidth = p.grosor;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
         ctx.lineTo(nx, ny);
         ctx.stroke();
+        ctx.globalAlpha = 1;
         p.x = nx;
         p.y = ny;
         p.vida--;
@@ -270,7 +314,7 @@ export function Flujo({ className, densidad = 1, interactivo = true }: { classNa
       removeEventListener("pointerdown", tocar);
       document.removeEventListener("pointerleave", salir);
     };
-  }, [densidad, interactivo]);
+  }, [densidad, interactivo, calma]);
 
   return <canvas ref={lienzo} className={className} aria-hidden style={{ display: "block", width: "100%", height: "100%" }} />;
 }

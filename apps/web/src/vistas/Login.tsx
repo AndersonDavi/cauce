@@ -25,7 +25,7 @@ export function Login() {
 
   return (
     <div className="login" data-tema="oscuro">
-      <Flujo className="login__fondo" />
+      <Flujo className="login__fondo" calma=".login__nombre, .login__lema, .login__tarjeta, .login__pies > *" />
       <div className="login__velo" aria-hidden />
 
       <section className="login__marca">
@@ -50,12 +50,14 @@ export function Login() {
         </Boton>
       </form>
 
-      <p className="login__pie">Datos sintéticos del reto Territorio Previene · Hackatón Territorios Inteligentes 2026</p>
-      <p className="login__pista" aria-hidden>
+      <footer className="login__pies">
+        <p className="login__pie">Datos sintéticos del reto Territorio Previene · Hackatón Territorios Inteligentes 2026</p>
+        <p className="login__pista" aria-hidden>
         <span style={{ color: "#5b8def" }}>agua</span> que corre · <span style={{ color: "#b8823a" }}>tierra</span> que se desliza · <span style={{ color: "#f2994a" }}>fuego</span> que sube
         <br />
-        mueve el mouse para remover la corriente · haz clic para dejar caer una gota
-      </p>
+          mueve el mouse para remover la corriente · haz clic para dejar caer una gota
+        </p>
+      </footer>
     </div>
   );
 }
