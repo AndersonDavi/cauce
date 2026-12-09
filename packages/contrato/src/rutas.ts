@@ -4,7 +4,7 @@
 import type { Carga, DiferenciaCargas } from "./calidad.js";
 import type { Hogar, InmueblesGeoJSON, Inmueble, LecturaLluvia, EstacionLluvia, EventoHistorico, CostoReferencia, ZonasGeoJSON } from "./dominio.js";
 import type { FilaResultados, Indicadores, ParametrosModelo, ResultadoInmueble } from "./modelo.js";
-import type { AlertaLluvia, CambioClave, CambiosPerfil, EntradaAuditoria, Notificacion, ResumenZonaPublico, Rol, Sesion, Usuario, Visita } from "./operacion.js";
+import type { AlertaLluvia, CambioClave, CambiosPerfil, EntradaAuditoria, Notificacion, PeticionChat, RespuestaChat, ResumenZonaPublico, Rol, Sesion, Usuario, Visita } from "./operacion.js";
 import type { ParametrosPlan, Plan } from "./plan.js";
 
 export const PREFIJO_API = "/api/v1";
@@ -87,6 +87,8 @@ export const RUTAS = {
 
   // IA (QVAC): redacta a partir de datos ya calculados
   redactar: ruta<{ tipo: "zona" | "ficha_familia" | "mensaje"; id: string; canal?: string }, { texto: string; fuente: "qvac" | "plantilla" }>("POST", "/ia/redactar", ["planeacion", "campo"]),
+  // Asistente: preguntas libres. El modelo consulta los resultados del motor con herramientas; no calcula cifras.
+  chat: ruta<PeticionChat, RespuestaChat>("POST", "/ia/chat", ["planeacion", "campo"]),
 
   // Auditoría
   auditoria: ruta<void, EntradaAuditoria[]>("GET", "/auditoria", ["planeacion", "admin_datos"]),

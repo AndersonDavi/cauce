@@ -83,3 +83,23 @@ export interface EntradaAuditoria {
   accion: "carga" | "cambio_pesos" | "plan_guardado" | "plan_aprobado" | "notificacion" | "visita";
   detalle: string;
 }
+
+/** Un turno de la conversación con el asistente. */
+export interface MensajeChat {
+  rol: "usuario" | "asistente";
+  texto: string;
+}
+
+/** El servidor no guarda la conversación: el front la envía completa en cada turno; el último mensaje es del usuario. */
+export interface PeticionChat {
+  mensajes: MensajeChat[];
+}
+
+export interface RespuestaChat {
+  /** Texto plano, con saltos de línea y listas con guion. */
+  texto: string;
+  /** Qué consultó el asistente para responder, en lenguaje claro: "Zonas por prioridad", "Simulación del plan". */
+  consultas: string[];
+  /** false si la respuesta trae alguna cifra que no salió de las consultas: hay que mostrarla con un aviso. */
+  cifras_verificadas: boolean;
+}

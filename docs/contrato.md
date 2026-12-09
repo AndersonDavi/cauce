@@ -40,7 +40,7 @@ qué `conjunto` es y cuántos `registros` trae. El plan toma los costos de la ve
 | Lluvia | `GET /lluvia/estaciones`, `GET /lluvia`, `GET /alertas` | funcionarios |
 | Notificaciones | `POST /notificaciones`, `GET /notificaciones` | planeación envía |
 | Campo | `GET /visitas`, `POST /visitas` | campo |
-| IA | `POST /ia/redactar` | planeación y campo |
+| IA | `POST /ia/redactar`, `POST /ia/chat` | planeación y campo |
 | Auditoría | `GET /auditoria` | planeación y admin de datos |
 
 ## Cálculo
@@ -50,3 +50,9 @@ resultados oficiales de cada carga; el front, para simular en vivo cuando se mue
 
 La IA (`/ia/redactar`) solo redacta a partir de números ya calculados. Si QVAC no responde, devuelve una plantilla
 (`fuente: "plantilla"`).
+
+El asistente (`/ia/chat`) responde preguntas libres. El front envía la conversación completa en cada turno
+(`PeticionChat`: hasta 30 mensajes de 1.500 caracteres, el último del usuario) y recibe `RespuestaChat`: el texto
+plano, las `consultas` que hizo el modelo sobre los resultados del motor y `cifras_verificadas`. Si viene en `false`,
+la respuesta trae alguna cifra que no salió de las consultas y hay que mostrarla con un aviso. Sin QVAC, o si el
+servidor de inferencia está ocupado, responde 503 con `{ "error": … }`: no hay plantilla para una pregunta libre.
