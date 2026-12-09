@@ -119,7 +119,17 @@ export interface OpcionSelector {
  * Desplegable propio (no el nativo del sistema): mismo aspecto en todos los navegadores, ícono por opción y manejo
  * con teclado (flechas, Inicio/Fin, Enter, Esc y saltar escribiendo la primera letra). Patrón combobox + listbox.
  */
-export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas", obligatorio, error }: {
+/** Más de estas opciones y el desplegable trae buscador. */
+const OPCIONES_SIN_BUSCADOR = 7;
+
+/** Para buscar sin importar tildes ni mayúsculas: "Ñaña Peña" → "nana pena". */
+const sinTildes = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas", obligatorio, error, buscador }: {
   etiqueta: string;
   valor: string;
   opciones: OpcionSelector[];
@@ -127,14 +137,24 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
   todas?: string | null;
   obligatorio?: boolean;
   error?: string;
+  /** Muestra un buscador arriba de la lista. Por defecto, solo con más de 7 opciones. */
+  buscador?: boolean;
 }) {
   const id = useId();
   const raiz = useRef<HTMLDivElement>(null);
   const campoRef = useRef<HTMLButtonElement>(null);
+  const cajaRef = useRef<HTMLDivElement>(null);
   const listaRef = useRef<HTMLUListElement>(null);
-  const lista: OpcionSelector[] = todas !== null ? [{ valor: "", etiqueta: todas }, ...opciones] : opciones;
+  const buscarRef = useRef<HTMLInputElement>(null);
+  const completa: OpcionSelector[] = todas !== null ? [{ valor: "", etiqueta: todas }, ...opciones] : opciones;
+  const conBuscador = buscador ?? opciones.length > OPCIONES_SIN_BUSCADOR;
+  const [consulta, setConsulta] = useState("");
+  // Con algo escrito, solo las opciones que lo contienen (sin la de "Todas").
+  const lista = consulta.trim()
+    ? opciones.filter((o) => sinTildes(o.etiqueta).includes(sinTildes(consulta.trim())))
+    : completa;
+  const actual = completa.find((o) => o.valor === valor) ?? completa[0];
   const indiceActual = Math.max(0, lista.findIndex((o) => o.valor === valor));
-  const actual = lista[indiceActual];
   const [abierto, setAbierto] = useState(false);
   const [activo, setActivo] = useState(indiceActual);
 
@@ -143,7 +163,7 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
     if (!abierto) return;
     const fuera = (e: PointerEvent) => {
       const destino = e.target as Node;
-      if (!raiz.current?.contains(destino) && !listaRef.current?.contains(destino)) setAbierto(false);
+      if (!raiz.current?.contains(destino) && !cajaRef.current?.contains(destino)) setAbierto(false);
     };
     document.addEventListener("pointerdown", fuera);
     return () => document.removeEventListener("pointerdown", fuera);
@@ -154,7 +174,7 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
   useLayoutEffect(() => {
     if (!abierto) return;
     const colocar = () => {
-      if (campoRef.current && listaRef.current) ubicarLista(campoRef.current, listaRef.current);
+      if (campoRef.current && cajaRef.current) ubicarLista(campoRef.current, cajaRef.current);
     };
     colocar();
     window.addEventListener("scroll", colocar, true);
@@ -164,6 +184,12 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
       window.removeEventListener("resize", colocar);
     };
   }, [abierto, lista.length]);
+
+  // Al abrir con buscador, el foco va a la caja de búsqueda; al cerrar se limpia lo escrito.
+  useEffect(() => {
+    if (abierto && conBuscador) buscarRef.current?.focus({ preventScroll: true });
+    if (!abierto) setConsulta("");
+  }, [abierto, conBuscador]);
 
   // Mantener visible la opción activa al moverse con el teclado.
   useEffect(() => {
@@ -178,6 +204,24 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
     const o = lista[i];
     if (o) onCambio(o.valor);
     setAbierto(false);
+    if (conBuscador) campoRef.current?.focus({ preventScroll: true });
+  };
+
+  // Teclado dentro del buscador: flechas e Intro mueven y eligen en la lista; Escape cierra y vuelve al campo.
+  const tecladoBuscar = (e: KeyboardEvent<HTMLInputElement>) => {
+    const ultimo = lista.length - 1;
+    if (e.key === "ArrowDown") setActivo((i) => Math.min(ultimo, i + 1));
+    else if (e.key === "ArrowUp") setActivo((i) => Math.max(0, i - 1));
+    else if (e.key === "Enter") {
+      if (lista.length) elegir(activo);
+    } else if (e.key === "Escape") {
+      setAbierto(false);
+      campoRef.current?.focus({ preventScroll: true });
+    } else if (e.key === "Tab") {
+      setAbierto(false);
+      return;
+    } else return;
+    e.preventDefault();
   };
   const teclado = (e: KeyboardEvent<HTMLButtonElement>) => {
     const ultimo = lista.length - 1;
@@ -195,6 +239,11 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
     else if (e.key === "Escape" || e.key === "Tab") {
       setAbierto(false);
       if (e.key === "Tab") return;
+    } else if (e.key.length === 1 && conBuscador) {
+      // Con buscador, empezar a escribir abre la búsqueda con esa letra.
+      setConsulta(e.key);
+      setActivo(0);
+      buscarRef.current?.focus({ preventScroll: true });
     } else if (e.key.length === 1) {
       const letra = e.key.toLowerCase();
       const desde = lista.findIndex((o, i) => i > activo && o.etiqueta.toLowerCase().startsWith(letra));
@@ -230,7 +279,37 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
       </button>
       {abierto &&
         createPortal(
-          <ul ref={listaRef} id={`${id}-lista`} role="listbox" aria-labelledby={`${id}-etiqueta`} className="ui-lista">
+          <div ref={cajaRef} className={clases("ui-lista", conBuscador && "ui-lista--buscador")}>
+            {conBuscador && (
+              <div className="ui-lista__buscar">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                  <circle cx="11" cy="11" r="6.5" />
+                  <path d="m16 16 4.5 4.5" />
+                </svg>
+                <input
+                  ref={buscarRef}
+                  type="search"
+                  value={consulta}
+                  placeholder={`Buscar ${etiqueta.toLowerCase()}…`}
+                  aria-label={`Buscar ${etiqueta.toLowerCase()}`}
+                  aria-controls={`${id}-lista`}
+                  aria-activedescendant={lista.length ? `${id}-${activo}` : undefined}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(e) => {
+                    setConsulta(e.target.value);
+                    setActivo(0);
+                  }}
+                  onKeyDown={tecladoBuscar}
+                />
+              </div>
+            )}
+            <ul ref={listaRef} id={`${id}-lista`} role="listbox" aria-labelledby={`${id}-etiqueta`} className="ui-lista__opciones">
+            {lista.length === 0 && (
+              <li className="ui-lista__vacio" role="presentation">
+                Sin resultados para «{consulta.trim()}»
+              </li>
+            )}
             {lista.map((o, i) => (
               <li
                 key={o.valor || "__todas"}
@@ -251,7 +330,8 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
                 )}
               </li>
             ))}
-          </ul>,
+            </ul>
+          </div>,
           document.body,
         )}
       {error && <span className="ui-campo__error">{error}</span>}
