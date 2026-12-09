@@ -1,5 +1,5 @@
 // Animaciones del chat de IA, portadas del chat de Cashew (Flutter) a la web. Un solo color: heredan el color del texto.
-// - PensandoIA: estrella de 4 puntas que respira y gira, con 3 puntos orbitando y la etiqueta con un brillo que la barre.
+// - PensandoIA: cubo de Rubik en pixel art que se va armando (gira filas y columnas) y la etiqueta con un brillo que la barre.
 // - EntradaMensaje: cada mensaje nuevo entra con fade, sube un poco y crece de 96 % a 100 % (una sola vez al montarse).
 // - TextoEnVivo: escribe el texto de a poco, llegue por streaming o de golpe; velocidad adaptativa.
 // - useSeguirFinal: el chat baja solo mientras se escribe, salvo que la persona haya subido a leer.
@@ -10,121 +10,52 @@ import "./animaciones-chat.css";
 
 const quieto = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-// Cada punto: [inclinación, ancho, alto, vueltas por ciclo, ángulo inicial] (ancho y alto como parte del tamaño).
-// Las vueltas son enteras para que el ciclo cierre sin saltos.
-const ORBITAS: number[][] = [
-  [-0.55, 0.47, 0.17, 1, 0],
-  [0.55, 0.47, 0.17, -1, 2.1],
-  [1.57, 0.4, 0.13, 2, 4.2],
+// Cubo de Rubik en pixel art: una cara de 3x3 piezas con tres tonos (opacidades de un solo color). Cada paso gira una fila
+// o una columna una pieza, como armando el cubo; los pasos son discretos (sin interpolar) para que se lea como pixel art.
+const TONOS = [1, 0.5, 0.16];
+const INICIAL = [
+  [0, 1, 2],
+  [1, 2, 0],
+  [2, 0, 1],
 ];
-const CICLO_MS = 3200;
+const PASO_MS = 360;
 
-function estrella(g: CanvasRenderingContext2D, cx: number, cy: number, exterior: number, interior: number, giro: number) {
-  g.beginPath();
-  for (let i = 0; i < 4; i++) {
-    const a = giro + (i * Math.PI) / 2;
-    const punta = [cx + Math.cos(a) * exterior, cy + Math.sin(a) * exterior];
-    const sig = [cx + Math.cos(a + Math.PI / 2) * exterior, cy + Math.sin(a + Math.PI / 2) * exterior];
-    const ctrl = [cx + Math.cos(a + Math.PI / 4) * interior, cy + Math.sin(a + Math.PI / 4) * interior];
-    if (i === 0) g.moveTo(punta[0]!, punta[1]!);
-    g.quadraticCurveTo(ctrl[0]!, ctrl[1]!, sig[0]!, sig[1]!);
+/** Aplica la jugada `n`: filas hacia la derecha, columnas hacia abajo, alternando y cambiando de línea. */
+function girar(g: number[][], n: number): number[][] {
+  const sig = g.map((f) => [...f]);
+  const linea = Math.floor(n / 2) % 3;
+  if (n % 2 === 0) {
+    const f = g[linea]!;
+    sig[linea] = [f[2]!, f[0]!, f[1]!];
+  } else {
+    for (let r = 0; r < 3; r++) sig[r]![(linea + 1) % 3] = g[(r + 2) % 3]![(linea + 1) % 3]!;
   }
-  g.closePath();
-}
-
-function pintar(g: CanvasRenderingContext2D, lado: number, t: number, color: string) {
-  const c = lado / 2;
-  g.clearRect(0, 0, lado, lado);
-  g.fillStyle = color;
-  g.strokeStyle = color;
-  const onda = Math.sin(2 * Math.PI * t * 2);
-  const angulo = (o: number[]) => o[4]! + 2 * Math.PI * t * o[3]!;
-
-  // Órbitas tenues
-  for (const o of ORBITAS.slice(0, 2)) {
-    g.save();
-    g.translate(c, c);
-    g.rotate(o[0]!);
-    g.globalAlpha = 0.12;
-    g.lineWidth = 1;
-    g.beginPath();
-    g.ellipse(0, 0, o[1]! * lado, o[2]! * lado, 0, 0, Math.PI * 2);
-    g.stroke();
-    g.restore();
-  }
-
-  const punto = (o: number[]) => {
-    const a = angulo(o);
-    const d = Math.sin(a); // positivo = lado cercano de la órbita
-    const px = Math.cos(a) * o[1]! * lado;
-    const py = Math.sin(a) * o[2]! * lado;
-    const cos = Math.cos(o[0]!);
-    const sen = Math.sin(o[0]!);
-    const x = c + px * cos - py * sen;
-    const y = c + px * sen + py * cos;
-    const r = lado * (0.055 + 0.025 * d);
-    g.globalAlpha = 0.18 + 0.1 * d;
-    g.beginPath();
-    g.arc(x, y, r * 2.2, 0, Math.PI * 2);
-    g.fill();
-    g.globalAlpha = 0.75 + 0.25 * d;
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
-  };
-
-  // Los puntos del lado lejano van detrás de la estrella; los del cercano, delante.
-  for (const o of ORBITAS) if (Math.sin(angulo(o)) < 0) punto(o);
-
-  const exterior = lado * (0.27 + 0.03 * onda);
-  g.globalAlpha = 0.18;
-  estrella(g, c, c, exterior * 1.35, exterior * 0.3, (t * Math.PI) / 2);
-  g.fill();
-  g.globalAlpha = 1;
-  estrella(g, c, c, exterior, exterior * 0.22, (t * Math.PI) / 2);
-  g.fill();
-
-  // Destello en la esquina, desfasado de la respiración
-  const brillo = (Math.sin(2 * Math.PI * (t * 2 + 0.35)) + 1) / 2;
-  if (brillo > 0.05) {
-    g.globalAlpha = brillo;
-    estrella(g, c + lado * 0.28, c - lado * 0.28, lado * 0.09 * brillo, lado * 0.02, 0);
-    g.fill();
-  }
-
-  for (const o of ORBITAS) if (Math.sin(angulo(o)) >= 0) punto(o);
-  g.globalAlpha = 1;
+  return sig;
 }
 
 export function PensandoIA({ etiqueta, tamano = 36 }: { etiqueta?: string; tamano?: number }) {
-  const lienzo = useRef<HTMLCanvasElement>(null);
+  const [paso, setPaso] = useState(0);
+  const [grilla, setGrilla] = useState(INICIAL);
 
   useEffect(() => {
-    const el = lienzo.current;
-    const g = el?.getContext("2d");
-    if (!el || !g) return;
-    const dpr = window.devicePixelRatio || 1;
-    el.width = tamano * dpr;
-    el.height = tamano * dpr;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const color = getComputedStyle(el).color;
-    if (quieto()) {
-      pintar(g, tamano, 0.12, color);
-      return;
-    }
-    let raf = 0;
-    const inicio = performance.now();
-    const cuadro = (ahora: number) => {
-      pintar(g, tamano, ((ahora - inicio) % CICLO_MS) / CICLO_MS, color);
-      raf = requestAnimationFrame(cuadro);
-    };
-    raf = requestAnimationFrame(cuadro);
-    return () => cancelAnimationFrame(raf);
-  }, [tamano]);
+    if (quieto()) return;
+    const t = setInterval(() => {
+      setPaso((n) => n + 1);
+    }, PASO_MS);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    if (paso > 0) setGrilla((g) => girar(g, paso - 1));
+  }, [paso]);
 
+  // Cada pieza son 3x3 píxeles con 1 de separación: grilla de 11x11.
   return (
     <span className="ui-pensando" role="status" aria-label={etiqueta ?? "Pensando"}>
-      <canvas ref={lienzo} style={{ width: tamano, height: tamano }} aria-hidden />
+      <svg width={tamano} height={tamano} viewBox="0 0 11 11" shapeRendering="crispEdges" fill="currentColor" aria-hidden>
+        {grilla.map((fila, r) =>
+          fila.map((tono, c) => <rect key={`${r}${c}`} x={c * 4} y={r * 4} width="3" height="3" opacity={TONOS[tono]} />),
+        )}
+      </svg>
       {etiqueta && <span className="ui-pensando__etiqueta">{etiqueta}</span>}
     </span>
   );
