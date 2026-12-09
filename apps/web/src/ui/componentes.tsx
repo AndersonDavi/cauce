@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { NivelRiesgo } from "@cauce/contrato";
 import { COLOR_NIVEL, ETIQUETA_NIVEL } from "./colores";
@@ -16,6 +16,11 @@ export interface BotonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 export function Boton({ variante = "secundario", tamano = "m", bloque, className, type = "button", ...resto }: BotonProps) {
   return <button type={type} className={clases("ui-boton", `ui-boton--${variante}`, tamano === "s" && "ui-boton--s", bloque && "ui-boton--bloque", className)} {...resto} />;
+}
+
+/** Enlace con la forma de un botón: acciones que navegan (abrir en otra pestaña, llamar con tel:). */
+export function BotonEnlace({ variante = "secundario", tamano = "m", bloque, className, ...resto }: Pick<BotonProps, "variante" | "tamano" | "bloque"> & AnchorHTMLAttributes<HTMLAnchorElement>) {
+  return <a className={clases("ui-boton", `ui-boton--${variante}`, tamano === "s" && "ui-boton--s", bloque && "ui-boton--bloque", className)} {...resto} />;
 }
 
 // ---------- Segmentado ----------
@@ -367,9 +372,9 @@ export function Punto({ color }: { color: string }) {
   return <span className="ui-punto" style={{ background: color }} aria-hidden />;
 }
 
-export function ChipNivel({ nivel, children }: { nivel: NivelRiesgo; children?: ReactNode }) {
+export function ChipNivel({ nivel, children, grande }: { nivel: NivelRiesgo; children?: ReactNode; /** Para fichas y titulares: más alto y con el nivel como protagonista. */ grande?: boolean }) {
   return (
-    <span className="ui-chip">
+    <span className={clases("ui-chip", grande && "ui-chip--grande")}>
       <Punto color={COLOR_NIVEL[nivel]} />
       {children ?? ETIQUETA_NIVEL[nivel]}
     </span>

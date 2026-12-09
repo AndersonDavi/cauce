@@ -7,16 +7,19 @@ import {
   Aviso,
   Barra,
   Boton,
+  BotonEnlace,
   CampoFoto,
   CampoTexto,
   Chip,
   ChipNivel,
   Cifra,
+  CodigoQR,
   COLOR_AMENAZA,
   COLOR_FACTOR,
   COLOR_MEDIDA,
   COLOR_NIVEL,
   Deslizador,
+  Dialogo,
   Esqueleto,
   ETIQUETA_AMENAZA,
   ETIQUETA_FACTOR,
@@ -139,6 +142,7 @@ export function SistemaDiseno() {
   const [archivo, setArchivo] = useState<File | null>(null);
   const [errorArchivo, setErrorArchivo] = useState<string | undefined>();
   const [foto, setFoto] = useState<string | null>(FOTO_EJEMPLO);
+  const [dialogo, setDialogo] = useState(false);
 
   return (
     <div className="sd">
@@ -379,6 +383,36 @@ export function SistemaDiseno() {
             ]}
           />
         </div>
+      </Seccion>
+
+      <Seccion titulo="Código QR, ventana y enlaces" nombre="<CodigoQR> <Dialogo> <BotonEnlace>">
+        <div className="sd__fila sd__fila--arriba">
+          <CodigoQR texto="https://cauce.example/#/ficha/ejemplo1" tamano={160} etiqueta="Código QR de ejemplo" />
+          <div className="sd__formulario">
+            <ChipNivel nivel="critico" grande>
+              Riesgo crítico
+            </ChipNivel>
+            <div className="sd__fila">
+              <Boton variante="primario" onClick={() => setDialogo(true)}>
+                Abrir una ventana
+              </Boton>
+              <BotonEnlace href="tel:123">Llamar al 123</BotonEnlace>
+              <BotonEnlace variante="primario" href="#/sistema" target="_blank" rel="noopener noreferrer">
+                Abrir en otra pestaña
+              </BotonEnlace>
+            </div>
+          </div>
+        </div>
+        <p className="sd__nota">
+          El QR es un SVG en línea (sin servicios externos) y va siempre negro sobre blanco, también en oscuro, para que se lea. La ventana atrapa el foco,
+          se cierra con Esc o tocando fuera y en el celular ocupa toda la pantalla; con <code>imprimible</code> al imprimir solo sale su contenido.
+        </p>
+        <Dialogo abierto={dialogo} onCerrar={() => setDialogo(false)} titulo="Ejemplo de ventana" ancho={480}>
+          <p>El contenido va dentro y la ventana se encarga del foco, el scroll y el cierre.</p>
+          <Boton variante="primario" onClick={() => setDialogo(false)}>
+            Entendido
+          </Boton>
+        </Dialogo>
       </Seccion>
 
       <Seccion titulo="Íconos" nombre="iconos.tsx · <IconoAmenaza>">
