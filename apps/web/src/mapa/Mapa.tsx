@@ -11,8 +11,8 @@ import type { Feature, FeatureCollection, Inmueble, NivelRiesgo, Punto as PuntoG
 import { COLOR_AMENAZA, COLOR_NIVEL } from "../ui";
 import type { Tema } from "../estado/cauce";
 import { contornoSeleccion, etiquetasZonas, huellas, type SeleccionZona } from "./geometrias";
-import { CAPAS_AMENAZAS_3D, cuadroAmenazas3d, datosAmenazas3d, hayAmenazasEnVista, montarAmenazas3d, type DatosAmenazas3d } from "./amenazas3d";
-import { apariencia, filtroEscena } from "./escena3d";
+import { CAPAS_AMENAZAS_3D, cuadroAmenazas3d, datosAmenazas3d, hayAmenazasEnVista, limpiarAfectados, montarAmenazas3d, type DatosAmenazas3d } from "./amenazas3d";
+import { apariencia, calidad, filtroEscena } from "./escena3d";
 
 export type ModoMapa = "plano" | "3d" | "satelite";
 
@@ -88,6 +88,9 @@ function limites(zonas: ZonasGeoJSON, id_zona: string | null): LngLatBoundsLike 
 
 type Contorno = ReturnType<typeof contornoSeleccion>;
 
+/** Color del inmueble mientras lo alcanza una amenaza simulada: el tono de esa amenaza (azul agua, café lodo, naranja fuego). */
+const COLOR_ALCANZADO = { agua: "#2F9BFF", lodo: "#8C7558", fuego: "#FF8A1E" };
+
 /** Rojo fuerte que se lee igual sobre el mapa claro, el oscuro y el satélite. */
 const COLOR_CONTORNO = "#E5202B";
 
@@ -98,7 +101,7 @@ interface Datos {
 }
 
 /** Capas que se filtran por zona y su filtro original (se guarda la primera vez que se ve cada capa). */
-const CAPAS_POR_ZONA = ["zona-media", "zona-alta", "zona-borde", "cauce", "zona-etiqueta", "agua", "lodo", "brasas"];
+const CAPAS_POR_ZONA = ["zona-media", "zona-alta", "zona-borde", "cauce", "zona-etiqueta", "quemado", "brasas"];
 const filtroOriginal = new Map<string, FilterSpecification | undefined>();
 
 function filtrarZonas(m: MapaML, zonas: Set<string> | null) {
@@ -120,6 +123,7 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
 
   // Capas del mapa base y su visibilidad original (para el satélite).
   base.clear();
+  if (oscuro) aclararBaseOscura(m);
   for (const l of m.getStyle().layers) base.set(l.id, (l.layout?.visibility as string | undefined) ?? "visible");
   const primeraBase = m.getStyle().layers[1]?.id;
   const antesDeEdificios = m.getLayer("building") ? "building" : undefined;
@@ -129,7 +133,7 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
   m.addSource("relieve", { type: "raster-dem", tiles: [RELIEVE], encoding: "terrarium", tileSize: 256, maxzoom: 14, attribution: "Relieve: Terrain Tiles (AWS Open Data)" });
   m.addSource("relieve-terreno", { type: "raster-dem", tiles: [RELIEVE], encoding: "terrarium", tileSize: 256, maxzoom: 14 });
   m.addLayer(
-    { id: "sombras", type: "hillshade", source: "relieve", paint: { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": oscuro ? "#000000" : "#5a5550", "hillshade-highlight-color": oscuro ? "#2a2a2e" : "#ffffff", "hillshade-accent-color": oscuro ? "#000000" : "#8a847d" } },
+    { id: "sombras", type: "hillshade", source: "relieve", paint: { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": oscuro ? "#000000" : "#5a5550", "hillshade-highlight-color": oscuro ? "#3a4256" : "#ffffff", "hillshade-accent-color": oscuro ? "#000000" : "#8a847d" } },
     antesDeEdificios,
   );
   if (m.getSource("openmaptiles")) {
@@ -142,7 +146,7 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
       filter: ["!", ["has", "hide_3d"]],
       layout: { visibility: "none" },
       paint: {
-        "fill-extrusion-color": oscuro ? "#26262b" : "#dcd8d2",
+        "fill-extrusion-color": oscuro ? "#4a5163" : "#dcd8d2",
         "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],
         "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
         "fill-extrusion-opacity": 0.85,
@@ -227,7 +231,8 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
     minzoom: Z_CAMBIO - 0.4,
     layout: { visibility: "none" },
     filter: ["==", ["get", "visible"], 1],
-    paint: { "fill-extrusion-color": colorPorNivel(), "fill-extrusion-height": ["get", "alto"], "fill-extrusion-base": 0, "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], Z_CAMBIO - 0.4, 0, Z_CAMBIO + 0.4, 1] },
+    // Con "Simular amenazas", el inmueble que alcanza el agua, el lodo o el fuego toma el color de esa amenaza.
+    paint: { "fill-extrusion-color": ["match", ["coalesce", ["feature-state", "afectado"], ""], "agua", COLOR_ALCANZADO.agua, "lodo", COLOR_ALCANZADO.lodo, "fuego", COLOR_ALCANZADO.fuego, colorPorNivel()], "fill-extrusion-height": ["get", "alto"], "fill-extrusion-base": 0, "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], Z_CAMBIO - 0.4, 0, Z_CAMBIO + 0.4, 1] },
   });
   // Los efectos se dibujan antes que los inmuebles: los inmuebles quedan siempre por encima.
   montarAmenazas3d(m, d3, "inmuebles-3d");
@@ -265,6 +270,23 @@ function agregarEtiquetas(m: MapaML, fondo: string) {
 /** Último modo pedido por mapa, para que un relieve diferido no se active si ya se salió del 3D. */
 const ultimoModoTres = new WeakMap<MapaML, boolean>();
 
+/**
+ * El mapa base oscuro es casi negro y no deja ver calles ni manzanas: se aclara a un azul pizarra, con las vías y las
+ * construcciones un paso más claras que el suelo.
+ */
+function aclararBaseOscura(m: MapaML) {
+  for (const l of m.getStyle().layers) {
+    const capa = (l as { "source-layer"?: string })["source-layer"];
+    if (l.type === "background") m.setPaintProperty(l.id, "background-color", "#1b202c");
+    else if (l.type === "fill" && capa === "water") m.setPaintProperty(l.id, "fill-color", "#12304f");
+    else if (l.type === "fill" && capa === "building") m.setPaintProperty(l.id, "fill-color", "#333a4b");
+    else if (l.type === "fill" && (capa === "landuse" || capa === "landcover" || capa === "park")) m.setPaintProperty(l.id, "fill-color", "#1f2a2e");
+    else if (l.type === "line" && capa === "transportation") m.setPaintProperty(l.id, "line-color", /casing|rail|tunnel/.test(l.id) ? "#3a4254" : "#6b7690");
+    else if (l.type === "line" && capa === "waterway") m.setPaintProperty(l.id, "line-color", "#1d4a78");
+    else if (l.type === "symbol" && l.paint && "text-color" in l.paint) m.setPaintProperty(l.id, "text-color", "#aab3c5");
+  }
+}
+
 function aplicarModo(m: MapaML, p: MapaProps, base: Map<string, string>, animar: boolean) {
   if (!m.getLayer("calor")) return;
   const tres = p.modo === "3d";
@@ -298,9 +320,9 @@ function aplicarModo(m: MapaML, p: MapaProps, base: Map<string, string>, animar:
   m.triggerRepaint();
   if (tres) {
     m.setSky({
-      "sky-color": p.tema === "oscuro" ? "#0b0b10" : "#cfe1f2",
-      "horizon-color": p.tema === "oscuro" ? "#1b1b22" : "#f4efe8",
-      "fog-color": p.tema === "oscuro" ? "#09090b" : "#f5f3f1",
+      "sky-color": p.tema === "oscuro" ? "#111a33" : "#cfe1f2",
+      "horizon-color": p.tema === "oscuro" ? "#2c3654" : "#f4efe8",
+      "fog-color": p.tema === "oscuro" ? "#1a1f2e" : "#f5f3f1",
       "sky-horizon-blend": 0.6,
       "horizon-fog-blend": 0.5,
       "fog-ground-blend": 0.4,
@@ -425,7 +447,19 @@ export function Mapa(props: MapaProps) {
     let cuadro = 0;
     let previo = 0;
     const inicio = performance.now();
+    // Calidad: la mitad de partículas en celular o equipos modestos; si aun así el mapa va lento, se baja otro escalón.
+    calidad.factor = matchMedia("(pointer: coarse)").matches || (navigator.hardwareConcurrency ?? 8) <= 4 ? 0.5 : 1;
+    let [anterior, lentos, medidos] = [0, 0, 0];
     const bucle = (ahora: number) => {
+      if (anterior && !document.hidden) {
+        medidos++;
+        if (ahora - anterior > 50) lentos++;
+        if (medidos >= 120) {
+          if (lentos > 60 && calidad.factor > 0.25) calidad.factor /= 2;
+          [lentos, medidos] = [0, 0];
+        }
+      }
+      anterior = ahora;
       // ~24 cuadros por segundo, también mientras se arrastra. Sin zonas de amenaza en pantalla no se anima: así el mapa
       // no se redibuja sin necesidad (lo caro es redibujar el 3D, no actualizar los efectos).
       if (ahora - previo >= 42 && m.getZoom() >= 12.5 && hayAmenazasEnVista(m, amenazas3d, filtroEscena.zonas)) {
@@ -435,7 +469,12 @@ export function Mapa(props: MapaProps) {
       cuadro = requestAnimationFrame(bucle);
     };
     cuadro = requestAnimationFrame(bucle);
-    return () => cancelAnimationFrame(cuadro);
+    return () => {
+      cancelAnimationFrame(cuadro);
+      // Si el mapa ya se desmontó no queda nada que limpiar.
+      if (mapa.current === m) limpiarAfectados(m, amenazas3d);
+      else amenazas3d.afectados.clear();
+    };
   }, [props.modo, props.animar, amenazas3d]);
 
   // Zonas filtradas.
