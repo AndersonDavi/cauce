@@ -13,7 +13,9 @@ export interface ParametrosModelo {
 
 export const PARAMETROS_POR_DEFECTO: ParametrosModelo = {
   pesos: { wf: 0.5, ws: 0.5 },
-  cortes: { medio: 25, alto: 50, critico: 75 },
+  // R = 100·A·V, así que el corte equivale a √(R/100) en ambos factores a la vez:
+  // crítico ≥ 50 ≈ amenaza y vulnerabilidad de 0,71; alto ≥ 35 ≈ 0,59; medio ≥ 20 ≈ 0,45.
+  cortes: { medio: 20, alto: 35, critico: 50 },
 };
 
 export type Factor = "amenaza" | "fisica" | "social" | "exposicion";
