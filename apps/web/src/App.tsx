@@ -112,6 +112,8 @@ function Territorio({ publico }: { publico: boolean }) {
       <section className="mapa" aria-label="Mapa">
         {c.datos ? (
           <Mapa
+            // Con otra versión de zonas el mapa se vuelve a montar: sus capas y efectos se arman con las zonas.
+            key={c.vigentes.zonas}
             zonas={c.datos.zonas}
             inmuebles={c.datos.inmuebles}
             resultadoPorId={conPlan ? c.despuesPorId : c.resultadoPorId}

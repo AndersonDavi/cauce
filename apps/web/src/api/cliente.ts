@@ -4,6 +4,7 @@
 import {
   PREFIJO_API,
   type Carga,
+  type ConjuntoDatos,
   type CostoReferencia,
   type EstacionLluvia,
   type EventoHistorico,
@@ -16,7 +17,8 @@ import {
   PARAMETROS_POR_DEFECTO,
 } from "@cauce/contrato";
 import { calcularRiesgo } from "@cauce/motor";
-import { fusionarCambios, leerCsv, limpiarInmuebles } from "../carga/limpieza";
+import { leerCsv, limpiarInmuebles } from "../carga/limpieza";
+import { CLAVE, fusionarPor, limpiarCostos, limpiarEventos, limpiarHogares, limpiarZonas } from "../carga/conjuntos";
 
 export const MODO: "mock" | "real" = import.meta.env.VITE_API === "real" ? "real" : "mock";
 
@@ -84,39 +86,87 @@ export const cargarDatos = (): Promise<DatosApp> => (MODO === "real" ? cargarRea
 
 // ---------- Cargas ----------
 
-/** Una versión de los datos. En mock trae también sus inmuebles, para comparar versiones y poder usarla. */
-export interface VersionCarga {
-  carga: Carga;
-  inmuebles: Inmueble[] | null;
+/** Lo que trae cada conjunto de datos. */
+export interface DatosConjunto {
+  inmuebles: Inmueble[];
+  hogares: Hogar[];
+  zonas: ZonasGeoJSON;
+  eventos: EventoHistorico[];
+  costos: CostoReferencia[];
 }
+
+/** Una versión de un conjunto. En mock trae también sus datos, para comparar versiones y poder usarla. */
+export type VersionCarga = { [C in ConjuntoDatos]: { conjunto: C; carga: Carga; datos: DatosConjunto[C] | null } }[ConjuntoDatos];
 
 /**
  * Cómo se toma un archivo:
- * - "completo": es el inventario entero; lo que no venga se considera retirado.
- * - "cambios": solo trae inmuebles nuevos o corregidos; se mezclan con la versión vigente y no se retira ninguno.
+ * - "completo": es el conjunto entero; lo que no venga se considera retirado.
+ * - "cambios": solo trae registros nuevos o corregidos; se mezclan con la versión vigente y no se retira ninguno.
  */
 export type ModoCarga = "completo" | "cambios";
+
+/** Solo mock: hogares vigentes (el navegador hace de servidor). */
+export const hogaresVigentesMock = () => hogaresMock;
+export const usarHogaresMock = (h: Hogar[]) => {
+  hogaresMock = h;
+};
 
 /** Historial de cargas: en real lo da el servidor; en mock vive en la sesión del navegador. */
 export async function listarCargas(): Promise<Carga[]> {
   return json<Carga[]>(`${PREFIJO_API}/cargas`);
 }
 
+/** Limpia el archivo según su conjunto (mock) y mezcla con lo vigente si es "solo cambios". */
+async function limpiarArchivo(conjunto: ConjuntoDatos, archivo: File, modo: ModoCarga, vigentes: DatosConjunto) {
+  const texto = await archivo.text();
+  const mezclar = <T,>(nuevos: T[], actuales: T[], clave: (x: T) => string) => (modo === "cambios" && nuevos.length ? fusionarPor(actuales, nuevos, clave) : nuevos);
+  switch (conjunto) {
+    case "inmuebles": {
+      const l = limpiarInmuebles(leerCsv(texto), vigentes.zonas);
+      return { ...l, validos: l.inmuebles.length, version: { conjunto, datos: mezclar(l.inmuebles, vigentes.inmuebles, CLAVE.inmuebles) } as const };
+    }
+    case "hogares": {
+      const l = limpiarHogares(leerCsv(texto), vigentes.inmuebles);
+      return { ...l, version: { conjunto, datos: mezclar(l.datos, vigentes.hogares, CLAVE.hogares) } as const };
+    }
+    case "zonas": {
+      const l = limpiarZonas(texto);
+      const features = mezclar(l.datos.features, vigentes.zonas.features, CLAVE.zonas);
+      return { ...l, version: { conjunto, datos: { type: "FeatureCollection", features } as ZonasGeoJSON } as const };
+    }
+    case "eventos": {
+      const l = limpiarEventos(leerCsv(texto), vigentes.zonas);
+      return { ...l, version: { conjunto, datos: mezclar(l.datos, vigentes.eventos, CLAVE.eventos) } as const };
+    }
+    case "costos": {
+      const l = limpiarCostos(leerCsv(texto));
+      return { ...l, version: { conjunto, datos: mezclar(l.datos, vigentes.costos, CLAVE.costos) } as const };
+    }
+  }
+}
+
+/** Registros de una versión (para mostrar y para la carga). */
+export function registrosDe(v: VersionCarga): number {
+  if (v.conjunto === "zonas") return v.datos?.features.length ?? 0;
+  return v.datos?.length ?? 0;
+}
+
 /**
- * Sube un archivo de inmuebles. En real va a POST /cargas (CSV o XLSX) y el servidor limpia y puntúa. En mock la
- * limpieza corre en el navegador con el mismo código que generó los datos de ejemplo (solo CSV).
+ * Sube un archivo de un conjunto. En real va a POST /cargas (con `conjunto` y `modo`) y el servidor limpia y puntúa.
+ * En mock la limpieza corre en el navegador con el mismo código que generó los datos de ejemplo.
  */
 export async function subirCarga(
+  conjunto: ConjuntoDatos,
   archivo: File,
   modo: ModoCarga,
-  vigentes: Inmueble[],
-  zonas: ZonasGeoJSON,
+  vigentes: DatosConjunto,
   usuario: string,
   numeroCarga: number,
 ): Promise<VersionCarga> {
   if (MODO === "real") {
     const cuerpo = new FormData();
     cuerpo.append("archivo", archivo);
+    cuerpo.append("conjunto", conjunto);
     cuerpo.append("modo", modo);
     const token = localStorage.getItem("cauce.token");
     const r = await fetch(`${PREFIJO_API}/cargas`, { method: "POST", body: cuerpo, headers: token ? { Authorization: `Bearer ${token}` } : {} });
@@ -124,30 +174,34 @@ export async function subirCarga(
       const error = (await r.json().catch(() => null)) as { error?: string } | null;
       throw new Error(error?.error ?? `${r.status} al subir la carga`);
     }
-    return { carga: (await r.json()) as Carga, inmuebles: null };
+    return { conjunto, carga: (await r.json()) as Carga, datos: null } as VersionCarga;
   }
 
-  if (!/\.csv$/i.test(archivo.name)) throw new Error("Con los datos de ejemplo solo se leen archivos CSV. El servidor también aceptará XLSX.");
-  const filas = leerCsv(await archivo.text());
-  const limpieza = limpiarInmuebles(filas, zonas);
-  const inmuebles = modo === "cambios" && limpieza.inmuebles.length ? fusionarCambios(vigentes, limpieza.inmuebles) : limpieza.inmuebles;
+  const esGeojson = /\.(geo)?json$/i.test(archivo.name);
+  if (conjunto === "zonas" ? !esGeojson : !/\.csv$/i.test(archivo.name))
+    throw new Error(conjunto === "zonas" ? "Las zonas van en un archivo GeoJSON (.geojson o .json)." : "Con los datos de ejemplo solo se leen archivos CSV. El servidor también aceptará XLSX.");
+  const l = await limpiarArchivo(conjunto, archivo, modo, vigentes);
+  const version = { ...l.version, carga: null as unknown as Carga } as VersionCarga;
+  const hallazgos = l.columnasFaltantes.length
+    ? [{ tipo: "fila_invalida" as const, cantidad: l.filasLeidas, ids: [], accion: `Faltan columnas obligatorias: ${l.columnasFaltantes.join(", ")}. No se usó ninguna fila.` }]
+    : l.hallazgos;
+  const inmuebles = version.conjunto === "inmuebles" && version.datos ? version.datos : vigentes.inmuebles;
   const ids = new Set(inmuebles.map((i) => i.id_inmueble));
-  const hallazgos = limpieza.columnasFaltantes.length
-    ? [{ tipo: "fila_invalida" as const, cantidad: filas.length, ids: [], accion: `Faltan columnas obligatorias: ${limpieza.columnasFaltantes.join(", ")}. No se usó ninguna fila.` }]
-    : limpieza.hallazgos;
-  const carga: Carga = {
+  version.carga = {
     id_carga: `carga-${String(numeroCarga).padStart(3, "0")}`,
     fecha: new Date().toISOString(),
     usuario,
-    estado: limpieza.inmuebles.length ? "lista" : "con_errores",
+    conjunto,
+    estado: l.validos ? "lista" : "con_errores",
+    registros: registrosDe(version),
     inmuebles: inmuebles.length,
-    hogares: hogaresMock.filter((h) => ids.has(h.id_inmueble)).length,
-    reporte: { archivo: archivo.name, filas_leidas: limpieza.filasLeidas, filas_validas: limpieza.inmuebles.length, hallazgos },
+    hogares: (version.conjunto === "hogares" && version.datos ? version.datos : hogaresMock).filter((h) => ids.has(h.id_inmueble)).length,
+    reporte: { archivo: archivo.name, filas_leidas: l.filasLeidas, filas_validas: l.validos, hallazgos },
   };
-  return { carga, inmuebles };
+  return version;
 }
 
-/** Solo mock: puntajes oficiales de una carga nueva (el servidor lo haría al procesarla). */
-export function puntuarCargaMock(inmuebles: Inmueble[], datos: DatosApp): ResultadoInmueble[] {
-  return calcularRiesgo({ inmuebles, hogares: hogaresMock, zonas: datos.zonas, eventos: datos.eventos }, PARAMETROS_POR_DEFECTO);
+/** Solo mock: puntajes oficiales con los datos vigentes (el servidor lo haría al procesar una carga). */
+export function puntuarMock(datos: Pick<DatosApp, "inmuebles" | "zonas" | "eventos">): ResultadoInmueble[] {
+  return calcularRiesgo({ inmuebles: datos.inmuebles, hogares: hogaresMock, zonas: datos.zonas, eventos: datos.eventos }, PARAMETROS_POR_DEFECTO);
 }

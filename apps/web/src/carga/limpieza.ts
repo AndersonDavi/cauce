@@ -167,7 +167,7 @@ export function plantillaCsv(): string {
 }
 
 /** Busca un valor permitido sin importar mayúsculas, tildes ni signos; también por sinónimos. */
-function categoria<T extends string>(v: string | undefined, permitidos: readonly T[], sinonimos: Record<string, T> = {}): T | null {
+export function categoria<T extends string>(v: string | undefined, permitidos: readonly T[], sinonimos: Record<string, T> = {}): T | null {
   const k = compacta(texto(v));
   if (!k) return null;
   return permitidos.find((p) => compacta(p) === k) ?? Object.entries(sinonimos).find(([s]) => k.includes(s))?.[1] ?? null;
@@ -203,18 +203,18 @@ export interface ResultadoLimpieza {
   columnasFaltantes: string[];
 }
 
-function moda<T>(valores: T[]): T | undefined {
+export function moda<T>(valores: T[]): T | undefined {
   const c = new Map<T, number>();
   for (const v of valores) c.set(v, (c.get(v) ?? 0) + 1);
   return [...c.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
-function mediana(valores: number[]): number | undefined {
+export function mediana(valores: number[]): number | undefined {
   if (!valores.length) return undefined;
   const o = [...valores].sort((a, b) => a - b);
   const m = Math.floor(o.length / 2);
   return Math.round(o.length % 2 ? o[m]! : (o[m - 1]! + o[m]!) / 2);
 }
-const llenos = (r: Record<string, string>) => Object.values(r).filter((v) => v.trim() !== "").length;
+export const llenos = (r: Record<string, string>) => Object.values(r).filter((v) => v.trim() !== "").length;
 
 // ---------- Limpieza ----------
 

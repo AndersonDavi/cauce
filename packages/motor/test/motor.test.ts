@@ -144,3 +144,16 @@ describe("plan", () => {
     expect(plan.meta.criticos_antes - plan.meta.criticos_despues).toBe(plan.meta.inmuebles_bajan);
   });
 });
+
+describe("costos del plan desde la referencia", () => {
+  it("toma cada costo de su intervención y deja el resto por defecto", async () => {
+    const { costosDesde, COSTOS } = await import("../src/plan");
+    const t = costosDesde([
+      { intervencion: "Reubicación de vivienda (VIP/VIS)", unidad: "vivienda", costo_referencia_cop: 150_000_000 },
+      { intervencion: "Limpieza y mantenimiento de cauce", unidad: "metro lineal/año", costo_referencia_cop: 120_000 },
+    ]);
+    expect(t.reubicacion_vivienda).toBe(150_000_000);
+    expect(t.muro_m).toBe(COSTOS.muro_m);
+    expect(t.comunicacion_hogar).toBe(COSTOS.comunicacion_hogar);
+  });
+});

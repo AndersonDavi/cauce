@@ -24,12 +24,16 @@ La lista completa, con roles y tipos, está en `packages/contrato/src/rutas.ts`.
 | Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` | funcionarios |
 | Cargas | `POST /cargas`, `GET /cargas`, `GET /cargas/:id`, `GET /cargas/diferencia` | admin de datos y planeación suben; funcionarios consultan |
 
-`POST /cargas` recibe `multipart/form-data` con dos campos: `archivo` (CSV o XLSX de inmuebles) y `modo`:
+`POST /cargas` recibe `multipart/form-data` con tres campos: `archivo`, `conjunto` (`inmuebles`, `hogares`, `zonas`,
+`eventos` o `costos`; las zonas van en GeoJSON, el resto en CSV o XLSX) y `modo`:
 `completo` (es el inventario entero; lo que no venga queda retirado) o `cambios` (solo nuevos o corregidos; se mezclan
 con la versión vigente y no se retira ninguno). Devuelve la `Carga` con su reporte. La limpieza de referencia, con las
 mismas reglas y tests, está en `apps/web/src/carga/limpieza.ts`: columnas sin importar mayúsculas, tildes ni separador,
 números con coma decimal, valores ilegibles imputados con la zona (hallazgo `valor_corregido`) y el nivel de amenaza por
-el polígono donde cae el punto.
+el polígono donde cae el punto. Los demás conjuntos están en `apps/web/src/carga/conjuntos.ts` (hogares de inmuebles que
+existen, teléfonos completos enmascarados con el hallazgo `dato_sensible`, zonas con geometría válida, eventos de zonas que
+existen y con fecha legible, costos positivos). Cada conjunto tiene su historial y su versión vigente; la `Carga` dice de
+qué `conjunto` es y cuántos `registros` trae. El plan toma los costos de la versión vigente (`costosDesde` en el motor).
 | Modelo | `GET/PUT /modelo/parametros`, `GET /resultados`, `GET /resultados.csv`, `GET /indicadores` | planeación edita |
 | Plan | `POST /planes/simular`, `POST /planes`, `GET /planes`, `GET /planes/:id`, `POST /planes/:id/aprobar` | planeación |
 | Lluvia | `GET /lluvia/estaciones`, `GET /lluvia`, `GET /alertas` | funcionarios |
