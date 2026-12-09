@@ -831,8 +831,9 @@
   flex: none;
   overflow: hidden;
   border-radius: 50%;
-  background: hsl(var(--tono) 45% 42%);
-  color: #fff;
+  /* Contraste máximo con el tema: blanco en oscuro, negro en claro. */
+  background: var(--tinta);
+  color: var(--sobre-tinta);
   font-weight: 700;
   letter-spacing: 0.02em;
   user-select: none;
@@ -844,7 +845,11 @@
 }
 .ui-usuario {
   position: relative;
+  min-width: 0;
   margin-left: auto;
+}
+.ui-usuario__boton > .ui-usuario__texto {
+  max-width: 200px;
 }
 .ui-usuario__boton {
   display: flex;
@@ -905,7 +910,7 @@
   display: flex;
   align-items: center;
   gap: var(--esp-3);
-  padding: var(--esp-2) var(--esp-2) var(--esp-3);
+  padding: var(--esp-1) var(--esp-3) var(--esp-3);
   margin-bottom: var(--esp-1);
   border-bottom: 1px solid var(--separador);
 }
@@ -931,6 +936,27 @@
   from {
     opacity: 0;
     transform: translateY(-4px) scale(0.97);
+  }
+}
+/* Escritorio: la cabecera del menú solo dice con qué correo se inició sesión. */
+@media (min-width: 901px) {
+  .ui-usuario__cabecera > .ui-avatar,
+  .ui-usuario__cabecera strong,
+  .ui-usuario__cabecera .ui-usuario__rol {
+    display: none;
+  }
+  .ui-usuario__cabecera .ui-usuario__correo::before {
+    content: "Sesión iniciada como";
+    display: block;
+    margin-bottom: 2px;
+  }
+  .ui-usuario__cabecera .ui-usuario__correo {
+    color: var(--texto);
+    font-size: var(--texto-s);
+  }
+  .ui-usuario__cabecera .ui-usuario__correo::before {
+    color: var(--apagado);
+    font-size: var(--texto-xs);
   }
 }
 /* Celular: solo el avatar en la barra; nombre y correo van dentro del menú. */

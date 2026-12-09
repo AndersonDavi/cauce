@@ -12,14 +12,11 @@ export const iniciales = (nombre: string) =>
     .map((p) => p[0]!.toUpperCase())
     .join("") || "?";
 
-/** Tono estable por nombre, para que cada persona tenga siempre el mismo color de avatar. */
-const tono = (nombre: string) => [...nombre].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
-
 export function Avatar({ nombre, foto, tamano = 32 }: { nombre: string; foto: string | null; tamano?: number }) {
   return (
     <span
       className="ui-avatar"
-      style={{ width: tamano, height: tamano, fontSize: Math.round(tamano * 0.38), ["--tono" as string]: tono(nombre) }}
+      style={{ width: tamano, height: tamano, fontSize: Math.round(tamano * 0.38) }}
       aria-hidden
     >
       {foto ? <img src={foto} alt="" /> : iniciales(nombre)}
@@ -73,11 +70,13 @@ export function MenuUsuario({ nombre, correo, foto, rol, onPerfil, onSalir, extr
       </button>
       {abierto && (
         <div className="ui-usuario__menu" role="menu">
+          {/* El botón ya muestra foto, nombre y rol; aquí solo el correo. En celular el botón es solo la foto, así que
+              la cabecera completa vuelve a aparecer (ui.css). */}
           <div className="ui-usuario__cabecera">
             <Avatar nombre={nombre} foto={foto} tamano={44} />
             <span className="ui-usuario__texto">
               <strong>{nombre}</strong>
-              {correo && <span>{correo}</span>}
+              {correo && <span className="ui-usuario__correo">{correo}</span>}
               <span className="ui-usuario__rol">{rol}</span>
             </span>
           </div>
