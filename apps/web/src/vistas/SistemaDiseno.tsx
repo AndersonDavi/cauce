@@ -521,7 +521,7 @@ export function SistemaDiseno() {
       <Seccion titulo="Animaciones del chat" nombre="<PensandoIA> <EntradaMensaje> <TextoEnVivo>">
         <div className="sd__fila sd__fila--ancha">
           <PensandoIA etiqueta="Pensando…" />
-          <PensandoIA tamano={28} />
+          <PensandoIA tamano={72} />
           <Boton tamano="s" onClick={() => setDemoChat((x) => x + 1)}>
             Repetir mensaje
           </Boton>

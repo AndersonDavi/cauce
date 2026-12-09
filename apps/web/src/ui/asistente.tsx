@@ -243,7 +243,7 @@ export function PanelAsistente({ nombre, mensajes, pensando, sugerencias, fuente
           })}
           {pensando && (
             <div className="ui-chat__fila">
-              <PensandoIA etiqueta="Pensando…" tamano={28} />
+              <PensandoIA etiqueta="Pensando…" tamano={34} />
             </div>
           )}
         </div>

@@ -5,9 +5,65 @@
   gap: 12px;
   color: var(--texto);
 }
-.ui-pensando svg {
+/* Cubo de Rubik en 3D, monocromático como el resto de la app: las seis caras son tonos del color del texto mezclado con
+   el fondo (se adapta solo al modo oscuro) y el cuerpo es el fondo, que separa las piezas. */
+.ui-rubik {
   flex: none;
+  position: relative;
   display: block;
+  perspective: 600px;
+  --rubik-cuerpo: var(--elevada);
+  --rubik-u: color-mix(in srgb, var(--texto) 38%, var(--elevada));
+  --rubik-d: color-mix(in srgb, var(--texto) 22%, var(--elevada));
+  --rubik-f: color-mix(in srgb, var(--texto) 100%, var(--elevada));
+  --rubik-b: color-mix(in srgb, var(--texto) 52%, var(--elevada));
+  --rubik-r: color-mix(in srgb, var(--texto) 66%, var(--elevada));
+  --rubik-l: color-mix(in srgb, var(--texto) 82%, var(--elevada));
+}
+.ui-rubik__cubo {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  /* Se ven arriba, frente y derecha. */
+  transform: rotateX(-28deg) rotateY(-38deg);
+}
+.ui-rubik__pieza {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--p);
+  height: var(--p);
+  margin: calc(var(--p) / -2) 0 0 calc(var(--p) / -2);
+  transform-style: preserve-3d;
+}
+.ui-rubik__cara {
+  position: absolute;
+  inset: 0;
+  background: var(--rubik-cuerpo);
+  backface-visibility: hidden;
+}
+.ui-rubik__cara[class*="--"] {
+  background: var(--color);
+  border: max(1px, calc(var(--p) * 0.09)) solid var(--rubik-cuerpo);
+  border-radius: calc(var(--p) * 0.22);
+}
+.ui-rubik__cara--u {
+  --color: var(--rubik-u);
+}
+.ui-rubik__cara--d {
+  --color: var(--rubik-d);
+}
+.ui-rubik__cara--f {
+  --color: var(--rubik-f);
+}
+.ui-rubik__cara--b {
+  --color: var(--rubik-b);
+}
+.ui-rubik__cara--r {
+  --color: var(--rubik-r);
+}
+.ui-rubik__cara--l {
+  --color: var(--rubik-l);
 }
 /* Etiqueta con una banda de luz que la cruza 2 veces por ciclo (3,2 s) */
 .ui-pensando__etiqueta {
