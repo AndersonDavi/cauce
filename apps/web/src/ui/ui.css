@@ -62,9 +62,16 @@
 }
 .ui-segmentado--lleno {
   display: flex;
+  max-width: 100%;
 }
+/* Lleno: las opciones se reparten el ancho y, si no caben, el texto termina en "…" en vez de salirse. */
 .ui-segmentado--lleno .ui-segmentado__opcion {
   flex: 1;
+  min-width: 0;
+  padding: 0 var(--esp-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ui-segmentado__indicador {
   position: absolute;
@@ -449,12 +456,22 @@
   text-align: center;
 }
 
+@media (max-width: 480px) {
+  .ui-segmentado--lleno .ui-segmentado__opcion {
+    padding: 0 4px;
+    font-size: 12px;
+  }
+}
+
+/* Pantallas pequeñas: el riel pasa abajo y reparte el ancho en columnas iguales; nada se sale de la pantalla. */
 @media (max-width: 900px) {
   .ui-riel {
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: stretch;
+    gap: var(--esp-1);
     width: auto;
-    height: 64px;
-    padding: 0 var(--esp-2);
+    padding: var(--esp-1) var(--esp-2) calc(var(--esp-1) + env(safe-area-inset-bottom));
     border-right: 0;
     border-top: 1px solid var(--separador);
   }
@@ -463,10 +480,34 @@
   }
   .ui-riel__items,
   .ui-riel__pie {
-    flex-direction: row;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 2px;
+    margin: 0;
   }
   .ui-riel__pie {
-    margin: 0 0 0 auto;
+    grid-auto-columns: 52px;
+    padding-left: var(--esp-1);
+    border-left: 1px solid var(--separador);
+  }
+  .ui-riel__items > li {
+    min-width: 0;
+  }
+  .ui-riel__item {
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    padding: 6px 2px;
+  }
+  .ui-riel__etiqueta {
+    font-size: 10px;
+    /* Dos líneas como máximo ("Consulta pública", "Design system"). */
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
   }
   .ui-riel__item[aria-current="page"]::before {
     display: none;
