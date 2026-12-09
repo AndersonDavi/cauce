@@ -2,7 +2,8 @@
 // aquí no se repiten sus campos.
 
 import type { Geometry, Point } from "typeorm";
-import type { Carga, ConjuntoDatos, EntradaAuditoria, EstadoCarga, EstadoPlan, ParametrosModelo, Plan } from "@cauce/contrato";
+import type { Carga, ConjuntoDatos, EntradaAuditoria, EstadoCarga, EstadoPlan, Notificacion, ParametrosModelo, Plan } from "@cauce/contrato";
+import type { RegistroNotificacion } from "../almacen.js";
 
 /** Una carga y los datos de su versión. Las filas no se modifican ni se borran: son el rastro de auditoría. */
 export interface FilaCarga {
@@ -70,4 +71,17 @@ export interface FilaAuditoria {
   usuario: string;
   accion: EntradaAuditoria["accion"];
   detalle: string;
+}
+
+/** Una notificación. La notificación completa va en JSONB; zona, alerta y estado van además en columnas para filtrar. */
+export interface FilaNotificacion {
+  /** Orden de llegada. Postgres entrega los bigint como texto. */
+  orden: string;
+  id_notificacion: string;
+  id_zona: string | null;
+  id_alerta: string | null;
+  estado: Notificacion["estado"];
+  descartada: boolean;
+  notificacion: Notificacion;
+  descarte: RegistroNotificacion["descarte"];
 }

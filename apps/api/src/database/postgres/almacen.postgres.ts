@@ -2,8 +2,8 @@ import { setTimeout as esperar } from "node:timers/promises";
 import { Logger } from "@nestjs/common";
 import { type DataSource, type EntityManager, IsNull, Not } from "typeorm";
 import type { Carga, ConjuntoDatos, EntradaAuditoria, Inmueble, ParametrosModelo, Plan, ZonasGeoJSON } from "@cauce/contrato";
-import type { Almacen, DatosConjunto, Version } from "../almacen.js";
-import { AuditoriaEntidad, CargaEntidad, InmuebleGeoEntidad, ParametrosEntidad, PlanEntidad, ZonaGeoEntidad } from "./entidades.js";
+import type { Almacen, DatosConjunto, RegistroNotificacion, Version } from "../almacen.js";
+import { AuditoriaEntidad, CargaEntidad, InmuebleGeoEntidad, NotificacionEntidad, ParametrosEntidad, PlanEntidad, ZonaGeoEntidad } from "./entidades.js";
 import { crearFuente, ESQUEMA_VALIDO } from "./fuente.js";
 import type { FilaZonaGeo, NuevaZonaGeo, NuevoInmuebleGeo } from "./postgres.tipos.js";
 
@@ -175,6 +175,34 @@ export class AlmacenPostgres implements Almacen {
   async auditoria(): Promise<EntradaAuditoria[]> {
     const filas = await this.conexion().getRepository(AuditoriaEntidad).find({ order: { id: "DESC" } });
     return filas.map(({ fecha, usuario, accion, detalle }) => ({ fecha: fecha.toISOString(), usuario, accion, detalle }));
+  }
+
+  async guardarNotificaciones(registros: RegistroNotificacion[]): Promise<void> {
+    if (!registros.length) return;
+    // Un solo INSERT: entran todas o ninguna.
+    await this.conexion().getRepository(NotificacionEntidad).insert(
+      registros.map(({ notificacion: n, descarte }) => ({
+        id_notificacion: n.id_notificacion,
+        id_zona: n.id_zona,
+        id_alerta: n.id_alerta ?? null,
+        estado: n.estado,
+        descartada: descarte !== null,
+        notificacion: n,
+        descarte,
+      })),
+    );
+  }
+
+  async actualizarNotificacion({ notificacion: n, descarte }: RegistroNotificacion): Promise<void> {
+    const r = await this.conexion()
+      .getRepository(NotificacionEntidad)
+      .update({ id_notificacion: n.id_notificacion }, { estado: n.estado, descartada: descarte !== null, notificacion: n, descarte });
+    if (!r.affected) throw new Error(`No existe la notificación ${n.id_notificacion}`);
+  }
+
+  async notificaciones(): Promise<RegistroNotificacion[]> {
+    const filas = await this.conexion().getRepository(NotificacionEntidad).find({ select: { notificacion: true, descarte: true }, order: { orden: "ASC" } });
+    return filas.map(({ notificacion, descarte }) => ({ notificacion, descarte }));
   }
 
   /** Un punto por inmueble, en EPSG:4326 (TypeORM lo escribe con ST_GeomFromGeoJSON). */

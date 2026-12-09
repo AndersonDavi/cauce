@@ -1,5 +1,5 @@
 import type { Carga, ConjuntoDatos, EntradaAuditoria, ParametrosModelo, Plan } from "@cauce/contrato";
-import type { Almacen, DatosConjunto, Version } from "./almacen.js";
+import type { Almacen, DatosConjunto, RegistroNotificacion, Version } from "./almacen.js";
 
 /** Almacén en el proceso: para desarrollo y tests. Se pierde al reiniciar. */
 export class AlmacenMemoria implements Almacen {
@@ -7,6 +7,7 @@ export class AlmacenMemoria implements Almacen {
   private parametrosModelo: ParametrosModelo | null = null;
   private readonly listaPlanes: Plan[] = [];
   private readonly entradas: EntradaAuditoria[] = [];
+  private readonly registros: RegistroNotificacion[] = [];
 
   async guardarVersion(version: Version): Promise<void> {
     this.versiones.push(version);
@@ -68,5 +69,24 @@ export class AlmacenMemoria implements Almacen {
 
   async auditoria(): Promise<EntradaAuditoria[]> {
     return [...this.entradas].reverse();
+  }
+
+  async guardarNotificaciones(registros: RegistroNotificacion[]): Promise<void> {
+    const ids = new Set(this.registros.map((r) => r.notificacion.id_notificacion));
+    for (const r of registros) {
+      if (ids.has(r.notificacion.id_notificacion)) throw new Error(`Ya existe la notificación ${r.notificacion.id_notificacion}`);
+      ids.add(r.notificacion.id_notificacion);
+    }
+    this.registros.push(...structuredClone(registros));
+  }
+
+  async actualizarNotificacion(registro: RegistroNotificacion): Promise<void> {
+    const i = this.registros.findIndex((r) => r.notificacion.id_notificacion === registro.notificacion.id_notificacion);
+    if (i === -1) throw new Error(`No existe la notificación ${registro.notificacion.id_notificacion}`);
+    this.registros[i] = structuredClone(registro);
+  }
+
+  async notificaciones(): Promise<RegistroNotificacion[]> {
+    return structuredClone(this.registros);
   }
 }

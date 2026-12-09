@@ -3,7 +3,7 @@
 // Si se cambia algo aquí, va con una migración nueva en migrations/ (el test del almacén avisa si no coinciden).
 
 import { EntitySchema } from "typeorm";
-import type { FilaAuditoria, FilaCarga, FilaInmuebleGeo, FilaParametros, FilaPlan, FilaZonaGeo } from "./postgres.tipos.js";
+import type { FilaAuditoria, FilaCarga, FilaInmuebleGeo, FilaNotificacion, FilaParametros, FilaPlan, FilaZonaGeo } from "./postgres.tipos.js";
 
 export const CargaEntidad = new EntitySchema<FilaCarga>({
   name: "carga",
@@ -99,4 +99,20 @@ export const AuditoriaEntidad = new EntitySchema<FilaAuditoria>({
   indices: [{ name: "auditoria_fecha_idx", columns: ["fecha"] }],
 });
 
-export const ENTIDADES = [CargaEntidad, ParametrosEntidad, InmuebleGeoEntidad, ZonaGeoEntidad, PlanEntidad, AuditoriaEntidad];
+export const NotificacionEntidad = new EntitySchema<FilaNotificacion>({
+  name: "notificacion",
+  tableName: "notificaciones",
+  columns: {
+    orden: { type: "bigint", primary: true, generated: "increment" },
+    id_notificacion: { type: "text", unique: true },
+    id_zona: { type: "text", nullable: true },
+    id_alerta: { type: "text", nullable: true },
+    estado: { type: "text" },
+    descartada: { type: "boolean", default: false },
+    notificacion: { type: "jsonb" },
+    descarte: { type: "jsonb", nullable: true },
+  },
+  indices: [{ name: "notificaciones_alerta_idx", columns: ["id_alerta"] }],
+});
+
+export const ENTIDADES = [CargaEntidad, ParametrosEntidad, InmuebleGeoEntidad, ZonaGeoEntidad, PlanEntidad, AuditoriaEntidad, NotificacionEntidad];

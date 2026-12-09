@@ -1,6 +1,6 @@
 // Dónde viven los datos. Los servicios solo conocen esta interfaz; detrás puede haber memoria o Postgres.
 
-import type { Carga, ConjuntoDatos, CostoReferencia, EntradaAuditoria, EventoHistorico, Hogar, Inmueble, ParametrosModelo, Plan, ZonasGeoJSON } from "@cauce/contrato";
+import type { Carga, ConjuntoDatos, CostoReferencia, EntradaAuditoria, EventoHistorico, Hogar, Inmueble, Notificacion, ParametrosModelo, Plan, ZonasGeoJSON } from "@cauce/contrato";
 
 /** Lo que trae cada conjunto de datos. */
 export interface DatosConjunto {
@@ -16,6 +16,15 @@ export type DatosVersion = { [C in ConjuntoDatos]: { conjunto: C; datos: DatosCo
 
 /** Una carga con los datos de su versión. `datos` es null si la carga quedó con errores y no se puede usar. */
 export type Version = { [C in ConjuntoDatos]: { conjunto: C; carga: Carga; datos: DatosConjunto[C] | null } }[ConjuntoDatos];
+
+/**
+ * Una notificación guardada. Las descartadas no se borran: quedan con quién y cuándo, para el historial, pero ya no
+ * salen en la bandeja.
+ */
+export interface RegistroNotificacion {
+  notificacion: Notificacion;
+  descarte: { por: string; fecha: string } | null;
+}
 
 export const ALMACEN = Symbol("ALMACEN");
 
@@ -44,4 +53,11 @@ export interface Almacen {
   registrarAuditoria(entrada: EntradaAuditoria): Promise<void>;
   /** Auditoría de la más reciente a la más antigua. */
   auditoria(): Promise<EntradaAuditoria[]>;
+
+  /** Guarda notificaciones nuevas, todas o ninguna. Falla si alguna ya existe. */
+  guardarNotificaciones(registros: RegistroNotificacion[]): Promise<void>;
+  /** Reemplaza una notificación que ya existe (al aprobarla o descartarla). */
+  actualizarNotificacion(registro: RegistroNotificacion): Promise<void>;
+  /** Todas, incluidas las descartadas, en el orden en que se crearon. */
+  notificaciones(): Promise<RegistroNotificacion[]>;
 }

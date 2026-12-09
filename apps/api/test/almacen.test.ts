@@ -7,7 +7,7 @@ import { join } from "node:path";
 import pg from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Carga, ConjuntoDatos, CostoReferencia, EntradaAuditoria, EstadoCarga, Inmueble, ParametrosModelo, Plan, ZonasGeoJSON } from "@cauce/contrato";
-import type { Almacen, Version } from "../src/database/almacen.js";
+import type { Almacen, RegistroNotificacion, Version } from "../src/database/almacen.js";
 import { AlmacenMemoria } from "../src/database/almacen.memoria.js";
 import { AlmacenPostgres } from "../src/database/postgres/almacen.postgres.js";
 import { leerCsv, limpiarInmuebles, limpiarZonas } from "../src/cleaning/referencia.js";
@@ -51,6 +51,28 @@ function plan(id_plan: string): Plan {
 }
 
 const entrada = (detalle: string, fecha = "2026-12-09T16:00:00.000Z"): EntradaAuditoria => ({ fecha, usuario: "Planeación (demo)", accion: "plan_guardado", detalle });
+
+function aviso(id_notificacion: string, id_alerta: string | null = null): RegistroNotificacion {
+  return {
+    notificacion: {
+      id_notificacion,
+      tipo: "alerta_zona",
+      canal: "sms",
+      id_zona: "ZI-01",
+      id_hogar: null,
+      destino_enmascarado: "Toda la zona",
+      mensaje: "Lluvia fuerte en San Isidro",
+      estado: "borrador",
+      fecha: "2026-09-16T13:00:00",
+      origen: id_alerta ? "alerta_lluvia" : "manual",
+      id_alerta,
+      aprobada_por: null,
+      fecha_aprobacion: null,
+      fuente_texto: "plantilla",
+    },
+    descarte: null,
+  };
+}
 
 /** Las aserciones que debe cumplir cualquier almacén. `abrir` entrega uno vacío para cada test. */
 function contratoDeAlmacen(abrir: () => Promise<Almacen>): void {
@@ -138,6 +160,21 @@ function contratoDeAlmacen(abrir: () => Promise<Almacen>): void {
       entrada("primera"),
     ]);
   });
+
+  it("guarda notificaciones en orden, las actualiza y no deja nada a medias si una ya existe", async () => {
+    expect(await almacen.notificaciones()).toEqual([]);
+    await almacen.guardarNotificaciones([aviso("NOT-00002", "ALR-1"), aviso("NOT-00001")]);
+    expect((await almacen.notificaciones()).map((r) => r.notificacion.id_notificacion)).toEqual(["NOT-00002", "NOT-00001"]);
+    await expect(almacen.guardarNotificaciones([aviso("NOT-00003"), aviso("NOT-00001")])).rejects.toThrow();
+    expect(await almacen.notificaciones()).toHaveLength(2);
+
+    const aprobada: RegistroNotificacion = { ...aviso("NOT-00001"), notificacion: { ...aviso("NOT-00001").notificacion, estado: "simulada", aprobada_por: "Planeación (demo)", fecha_aprobacion: "2026-12-09T17:00:00.000Z" } };
+    await almacen.actualizarNotificacion(aprobada);
+    const descartada: RegistroNotificacion = { ...aviso("NOT-00002", "ALR-1"), descarte: { por: "Planeación (demo)", fecha: "2026-12-09T17:05:00.000Z" } };
+    await almacen.actualizarNotificacion(descartada);
+    expect(await almacen.notificaciones()).toEqual([descartada, aprobada]);
+    await expect(almacen.actualizarNotificacion(aviso("NOT-09999"))).rejects.toThrow();
+  });
 }
 
 describe("AlmacenMemoria", () => {
@@ -219,7 +256,7 @@ describe.skipIf(!URL_PRUEBA)("AlmacenPostgres", () => {
     const almacen = await abrir();
     // Si alguien cambia entidades.ts sin escribir la migración, aquí aparecen las consultas que faltan.
     expect(await almacen.diferenciasDeEsquema()).toEqual([]);
-    const corridas = [{ name: "Inicial1765317600000" }, { name: "PlanesAuditoria1765321200000" }];
+    const corridas = [{ name: "Inicial1765317600000" }, { name: "PlanesAuditoria1765321200000" }, { name: "Notificaciones1765324800000" }];
     expect(await consultar<{ name: string }>("SELECT name FROM migraciones ORDER BY id")).toEqual(corridas);
     // Abrirla otra vez no vuelve a correr nada.
     await abrir();
