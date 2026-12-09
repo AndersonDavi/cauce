@@ -269,12 +269,14 @@
 }
 
 /* Detalle "por qué" */
+/* Debajo de la fila de controles del mapa (Plano/3D/Satélite y Simular amenazas), para no taparse con ellos. */
 .detalle {
   position: absolute;
-  top: var(--esp-4);
+  top: 64px;
   right: 56px;
+  z-index: 3;
   width: 360px;
-  max-height: calc(100% - 2 * var(--esp-4));
+  max-height: calc(100% - 64px - var(--esp-4));
   overflow-y: auto;
   padding: var(--esp-4);
   border-radius: var(--radio-l);

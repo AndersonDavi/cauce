@@ -37,11 +37,11 @@ function azar(semilla: number) {
 }
 
 /** Ancho base del río y lo que gana al llenar la franja alta y luego la media (m, de orilla a orilla). */
-type PropsRio = { base: number; alta: number; media: number };
+type PropsRio = { id_zona: string; base: number; alta: number; media: number };
 
 export interface DatosAmenazas3d {
   rios: FeatureCollection<Linea, PropsRio>;
-  brasas: FeatureCollection<Punto, { fase: number }>;
+  brasas: FeatureCollection<Punto, { id_zona: string; fase: number }>;
   escena: Escena3d;
   /** Intentos de calcular las rutas de las laderas (se espera a que llegue el relieve). */
   intentosRutas: number;
@@ -68,7 +68,7 @@ export function datosAmenazas3d(zonas: ZonasGeoJSON, inmuebles: Inmueble[]): Dat
       const base = 10;
       const alta = Math.max(base, ancho(poligono(p.id_zona, "alta")));
       const media = Math.max(alta, ancho(poligono(p.id_zona, "media")));
-      rios.features.push({ type: "Feature", geometry: f.geometry, properties: { base, alta: alta - base, media: media - alta } });
+      rios.features.push({ type: "Feature", geometry: f.geometry, properties: { id_zona: p.id_zona, base, alta: alta - base, media: media - alta } });
     }
     if (p.elemento !== "zona" || p.nivel_amenaza !== "alta" || f.geometry.type !== "Polygon") continue;
     const anillo = f.geometry.coordinates[0]!;
@@ -79,7 +79,7 @@ export function datosAmenazas3d(zonas: ZonasGeoJSON, inmuebles: Inmueble[]): Dat
     if (p.tipo_amenaza === "deslizamiento") {
       const media = poligono(p.id_zona, "media");
       const radioMedia = media ? media.reduce((s, v) => s + Math.hypot((v[0] - centro[0]) * k, (v[1] - centro[1]) * M_LAT), 0) / media.length : radio * 1.6;
-      escena.laderas.push({ centro, radio, radioMedia, ruta: null, alturas: [] });
+      escena.laderas.push({ id_zona: p.id_zona, centro, radio, radioMedia, ruta: null, alturas: [] });
     }
 
     // Focos de fuego: pocos, separados entre sí y lejos de los inmuebles.
@@ -94,8 +94,8 @@ export function datosAmenazas3d(zonas: ZonasGeoJSON, inmuebles: Inmueble[]): Dat
         if (!inmuebles.every((i) => lejos([i.longitud, i.latitud], 18))) continue;
         puestos.push(c);
         const fase = r() * Math.PI * 2;
-        escena.focos.push({ lngLat: c, fase });
-        brasas.features.push({ type: "Feature", geometry: { type: "Point", coordinates: c }, properties: { fase } });
+        escena.focos.push({ id_zona: p.id_zona, lngLat: c, fase });
+        brasas.features.push({ type: "Feature", geometry: { type: "Point", coordinates: c }, properties: { id_zona: p.id_zona, fase } });
       }
     }
   }
@@ -180,13 +180,13 @@ function abanico(l: Ladera, a: number, b: number): Poligono {
 }
 
 /** Lodo hasta la fracción `avance` de cada ruta: cuerpo café y un frente claro. */
-function lodo(laderas: Ladera[], avance: number): FeatureCollection<Poligono, { parte: string }> {
-  const features: FeatureCollection<Poligono, { parte: string }>["features"] = [];
+function lodo(laderas: Ladera[], avance: number): FeatureCollection<Poligono, { id_zona: string; parte: string }> {
+  const features: FeatureCollection<Poligono, { id_zona: string; parte: string }>["features"] = [];
   if (avance < 0.02) return { type: "FeatureCollection", features };
   for (const l of laderas) {
     if (!l.ruta) continue;
-    features.push({ type: "Feature", geometry: abanico(l, 0, avance), properties: { parte: "cuerpo" } });
-    features.push({ type: "Feature", geometry: abanico(l, Math.max(0, avance - 0.05), avance), properties: { parte: "frente" } });
+    features.push({ type: "Feature", geometry: abanico(l, 0, avance), properties: { id_zona: l.id_zona, parte: "cuerpo" } });
+    features.push({ type: "Feature", geometry: abanico(l, Math.max(0, avance - 0.05), avance), properties: { id_zona: l.id_zona, parte: "frente" } });
   }
   return { type: "FeatureCollection", features };
 }

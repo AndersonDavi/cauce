@@ -115,6 +115,7 @@ function Territorio({ publico }: { publico: boolean }) {
             inmuebles={c.datos.inmuebles}
             resultadoPorId={conPlan ? c.despuesPorId : c.resultadoPorId}
             visibles={c.visibles}
+            zonasVisibles={c.zonasVisibles}
             seleccion={c.seleccion}
             onSeleccion={c.seleccionar}
             tema={c.tema}

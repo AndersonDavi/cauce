@@ -5,13 +5,14 @@
 // Mapas base de OpenFreeMap (OSM, sin clave), relieve de Terrain Tiles (AWS Open Data) e imágenes de Esri.
 
 import { useEffect, useMemo, useRef } from "react";
-import maplibregl, { type ExpressionSpecification, type GeoJSONSource, type LngLatBoundsLike, type Map as MapaML } from "maplibre-gl";
+import maplibregl, { type ExpressionSpecification, type FilterSpecification, type GeoJSONSource, type LngLatBoundsLike, type Map as MapaML } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection, Inmueble, NivelRiesgo, Punto as PuntoGeo, ResultadoInmueble, ZonasGeoJSON } from "@cauce/contrato";
 import { COLOR_AMENAZA, COLOR_NIVEL } from "../ui";
 import type { Tema } from "../estado/cauce";
 import { etiquetasZonas, huellas } from "./geometrias";
 import { CAPAS_AMENAZAS_3D, cuadroAmenazas3d, datosAmenazas3d, montarAmenazas3d, type DatosAmenazas3d } from "./amenazas3d";
+import { filtroEscena } from "./escena3d";
 
 export type ModoMapa = "plano" | "3d" | "satelite";
 
@@ -37,6 +38,8 @@ export interface MapaProps {
   inmuebles: Inmueble[];
   resultadoPorId: Map<string, ResultadoInmueble>;
   visibles: Set<string>;
+  /** Zonas que pasan los filtros; null sin filtros. Las demás no se pintan (zonas, cauces, etiquetas, efectos). */
+  zonasVisibles: Set<string> | null;
   seleccion: string | null;
   onSeleccion: (id: string | null) => void;
   tema: Tema;
@@ -85,6 +88,22 @@ interface Datos {
   puntos: ReturnType<typeof puntos>;
   huellas: ReturnType<typeof huellas>;
   etiquetas: ReturnType<typeof etiquetasZonas>;
+}
+
+/** Capas que se filtran por zona y su filtro original (se guarda la primera vez que se ve cada capa). */
+const CAPAS_POR_ZONA = ["zona-media", "zona-alta", "zona-borde", "cauce", "zona-etiqueta", "agua", "lodo", "brasas"];
+const filtroOriginal = new Map<string, FilterSpecification | undefined>();
+
+function filtrarZonas(m: MapaML, zonas: Set<string> | null) {
+  filtroEscena.zonas = zonas;
+  for (const id of CAPAS_POR_ZONA) {
+    if (!m.getLayer(id)) continue;
+    if (!filtroOriginal.has(id)) filtroOriginal.set(id, m.getFilter(id) ?? undefined);
+    const original = filtroOriginal.get(id);
+    const porZona = ["in", ["get", "id_zona"], ["literal", [...(zonas ?? [])]]] as FilterSpecification;
+    m.setFilter(id, zonas ? (original ? (["all", original, porZona] as FilterSpecification) : porZona) : (original ?? null));
+  }
+  m.triggerRepaint();
 }
 
 function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string>, d3: DatosAmenazas3d) {
@@ -315,6 +334,7 @@ export function Mapa(props: MapaProps) {
     m.on("style.load", () => {
       montarCapas(m, ultimas.current, ultimosDatos.current, capasBase.current, ultimasAmenazas.current);
       aplicarModo(m, ultimas.current, capasBase.current, false);
+      filtrarZonas(m, ultimas.current.zonasVisibles);
     });
     m.once("load", () => {
       const b = limites(ultimas.current.zonas, null);
@@ -385,6 +405,12 @@ export function Mapa(props: MapaProps) {
     cuadro = requestAnimationFrame(bucle);
     return () => cancelAnimationFrame(cuadro);
   }, [props.modo, props.animar, amenazas3d]);
+
+  // Zonas filtradas.
+  useEffect(() => {
+    const m = mapa.current;
+    if (m?.getLayer("zona-media")) filtrarZonas(m, props.zonasVisibles);
+  }, [props.zonasVisibles]);
 
   // Datos: niveles y filtros.
   useEffect(() => {

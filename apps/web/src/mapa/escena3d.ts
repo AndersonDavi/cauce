@@ -8,11 +8,13 @@ import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodI
 import type { Posicion } from "@cauce/contrato";
 
 export interface Foco {
+  id_zona: string;
   lngLat: Posicion;
   fase: number;
 }
 
 export interface Ladera {
+  id_zona: string;
   centro: Posicion;
   /** Radio de la zona de amenaza alta, en metros. */
   radio: number;
@@ -34,6 +36,9 @@ export interface Escena3d {
 
 /** Reloj compartido con las capas de MapLibre: lo avanza el bucle de animación del mapa. */
 export const reloj = { t: 0 };
+/** Zonas que pasan los filtros (null: todas). Los focos y laderas de otras zonas no se dibujan. */
+export const filtroEscena: { zonas: Set<string> | null } = { zonas: null };
+const seVe = (id: string) => !filtroEscena.zonas || filtroEscena.zonas.has(id);
 
 /** Ciclo del deslizamiento (s): avance de 0 a 1 y visibilidad, iguales para el lodo y las rocas. */
 export const CICLO_DESLIZAMIENTO = 7;
@@ -179,10 +184,11 @@ export function capaEscena3d(id: string, escena3d: Escena3d): CustomLayerInterfa
         const latido = 1 + 0.22 * Math.sin(t * 5.2 + l.fase) + 0.1 * Math.sin(t * 9.1 + l.fase * 2);
         auxiliar.position.set(x + l.dx, alturaFoco[l.foco]!, z + l.dz);
         auxiliar.rotation.set(0.08 * Math.sin(t * 1.9 + l.fase * 1.3), 0, 0.12 * Math.sin(t * 2.4 + l.fase));
-        auxiliar.scale.set(l.ancho, l.alto * latido, l.ancho);
+        const ver = seVe(f.id_zona) ? 1 : 0;
+        auxiliar.scale.set(l.ancho * ver, l.alto * latido * ver, l.ancho * ver);
         auxiliar.updateMatrix();
         exterior.setMatrixAt(j, auxiliar.matrix);
-        auxiliar.scale.set(l.ancho * 0.5, l.alto * 0.55 * (1 + 0.3 * Math.sin(t * 7.3 + l.fase)), l.ancho * 0.5);
+        auxiliar.scale.set(l.ancho * 0.5 * ver, l.alto * 0.55 * (1 + 0.3 * Math.sin(t * 7.3 + l.fase)) * ver, l.ancho * 0.5 * ver);
         auxiliar.updateMatrix();
         nucleo.setMatrixAt(j, auxiliar.matrix);
       });
@@ -193,7 +199,7 @@ export function capaEscena3d(id: string, escena3d: Escena3d): CustomLayerInterfa
       const { avance, visible } = estadoDeslizamiento(t);
       datosRocas.forEach((r, j) => {
         const l = laderas[r.ladera]!;
-        if (!l.ruta || visible <= 0.01) {
+        if (!l.ruta || visible <= 0.01 || !seVe(l.id_zona)) {
           auxiliar.scale.setScalar(0);
         } else {
           const f = Math.max(0, avance - r.atraso);
