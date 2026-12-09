@@ -10,6 +10,11 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
   alguien decide usar la nueva; el historial muestra qué cambió frente a la anterior. En modo mock la limpieza corre en
   el navegador con el mismo módulo que genera los datos de ejemplo (`apps/web/src/carga/limpieza.ts`), solo con CSV;
   en real la hace `POST /cargas` y acepta también XLSX.
+- **Dos formas de subir: inventario completo o solo cambios.** Con "completo", lo que no venga se retira (y si el archivo
+  deja fuera más del 20 % se avisa, por si era una actualización parcial). Con "solo cambios", los inmuebles del archivo
+  se agregan o reemplazan en la versión vigente. Un archivo real puede venir de Excel: se aceptan cabeceras con otro
+  formato, `;` como separador y coma decimal. Lo ilegible se imputa con la zona y se reporta; el nivel de amenaza ilegible
+  se calcula con el polígono donde cae el punto. "Corregido" va en ámbar: es un aviso, no un error.
 - **Ingreso provisional.** Mientras no exista `POST /auth/login`, el ingreso acepta campos vacíos y guarda la sesión en
   el navegador; solo sirve para diseñar las vistas por rol.
 - **Mapa de calor por bandas de lejos, inmuebles de cerca.** Se probaron hexágonos y se descartaron: no aportaban y

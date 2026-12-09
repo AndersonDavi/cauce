@@ -1,15 +1,77 @@
-// Limpieza de una carga de inmuebles (CSV del sample) y su reporte de calidad. La usan el script que genera el mock
+// Limpieza de una carga de inmuebles (CSV del reto) y su reporte de calidad. La usan el script que genera el mock
 // y la vista "Cargar datos" en modo mock. DESECHABLE: cuando POST /cargas del back (issue #2) esté listo, la limpieza
 // oficial es la suya y esto queda solo para el modo mock.
 // No depende del navegador ni de Node: recibe texto y devuelve datos.
+//
+// Tolera lo que pasa con archivos reales: columnas con otro nombre (mayúsculas, tildes, espacios, guiones),
+// separador ";" (Excel en español), decimales con coma, números o categorías ilegibles. Nada se borra ni se cambia en
+// silencio: cada cambio queda en un hallazgo del reporte y en las marcas del inmueble.
 
-import type { DiferenciaCargas, EstadoEstructural, Hallazgo, Inmueble, MarcaCalidad, Material, Poligono, Posicion, ZonasGeoJSON } from "@cauce/contrato";
+import type {
+  DiferenciaCargas,
+  EstadoEstructural,
+  Hallazgo,
+  Inmueble,
+  MarcaCalidad,
+  Material,
+  NivelAmenaza,
+  Poligono,
+  Posicion,
+  TipoAmenaza,
+  TipoOcupacion,
+  Uso,
+  ZonasGeoJSON,
+} from "@cauce/contrato";
+
+// ---------- Texto y números ----------
+
+export const texto = (v: string | undefined) => (v ?? "").trim();
+/** Sin tildes, en minúscula y sin espacios al borde: para comparar lo que escribe la gente. */
+export const clave = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+/** Solo letras y números: "Bloque / Concreto" y "bloque-concreto" quedan iguales. */
+const compacta = (s: string) => clave(s).replace(/[^a-z0-9]/g, "");
+
+/**
+ * Número tolerante: "12.5", "12,5", "1.200.000" y "1.200,5" (miles con punto). Vacío → null; ilegible → NaN.
+ * Un solo grupo de tres tras el punto ("10.924", "-74.838") es decimal, no miles: así vienen las coordenadas.
+ */
+export function numero(v: string | undefined): number | null {
+  let t = texto(v).replace(/\s/g, "");
+  if (t === "") return null;
+  if (/^-?\d{1,3}(\.\d{3}){2,}(,\d+)?$/.test(t) || /^-?\d{1,3}(\.\d{3})+,\d+$/.test(t)) t = t.replace(/\./g, "").replace(",", ".");
+  else if (t.includes(",") && !t.includes(".")) t = t.replace(",", ".");
+  return Number(t);
+}
+export const entero = (v: string | undefined) => Math.round(numero(v) ?? 0);
+const SI = new Set(["true", "si", "s", "1", "x", "verdadero", "yes"]);
+const NO = new Set(["false", "no", "n", "0", "falso"]);
+export const booleano = (v: string | undefined): boolean | null => {
+  const k = clave(texto(v));
+  return SI.has(k) ? true : NO.has(k) ? false : null;
+};
+export const lista = (v: string | undefined) => texto(v).split(",").map((s) => s.trim()).filter(Boolean);
 
 // ---------- CSV ----------
 
-/** Lee un CSV con comillas (RFC 4180) a filas con nombre de columna. */
+/** Nombres alternativos que se ven en archivos reales. */
+const ALIAS: Record<string, string> = { lat: "latitud", lon: "longitud", lng: "longitud", long: "longitud", id: "id_inmueble", codigo: "id_inmueble" };
+/** "ID Inmueble", "id-inmueble" e "Id_Inmueble" son la misma columna. */
+export const normalizarColumna = (s: string) => {
+  const k = clave(s).replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  return ALIAS[k] ?? k;
+};
+
+/** Separador de la primera línea: coma, punto y coma (Excel en español) o tabulación. */
+function separadorDe(texto: string): string {
+  const primera = texto.slice(0, texto.search(/\r?\n/) === -1 ? texto.length : texto.search(/\r?\n/)).replace(/"[^"]*"/g, "");
+  const cuenta = (c: string) => primera.split(c).length - 1;
+  return [",", ";", "\t"].reduce((a, b) => (cuenta(b) > cuenta(a) ? b : a));
+}
+
+/** Lee un CSV con comillas (RFC 4180) a filas con nombre de columna normalizado. */
 export function leerCsv(textoCsv: string): Record<string, string>[] {
   const texto = textoCsv.replace(/^﻿/, "");
+  const sep = separadorDe(texto);
   const filas: string[][] = [];
   let fila: string[] = [];
   let campo = "";
@@ -23,7 +85,7 @@ export function leerCsv(textoCsv: string): Record<string, string>[] {
       } else if (c === '"') comillas = false;
       else campo += c;
     } else if (c === '"') comillas = true;
-    else if (c === ",") {
+    else if (c === sep) {
       fila.push(campo);
       campo = "";
     } else if (c === "\n" || c === "\r") {
@@ -38,17 +100,11 @@ export function leerCsv(textoCsv: string): Record<string, string>[] {
     fila.push(campo);
     filas.push(fila);
   }
-  const [cabecera, ...datos] = filas.filter((f) => f.some((v) => v !== ""));
+  const [cabecera, ...datos] = filas.filter((f) => f.some((v) => v.trim() !== ""));
   if (!cabecera) return [];
-  return datos.map((f) => Object.fromEntries(cabecera.map((k, i) => [k.trim(), f[i] ?? ""])));
+  const nombres = cabecera.map(normalizarColumna);
+  return datos.map((f) => Object.fromEntries(nombres.map((k, i) => [k, f[i] ?? ""])));
 }
-
-export const texto = (v: string | undefined) => (v ?? "").trim();
-export const numero = (v: string | undefined): number | null => (texto(v) === "" ? null : Number(v));
-export const entero = (v: string | undefined) => Math.round(numero(v) ?? 0);
-export const booleano = (v: string | undefined): boolean | null => (texto(v) === "" ? null : texto(v).toLowerCase() === "true");
-export const lista = (v: string | undefined) => texto(v).split(",").map((s) => s.trim()).filter(Boolean);
-export const clave = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
 // ---------- Geometría ----------
 
@@ -65,10 +121,49 @@ export function dentro(punto: Posicion, poligono: Poligono): boolean {
   return adentro;
 }
 
-// ---------- Inmuebles ----------
+/** Caja amplia de Barranquilla y su área metropolitana: una coordenada fuera no es de la ciudad. */
+const CIUDAD = { lat: [10.6, 11.3], lon: [-75.2, -74.5] } as const;
+const enCiudad = (lat: number, lon: number) => lat >= CIUDAD.lat[0] && lat <= CIUDAD.lat[1] && lon >= CIUDAD.lon[0] && lon <= CIUDAD.lon[1];
+
+// ---------- Columnas y valores permitidos ----------
+
+/** Columnas del archivo de inmuebles, en el orden del reto (diccionario de datos). */
+export const COLUMNAS_INMUEBLES = [
+  "id_inmueble", "codigo_predial", "direccion_aprox", "barrio", "localidad", "latitud", "longitud", "id_zona", "tipo_amenaza",
+  "fuente_amenaza", "nivel_amenaza", "distancia_cauce_m", "distancia_vegetacion_m", "pendiente_terreno_pct", "uso", "estrato",
+  "tipo_ocupacion", "material_predominante", "num_pisos", "anio_construccion_aprox", "estado_estructural", "area_construida_m2",
+  "tiene_alcantarillado", "tiene_muro_contencion", "eventos_previos", "fecha_ultimo_evento", "num_hogares", "num_personas",
+  "menores_5", "adultos_mayores", "personas_discapacidad", "avaluo_catastral_cop", "fecha_ultima_visita",
+] as const;
 
 /** Columnas sin las que no se puede ubicar ni puntuar un inmueble. */
-export const COLUMNAS_OBLIGATORIAS = ["id_inmueble", "latitud", "longitud", "id_zona", "tipo_amenaza", "nivel_amenaza", "barrio", "localidad"];
+export const COLUMNAS_OBLIGATORIAS = ["id_inmueble", "latitud", "longitud", "id_zona", "barrio", "localidad"];
+
+/** Plantilla para descargar: la cabecera del reto y una fila de ejemplo. */
+export function plantillaCsv(): string {
+  const ejemplo = [
+    "INM-01001", "", "Calle 10 # 5-20", "La Playa", "Localidad Riomar", "11.0123", "-74.8123", "ZI-01", "inundacion",
+    "Desbordamiento de cauce", "alta", "40", "", "3.5", "Residencial", "1", "Informal", "Madera", "1", "2015", "Regular", "48",
+    "False", "", "1", "2024-10-03", "1", "4", "1", "0", "0", "", "",
+  ];
+  return `${COLUMNAS_INMUEBLES.join(",")}\n${ejemplo.join(",")}\n`;
+}
+
+/** Busca un valor permitido sin importar mayúsculas, tildes ni signos; también por sinónimos. */
+function categoria<T extends string>(v: string | undefined, permitidos: readonly T[], sinonimos: Record<string, T> = {}): T | null {
+  const k = compacta(texto(v));
+  if (!k) return null;
+  return permitidos.find((p) => compacta(p) === k) ?? Object.entries(sinonimos).find(([s]) => k.includes(s))?.[1] ?? null;
+}
+const TIPOS: TipoAmenaza[] = ["inundacion", "deslizamiento", "incendio_forestal"];
+const SINONIMOS_TIPO: Record<string, TipoAmenaza> = { inund: "inundacion", desliz: "deslizamiento", remocion: "deslizamiento", incend: "incendio_forestal", vegetal: "incendio_forestal" };
+const NIVELES: NivelAmenaza[] = ["alta", "media", "baja"];
+const SINONIMOS_NIVEL: Record<string, NivelAmenaza> = { alto: "alta", medio: "media", bajo: "baja" };
+const USOS: Uso[] = ["Residencial", "Mixto", "Comercial"];
+const OCUPACIONES: TipoOcupacion[] = ["Formal", "Informal"];
+const MATERIALES: Material[] = ["Bloque/concreto", "Bahareque", "Madera", "Materiales recuperados", "Mixto"];
+const SINONIMOS_MATERIAL: Record<string, Material> = { bloque: "Bloque/concreto", concreto: "Bloque/concreto", ladrillo: "Bloque/concreto", recuperad: "Materiales recuperados" };
+const ESTADOS: EstadoEstructural[] = ["Bueno", "Regular", "Malo"];
 
 /** Orden en que se muestran los hallazgos: primero lo que se corrigió, luego lo que se marcó. */
 export const ORDEN_HALLAZGOS: Hallazgo["tipo"][] = [
@@ -76,6 +171,7 @@ export const ORDEN_HALLAZGOS: Hallazgo["tipo"][] = [
   "duplicado",
   "coordenadas_invertidas",
   "barrio_inconsistente",
+  "valor_corregido",
   "vacio_material",
   "vacio_estado",
   "construccion_nueva",
@@ -95,11 +191,24 @@ function moda<T>(valores: T[]): T | undefined {
   for (const v of valores) c.set(v, (c.get(v) ?? 0) + 1);
   return [...c.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
+function mediana(valores: number[]): number | undefined {
+  if (!valores.length) return undefined;
+  const o = [...valores].sort((a, b) => a - b);
+  const m = Math.floor(o.length / 2);
+  return Math.round(o.length % 2 ? o[m]! : (o[m - 1]! + o[m]!) / 2);
+}
+const llenos = (r: Record<string, string>) => Object.values(r).filter((v) => v.trim() !== "").length;
+
+// ---------- Limpieza ----------
 
 /**
- * Limpia las filas de inmuebles: quita filas inválidas y repetidas, corrige coordenadas invertidas, normaliza barrios
- * contra las zonas, imputa vacíos con la moda de la zona y marca construcciones nuevas y predios sin visita técnica.
- * Nada se borra en silencio: cada cambio queda en un hallazgo y en las marcas del inmueble.
+ * Limpia las filas de inmuebles:
+ * - quita filas sin identificador, sin coordenadas legibles, fuera de la ciudad o de una zona que no existe;
+ * - de las filas repetidas conserva una (la más completa si traen datos distintos);
+ * - corrige coordenadas invertidas y normaliza barrios contra las zonas;
+ * - números o categorías ilegibles: se imputan (moda o mediana de la zona; el nivel de amenaza, por su polígono);
+ * - vacíos de material y estado: moda de la zona;
+ * - marca construcciones nuevas y predios sin visita técnica.
  */
 export function limpiarInmuebles(filas: Record<string, string>[], zonas: ZonasGeoJSON): ResultadoLimpieza {
   const cabecera = new Set(Object.keys(filas[0] ?? {}));
@@ -108,6 +217,13 @@ export function limpiarInmuebles(filas: Record<string, string>[], zonas: ZonasGe
 
   const barriosOficiales = new Map<string, string>();
   for (const f of zonas.features) for (const b of f.properties.barrios) barriosOficiales.set(clave(b), b);
+  const zona = new Map<string, { tipo: TipoAmenaza; fuente: string; alta?: Poligono; media?: Poligono }>();
+  for (const f of zonas.features) {
+    const p = f.properties;
+    const z = zona.get(p.id_zona) ?? { tipo: p.tipo_amenaza, fuente: p.fuente };
+    if (p.elemento === "zona" && f.geometry.type === "Polygon" && p.nivel_amenaza) z[p.nivel_amenaza] = f.geometry;
+    zona.set(p.id_zona, z);
+  }
 
   const hallazgos = new Map<Hallazgo["tipo"], Hallazgo>();
   const anotar = (tipo: Hallazgo["tipo"], id: string, accion: string) => {
@@ -117,28 +233,49 @@ export function limpiarInmuebles(filas: Record<string, string>[], zonas: ZonasGe
     hallazgos.set(tipo, h);
   };
 
-  const vistos = new Set<string>();
-  const inmuebles: Inmueble[] = [];
+  // Filas repetidas: se agrupan por id antes de leerlas, para quedarse con la más completa.
+  const elegidas = new Map<string, { fila: Record<string, string>; numero: number }>();
   filas.forEach((r, i) => {
     const id = texto(r.id_inmueble);
-    const lat0 = numero(r.latitud);
-    const lon0 = numero(r.longitud);
-    if (!id || lat0 === null || lon0 === null || Number.isNaN(lat0) || Number.isNaN(lon0)) {
-      anotar("fila_invalida", id || `fila ${i + 2}`, "Sin identificador o sin coordenadas: la fila no se usa");
+    if (!id) {
+      anotar("fila_invalida", `fila ${i + 2}`, "Fila sin identificador, sin coordenadas legibles, fuera de la ciudad o de una zona que no existe: no se usa");
       return;
     }
-    if (vistos.has(id)) {
-      anotar("duplicado", id, "Fila repetida: se conserva la primera");
-      return;
+    const previa = elegidas.get(id);
+    if (!previa) elegidas.set(id, { fila: r, numero: i + 2 });
+    else {
+      anotar("duplicado", id, "Fila repetida: se conserva una (si traen datos distintos, la más completa)");
+      if (llenos(r) > llenos(previa.fila)) elegidas.set(id, { fila: r, numero: i + 2 });
     }
-    vistos.add(id);
-    const marcas: MarcaCalidad[] = [];
+  });
 
-    let [latitud, longitud] = [lat0, lon0];
-    if (latitud < 0 && longitud > 0) {
+  // Valores ilegibles que se imputan al final con lo más común de la zona.
+  type Pendiente = { inm: Inmueble; campo: "uso" | "tipo_ocupacion" | "estrato" | "num_pisos" | "num_hogares" | "num_personas" | "menores_5" | "adultos_mayores" | "personas_discapacidad" | "eventos_previos" | "area_construida_m2" | "anio_construccion_aprox" };
+  const pendientes: Pendiente[] = [];
+
+  const inmuebles: Inmueble[] = [];
+  for (const [id, { fila: r }] of elegidas) {
+    const invalida = () => anotar("fila_invalida", id, "Fila sin identificador, sin coordenadas legibles, fuera de la ciudad o de una zona que no existe: no se usa");
+    const marcas: MarcaCalidad[] = [];
+    let corregido = false;
+
+    // Coordenadas: legibles, en la ciudad; si vienen volteadas, se voltean.
+    let latitud = numero(r.latitud);
+    let longitud = numero(r.longitud);
+    if (latitud === null || longitud === null || Number.isNaN(latitud) || Number.isNaN(longitud)) {
+      invalida();
+      continue;
+    }
+    if (!enCiudad(latitud, longitud) && enCiudad(longitud, latitud)) {
       [latitud, longitud] = [longitud, latitud];
       marcas.push("coordenadas_invertidas_corregidas");
       anotar("coordenadas_invertidas", id, "Latitud y longitud intercambiadas");
+    }
+    const id_zona = texto(r.id_zona).toUpperCase();
+    const z = zona.get(id_zona);
+    if (!enCiudad(latitud, longitud) || !z) {
+      invalida();
+      continue;
     }
 
     const barrioCrudo = texto(r.barrio);
@@ -148,18 +285,29 @@ export function limpiarInmuebles(filas: Record<string, string>[], zonas: ZonasGe
       anotar("barrio_inconsistente", id, "Nombre del barrio normalizado según las zonas");
     }
 
-    const anio = entero(r.anio_construccion_aprox);
-    const visita = texto(r.fecha_ultima_visita) || null;
-    if (anio === 2026) {
-      marcas.push("construccion_nueva");
-      anotar("construccion_nueva", id, "Construcción nueva en zona de amenaza: pasa a vigilar y controlar la ocupación");
+    // Amenaza: el tipo sale de la zona si no se reconoce; el nivel, de en qué polígono cae el punto.
+    let tipo_amenaza = categoria(r.tipo_amenaza, TIPOS, SINONIMOS_TIPO);
+    if (!tipo_amenaza) {
+      tipo_amenaza = z.tipo;
+      corregido = true;
     }
-    if (!visita) {
-      marcas.push("sin_visita_tecnica");
-      anotar("sin_visita_tecnica", id, "Nunca visitado por Gestión del Riesgo");
+    let nivel_amenaza = categoria(r.nivel_amenaza, NIVELES, SINONIMOS_NIVEL);
+    if (!nivel_amenaza) {
+      const p: Posicion = [longitud, latitud];
+      nivel_amenaza = z.alta && dentro(p, z.alta) ? "alta" : z.media && dentro(p, z.media) ? "media" : "baja";
+      corregido = true;
     }
 
-    inmuebles.push({
+    // Números: vacío → null donde el dato es opcional; ilegible → null (opcional) o imputado (obligatorio).
+    const opcional = (campo: string) => {
+      const v = numero(r[campo]);
+      if (v !== null && Number.isNaN(v)) {
+        corregido = true;
+        return null;
+      }
+      return v;
+    };
+    const inm: Inmueble = {
       id_inmueble: id,
       codigo_predial: texto(r.codigo_predial) || null,
       direccion_aprox: texto(r.direccion_aprox),
@@ -167,50 +315,88 @@ export function limpiarInmuebles(filas: Record<string, string>[], zonas: ZonasGe
       localidad: texto(r.localidad),
       latitud,
       longitud,
-      id_zona: texto(r.id_zona),
-      tipo_amenaza: texto(r.tipo_amenaza) as Inmueble["tipo_amenaza"],
-      fuente_amenaza: texto(r.fuente_amenaza),
-      nivel_amenaza: texto(r.nivel_amenaza) as Inmueble["nivel_amenaza"],
-      distancia_cauce_m: numero(r.distancia_cauce_m),
-      distancia_vegetacion_m: numero(r.distancia_vegetacion_m),
-      pendiente_terreno_pct: numero(r.pendiente_terreno_pct),
-      uso: texto(r.uso) as Inmueble["uso"],
-      estrato: entero(r.estrato),
-      tipo_ocupacion: texto(r.tipo_ocupacion) as Inmueble["tipo_ocupacion"],
-      material_predominante: (texto(r.material_predominante) || null) as Material | null,
-      num_pisos: entero(r.num_pisos),
-      anio_construccion_aprox: anio,
-      estado_estructural: (texto(r.estado_estructural) || null) as EstadoEstructural | null,
-      area_construida_m2: entero(r.area_construida_m2),
+      id_zona,
+      tipo_amenaza,
+      fuente_amenaza: texto(r.fuente_amenaza) || z.fuente || "",
+      nivel_amenaza,
+      distancia_cauce_m: opcional("distancia_cauce_m"),
+      distancia_vegetacion_m: opcional("distancia_vegetacion_m"),
+      pendiente_terreno_pct: opcional("pendiente_terreno_pct"),
+      uso: categoria(r.uso, USOS) ?? "Residencial",
+      estrato: 0,
+      tipo_ocupacion: categoria(r.tipo_ocupacion, OCUPACIONES) ?? "Formal",
+      material_predominante: categoria(r.material_predominante, MATERIALES, SINONIMOS_MATERIAL),
+      num_pisos: 0,
+      anio_construccion_aprox: 0,
+      estado_estructural: categoria(r.estado_estructural, ESTADOS),
+      area_construida_m2: 0,
       tiene_alcantarillado: booleano(r.tiene_alcantarillado) ?? false,
       tiene_muro_contencion: booleano(r.tiene_muro_contencion),
-      eventos_previos: entero(r.eventos_previos),
+      eventos_previos: 0,
       fecha_ultimo_evento: texto(r.fecha_ultimo_evento) || null,
-      num_hogares: entero(r.num_hogares),
-      num_personas: entero(r.num_personas),
-      menores_5: entero(r.menores_5),
-      adultos_mayores: entero(r.adultos_mayores),
-      personas_discapacidad: entero(r.personas_discapacidad),
-      avaluo_catastral_cop: numero(r.avaluo_catastral_cop),
-      fecha_ultima_visita: visita,
+      num_hogares: 0,
+      num_personas: 0,
+      menores_5: 0,
+      adultos_mayores: 0,
+      personas_discapacidad: 0,
+      avaluo_catastral_cop: opcional("avaluo_catastral_cop"),
+      fecha_ultima_visita: texto(r.fecha_ultima_visita) || null,
       marcas,
-    });
-  });
+    };
+    // Uso y ocupación: si vienen pero no se reconocen, se imputan.
+    if (texto(r.uso) && !categoria(r.uso, USOS)) pendientes.push({ inm, campo: "uso" });
+    if (texto(r.tipo_ocupacion) && !categoria(r.tipo_ocupacion, OCUPACIONES)) pendientes.push({ inm, campo: "tipo_ocupacion" });
+    // Enteros: vacío cuenta como 0 (así viene el reto); ilegible se imputa.
+    for (const campo of ["estrato", "num_pisos", "num_hogares", "num_personas", "menores_5", "adultos_mayores", "personas_discapacidad", "eventos_previos", "area_construida_m2", "anio_construccion_aprox"] as const) {
+      const v = numero(r[campo]);
+      if (v !== null && (Number.isNaN(v) || v < 0)) pendientes.push({ inm, campo });
+      else inm[campo] = Math.round(v ?? 0);
+    }
+    if (corregido) {
+      marcas.push("valor_corregido");
+      anotar("valor_corregido", id, "Número o categoría ilegible: se usa lo más común de la zona (el nivel de amenaza, según el polígono donde cae)");
+    }
+    inmuebles.push(inm);
+  }
 
-  // Vacíos: moda de la zona, marcada.
+  // Imputación con la zona (moda para categorías, mediana para números).
   const porZona = new Map<string, Inmueble[]>();
   for (const inm of inmuebles) porZona.set(inm.id_zona, [...(porZona.get(inm.id_zona) ?? []), inm]);
+  const conPendiente = new Set(pendientes.map((p) => `${p.inm.id_inmueble}|${p.campo}`));
+  for (const { inm, campo } of pendientes) {
+    const vecinos = (porZona.get(inm.id_zona) ?? []).filter((o) => !conPendiente.has(`${o.id_inmueble}|${campo}`));
+    if (campo === "uso" || campo === "tipo_ocupacion") (inm as unknown as Record<string, unknown>)[campo] = moda(vecinos.map((o) => o[campo])) ?? inm[campo];
+    else inm[campo] = mediana(vecinos.map((o) => o[campo])) ?? 0;
+    if (!inm.marcas.includes("valor_corregido")) {
+      inm.marcas.push("valor_corregido");
+      anotar("valor_corregido", inm.id_inmueble, "Número o categoría ilegible: se usa lo más común de la zona (el nivel de amenaza, según el polígono donde cae)");
+    }
+  }
+
+  // Marcas que dependen del año ya imputado.
+  for (const inm of inmuebles) {
+    if (inm.anio_construccion_aprox === 2026) {
+      inm.marcas.push("construccion_nueva");
+      anotar("construccion_nueva", inm.id_inmueble, "Construcción nueva en zona de amenaza: pasa a vigilar y controlar la ocupación");
+    }
+    if (!inm.fecha_ultima_visita) {
+      inm.marcas.push("sin_visita_tecnica");
+      anotar("sin_visita_tecnica", inm.id_inmueble, "Nunca visitado por Gestión del Riesgo");
+    }
+  }
+
+  // Vacíos (o valores que no existen) de material y estado: moda de la zona, marcada.
   for (const inm of inmuebles) {
     const vecinos = porZona.get(inm.id_zona) ?? [];
     if (inm.material_predominante === null) {
       inm.material_predominante = moda(vecinos.map((o) => o.material_predominante).filter((v): v is Material => v !== null)) ?? null;
       inm.marcas.push("material_imputado");
-      anotar("vacio_material", inm.id_inmueble, "Sin dato: se usa el material más común de la zona");
+      anotar("vacio_material", inm.id_inmueble, "Sin dato (o no reconocido): se usa el material más común de la zona");
     }
     if (inm.estado_estructural === null) {
       inm.estado_estructural = moda(vecinos.map((o) => o.estado_estructural).filter((v): v is EstadoEstructural => v !== null)) ?? null;
       inm.marcas.push("estado_imputado");
-      anotar("vacio_estado", inm.id_inmueble, "Sin dato: se usa el estado más común de la zona");
+      anotar("vacio_estado", inm.id_inmueble, "Sin dato (o no reconocido): se usa el estado más común de la zona");
     }
   }
 
@@ -222,7 +408,14 @@ export function limpiarInmuebles(filas: Record<string, string>[], zonas: ZonasGe
   };
 }
 
-// ---------- Historial ----------
+// ---------- Versiones ----------
+
+/** "Solo cambios": la versión vigente con los inmuebles del archivo agregados o reemplazados (no retira ninguno). */
+export function fusionarCambios(vigentes: Inmueble[], cambios: Inmueble[]): Inmueble[] {
+  const porId = new Map(vigentes.map((i) => [i.id_inmueble, i]));
+  for (const i of cambios) porId.set(i.id_inmueble, i);
+  return [...porId.values()];
+}
 
 /** Campos que no cuentan como cambio de un inmueble entre versiones (los recalcula la limpieza). */
 const sinMarcas = ({ marcas: _m, ...resto }: Inmueble) => JSON.stringify(resto);

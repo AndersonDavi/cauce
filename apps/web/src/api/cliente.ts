@@ -16,7 +16,7 @@ import {
   PARAMETROS_POR_DEFECTO,
 } from "@cauce/contrato";
 import { calcularRiesgo } from "@cauce/motor";
-import { leerCsv, limpiarInmuebles } from "../carga/limpieza";
+import { fusionarCambios, leerCsv, limpiarInmuebles } from "../carga/limpieza";
 
 export const MODO: "mock" | "real" = import.meta.env.VITE_API === "real" ? "real" : "mock";
 
@@ -90,6 +90,13 @@ export interface VersionCarga {
   inmuebles: Inmueble[] | null;
 }
 
+/**
+ * Cómo se toma un archivo:
+ * - "completo": es el inventario entero; lo que no venga se considera retirado.
+ * - "cambios": solo trae inmuebles nuevos o corregidos; se mezclan con la versión vigente y no se retira ninguno.
+ */
+export type ModoCarga = "completo" | "cambios";
+
 /** Historial de cargas: en real lo da el servidor; en mock vive en la sesión del navegador. */
 export async function listarCargas(): Promise<Carga[]> {
   return json<Carga[]>(`${PREFIJO_API}/cargas`);
@@ -99,10 +106,18 @@ export async function listarCargas(): Promise<Carga[]> {
  * Sube un archivo de inmuebles. En real va a POST /cargas (CSV o XLSX) y el servidor limpia y puntúa. En mock la
  * limpieza corre en el navegador con el mismo código que generó los datos de ejemplo (solo CSV).
  */
-export async function subirCarga(archivo: File, zonas: ZonasGeoJSON, usuario: string, numeroCarga: number): Promise<VersionCarga> {
+export async function subirCarga(
+  archivo: File,
+  modo: ModoCarga,
+  vigentes: Inmueble[],
+  zonas: ZonasGeoJSON,
+  usuario: string,
+  numeroCarga: number,
+): Promise<VersionCarga> {
   if (MODO === "real") {
     const cuerpo = new FormData();
     cuerpo.append("archivo", archivo);
+    cuerpo.append("modo", modo);
     const token = localStorage.getItem("cauce.token");
     const r = await fetch(`${PREFIJO_API}/cargas`, { method: "POST", body: cuerpo, headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (!r.ok) {
@@ -115,7 +130,8 @@ export async function subirCarga(archivo: File, zonas: ZonasGeoJSON, usuario: st
   if (!/\.csv$/i.test(archivo.name)) throw new Error("Con los datos de ejemplo solo se leen archivos CSV. El servidor también aceptará XLSX.");
   const filas = leerCsv(await archivo.text());
   const limpieza = limpiarInmuebles(filas, zonas);
-  const ids = new Set(limpieza.inmuebles.map((i) => i.id_inmueble));
+  const inmuebles = modo === "cambios" && limpieza.inmuebles.length ? fusionarCambios(vigentes, limpieza.inmuebles) : limpieza.inmuebles;
+  const ids = new Set(inmuebles.map((i) => i.id_inmueble));
   const hallazgos = limpieza.columnasFaltantes.length
     ? [{ tipo: "fila_invalida" as const, cantidad: filas.length, ids: [], accion: `Faltan columnas obligatorias: ${limpieza.columnasFaltantes.join(", ")}. No se usó ninguna fila.` }]
     : limpieza.hallazgos;
@@ -124,11 +140,11 @@ export async function subirCarga(archivo: File, zonas: ZonasGeoJSON, usuario: st
     fecha: new Date().toISOString(),
     usuario,
     estado: limpieza.inmuebles.length ? "lista" : "con_errores",
-    inmuebles: limpieza.inmuebles.length,
+    inmuebles: inmuebles.length,
     hogares: hogaresMock.filter((h) => ids.has(h.id_inmueble)).length,
     reporte: { archivo: archivo.name, filas_leidas: limpieza.filasLeidas, filas_validas: limpieza.inmuebles.length, hallazgos },
   };
-  return { carga, inmuebles: limpieza.inmuebles };
+  return { carga, inmuebles };
 }
 
 /** Solo mock: puntajes oficiales de una carga nueva (el servidor lo haría al procesarla). */

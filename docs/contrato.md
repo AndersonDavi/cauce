@@ -23,6 +23,13 @@ La lista completa, con roles y tipos, está en `packages/contrato/src/rutas.ts`.
 | Pública | `GET /publico/zonas`, `GET /publico/zonas.geojson`, `GET /alertas` | sin login (solo agregados) |
 | Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` | funcionarios |
 | Cargas | `POST /cargas`, `GET /cargas`, `GET /cargas/:id`, `GET /cargas/diferencia` | admin de datos y planeación suben; funcionarios consultan |
+
+`POST /cargas` recibe `multipart/form-data` con dos campos: `archivo` (CSV o XLSX de inmuebles) y `modo`:
+`completo` (es el inventario entero; lo que no venga queda retirado) o `cambios` (solo nuevos o corregidos; se mezclan
+con la versión vigente y no se retira ninguno). Devuelve la `Carga` con su reporte. La limpieza de referencia, con las
+mismas reglas y tests, está en `apps/web/src/carga/limpieza.ts`: columnas sin importar mayúsculas, tildes ni separador,
+números con coma decimal, valores ilegibles imputados con la zona (hallazgo `valor_corregido`) y el nivel de amenaza por
+el polígono donde cae el punto.
 | Modelo | `GET/PUT /modelo/parametros`, `GET /resultados`, `GET /resultados.csv`, `GET /indicadores` | planeación edita |
 | Plan | `POST /planes/simular`, `POST /planes`, `GET /planes`, `GET /planes/:id`, `POST /planes/:id/aprobar` | planeación |
 | Lluvia | `GET /lluvia/estaciones`, `GET /lluvia`, `GET /alertas` | funcionarios |

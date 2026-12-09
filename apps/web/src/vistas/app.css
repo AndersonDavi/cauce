@@ -903,3 +903,11 @@
   display: flex;
   gap: var(--esp-2);
 }
+.carga__aviso {
+  margin: 0;
+  padding: var(--esp-3);
+  border-radius: var(--radio-m);
+  border: 1px solid var(--senal-aviso);
+  background: color-mix(in srgb, var(--senal-aviso) 10%, transparent);
+  font-size: var(--texto-s);
+}

@@ -3,9 +3,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Carga, Hallazgo, TipoHallazgo } from "@cauce/contrato";
-import { Boton, Chip, Cifra, Esqueleto, Pasos, Tarjeta, ZonaArchivo, numero, type Paso } from "../ui";
-import { listarCargas, MODO, subirCarga, type VersionCarga } from "../api/cliente";
-import { diferenciaCargas } from "../carga/limpieza";
+import { Boton, Chip, Cifra, Esqueleto, Pasos, Segmentado, Tarjeta, ZonaArchivo, numero, type Paso } from "../ui";
+import { listarCargas, MODO, subirCarga, type ModoCarga, type VersionCarga } from "../api/cliente";
+import { diferenciaCargas, plantillaCsv } from "../carga/limpieza";
 import { useCauce } from "../estado/cauce";
 import urlEjemplo from "../../../../data/sample/inmuebles.csv?url";
 
@@ -14,6 +14,7 @@ const TITULO_HALLAZGO: Record<TipoHallazgo, string> = {
   duplicado: "Filas repetidas",
   coordenadas_invertidas: "Coordenadas invertidas",
   barrio_inconsistente: "Barrio mal escrito",
+  valor_corregido: "Datos ilegibles",
   vacio_material: "Sin material",
   vacio_estado: "Sin estado estructural",
   construccion_nueva: "Construcciones nuevas",
@@ -21,7 +22,7 @@ const TITULO_HALLAZGO: Record<TipoHallazgo, string> = {
 };
 
 /** Corregido = el dato cambió o se descartó; marcado = se conserva y se señala para vigilar. */
-const CORREGIDO = new Set<TipoHallazgo>(["fila_invalida", "duplicado", "coordenadas_invertidas", "barrio_inconsistente", "vacio_material", "vacio_estado"]);
+const CORREGIDO = new Set<TipoHallazgo>(["fila_invalida", "duplicado", "coordenadas_invertidas", "barrio_inconsistente", "valor_corregido", "vacio_material", "vacio_estado"]);
 
 const ESTADO: Record<Carga["estado"], { texto: string; color: string }> = {
   lista: { texto: "Lista", color: "var(--senal-ok, #2f9e6b)" },
@@ -50,7 +51,7 @@ function FilaHallazgo({ h }: { h: Hallazgo }) {
           <strong>{TITULO_HALLAZGO[h.tipo]}</strong>
           <span className="carga__hallazgo-accion">{h.accion}</span>
         </span>
-        <Chip color={CORREGIDO.has(h.tipo) ? "var(--senal-alerta)" : "var(--apagado)"}>{CORREGIDO.has(h.tipo) ? "Corregido" : "Marcado"}</Chip>
+        <Chip color={CORREGIDO.has(h.tipo) ? "var(--senal-aviso)" : "var(--apagado)"}>{CORREGIDO.has(h.tipo) ? "Corregido" : "Marcado"}</Chip>
       </div>
       {h.ids.length > 0 && (
         <div className="carga__ids">
@@ -92,7 +93,7 @@ function Reporte({ version, anterior }: { version: VersionCarga; anterior: Versi
       <div className="carga__cifras">
         <Cifra valor={numero(r.filas_leidas)} etiqueta="filas leídas" />
         <Cifra valor={numero(r.filas_validas)} etiqueta="inmuebles válidos" />
-        <Cifra valor={numero(corregidos)} etiqueta="datos corregidos" color="var(--senal-alerta)" />
+        <Cifra valor={numero(corregidos)} etiqueta="datos corregidos" color="var(--senal-aviso)" />
         <Cifra valor={numero(marcados)} etiqueta="marcas para vigilar" />
       </div>
       {dif && (
@@ -100,6 +101,12 @@ function Reporte({ version, anterior }: { version: VersionCarga; anterior: Versi
           Frente a {dif.desde}: {cuantos(dif.inmuebles_nuevos.length, "nuevo", "nuevos")}, {cuantos(dif.inmuebles_retirados.length, "retirado", "retirados")},{" "}
           {cuantos(dif.inmuebles_cambiados.length, "con datos distintos", "con datos distintos")} y{" "}
           {cuantos(dif.construcciones_nuevas.length, "construcción nueva", "construcciones nuevas")}.
+        </p>
+      )}
+      {dif && anterior?.inmuebles && dif.inmuebles_retirados.length > anterior.inmuebles.length * 0.2 && (
+        <p className="carga__aviso" role="alert">
+          Este archivo deja fuera {numero(dif.inmuebles_retirados.length)} de {numero(anterior.inmuebles.length)} inmuebles. Si solo traía cambios, súbelo de
+          nuevo como «Solo cambios» para no retirarlos.
         </p>
       )}
       <h3 className="carga__titulo">Qué se hizo con los datos</h3>
@@ -163,6 +170,7 @@ export function Cargas() {
   const [subiendo, setSubiendo] = useState(false);
   const [elegida, setElegida] = useState<string | null>(null);
   const [proceso, setProceso] = useState<VersionCarga | null>(null);
+  const [modo, setModo] = useState<ModoCarga>("completo");
 
   // En real el historial lo da el servidor.
   useEffect(() => {
@@ -190,7 +198,7 @@ export function Cargas() {
     setSubiendo(true);
     try {
       const numeroCarga = Math.max(0, ...c.historial.map((v) => Number(v.carga.id_carga.replace(/\D/g, "")) || 0)) + 1;
-      setProceso(await subirCarga(a, c.datos.zonas, c.sesion?.usuario || "usuario.prueba", numeroCarga));
+      setProceso(await subirCarga(a, modo, c.datos.inmuebles, c.datos.zonas, c.sesion?.usuario || "usuario.prueba", numeroCarga));
       setArchivo(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -211,6 +219,13 @@ export function Cargas() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const descargarPlantilla = () => {
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + plantillaCsv()], { type: "text/csv;charset=utf-8" }));
+    const enlace = Object.assign(document.createElement("a"), { href: url, download: "plantilla-inmuebles.csv" });
+    enlace.click();
+    URL.revokeObjectURL(url);
+  };
+
   const usarEjemplo = async () => {
     const r = await fetch(urlEjemplo);
     const f = new File([await r.blob()], "inmuebles.csv", { type: "text/csv" });
@@ -224,8 +239,8 @@ export function Cargas() {
         <Tarjeta className="carga__formulario">
           <h2>Nueva carga</h2>
           <p className="carga__sub">
-            El archivo de inmuebles del reto (mismas columnas que <code>inmuebles.csv</code>). Se limpia, se deja un reporte y queda como una versión nueva;
-            la versión vigente no cambia hasta que decidas usarla.
+            Un CSV con las columnas de la plantilla (las de <code>inmuebles.csv</code> del reto). No importan mayúsculas, tildes ni si viene separado por coma
+            o punto y coma. Se limpia, se deja un reporte y queda como una versión nueva; la vigente no cambia hasta que decidas usarla.
           </p>
           <form
             onSubmit={(e) => {
@@ -233,6 +248,24 @@ export function Cargas() {
               void enviar(archivo);
             }}
           >
+            <div className="ui-campo">
+              <span className="ui-campo__etiqueta">Qué trae el archivo</span>
+              <Segmentado
+                etiqueta="Qué trae el archivo"
+                lleno
+                valor={modo}
+                onCambio={setModo}
+                opciones={[
+                  { valor: "completo", etiqueta: "Inventario completo" },
+                  { valor: "cambios", etiqueta: "Solo cambios" },
+                ]}
+              />
+              <span className="carga__sub">
+                {modo === "completo"
+                  ? "Todos los inmuebles: el que no venga en el archivo se considera retirado."
+                  : "Solo inmuebles nuevos o corregidos: se mezclan con la versión vigente y no se retira ninguno."}
+              </span>
+            </div>
             <ZonaArchivo
               id="archivo-carga"
               etiqueta="Archivo de inmuebles"
@@ -260,6 +293,9 @@ export function Cargas() {
                   Probar con el archivo del reto
                 </Boton>
               )}
+              <Boton variante="fantasma" onClick={descargarPlantilla}>
+                Descargar plantilla
+              </Boton>
             </div>
           </form>
         </Tarjeta>
