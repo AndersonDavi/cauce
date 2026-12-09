@@ -6,10 +6,18 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
 
 - **Ingreso provisional.** Mientras no exista `POST /auth/login`, el ingreso acepta campos vacíos y guarda la sesión en
   el navegador; solo sirve para diseñar las vistas por rol.
-- **Hexágonos de lejos, inmuebles de cerca (reemplaza al mapa de calor).** El mapa de calor se veía borroso y no
-  distinguía la amenaza. Ahora los inmuebles se agrupan en hexágonos de ~190 m: color = nivel del puntaje medio y, en
-  3D, altura = riesgo acumulado. La amenaza se lee por el borde y la etiqueta de cada zona. Desde el zoom ~14,3 se ven
-  los inmuebles (en 3D, cajas con su área y sus pisos). La vista pública no muestra hexágonos.
+- **Mapa de calor por bandas de lejos, inmuebles de cerca.** Se probaron hexágonos y se descartaron: no aportaban y
+  tapaban el mapa. El calor va por bandas de color del nivel de riesgo, en las tres vistas. Desde el zoom ~13,6 se ven
+  los inmuebles (en 3D, cajas con su área y sus pisos). La amenaza se lee por el color del borde y de la etiqueta de cada
+  zona; las insignias de amenaza van en leyendas, listas y filtros, no en el mapa (lo ensuciaban). La vista pública no
+  muestra calor ni inmuebles.
+- **Los filtros también ocultan zonas.** Una zona se pinta (borde, cauce, etiqueta y efectos) si tiene al menos un
+  inmueble que pasa los filtros; sin filtros se ven todas.
+- **"Simular amenazas" en 3D es ilustrativo, no un modelo físico.** Agua y lodo van pegados al terreno (las
+  extrusiones no siguen el relieve exagerado y quedaban enterradas). El río se desborda desde el cauce hasta la franja
+  alta y luego la media. El lodo baja en abanico desde lo más alto de la zona alta, en la dirección que da el relieve,
+  y se detiene en el borde de la zona media: la zona ya incluye hasta dónde llega el material. Llamas y rocas son una
+  capa de three.js con mallas instanciadas. La animación se pausa al mover el mapa y con la cámara lejos.
 - **Tres vistas del mapa: plano, 3D y satélite.** El 3D usa relieve real exagerado ×2,2, cielo y los edificios de OSM
   en gris para dar contexto urbano.
 - **Nombre provisional "Cauce".** Se decide el nombre final más adelante; la marca y el fondo de flujo están en `src/ui`.
