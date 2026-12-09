@@ -64,6 +64,33 @@ export function revelaPersonas(texto: string, soloInmuebles: boolean): boolean {
   return texto.split("\n").some((linea) => INMUEBLE.test(linea) && delata(linea));
 }
 
+const sinTildes = (texto: string) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** Palabras que por sí solas dicen que el texto habla de Cauce o del riesgo de desastres. */
+const DEL_TEMA =
+  /cauce|inmueble|inundaci|deslizamiento|incendio|amenaza|vulnerab|prevencion|emergencia|barranquilla|puntaje|priorizad|ficha para la familia|cargar datos|carga de datos|territorio|sisben|desastre|\bz[idf]-\d|\binm-\d|riesgo (critico|alto|medio|bajo)|nivel de riesgo|zonas? de riesgo/;
+/** Palabras del tema que también se usan para cualquier otra cosa ("plan", "zona"): hacen falta varias. */
+const QUIZA_DEL_TEMA = ["riesgo", "zona", "plan", "medida", "presupuesto", "vivienda", "lluvia", "mapa", "datos"];
+const MINIMO_QUIZA_DEL_TEMA = 3;
+/** Código de programación: el asistente nunca lo escribe, hable de lo que hable el resto del texto. */
+const CODIGO = /```|\bprint\s*\(|\bdef\s+\w+\s*\(|console\.log|#include|\bfunction\s+\w*\s*\(|\bimport\s+\w+|\bpublic\s+static\b|<\/?(html|body|div|script)\b|\bSELECT\s+.+\s+FROM\b/i;
+
+/**
+ * Si una respuesta dada sin consultar nada no es del tema: trae código, o no habla ni de Cauce ni del riesgo. Se mira
+ * el texto tal como lo escribió el modelo, antes de limpiarlo.
+ */
+export function fueraDeTema(crudo: string): boolean {
+  if (CODIGO.test(crudo)) return true;
+  const texto = sinTildes(crudo);
+  if (DEL_TEMA.test(texto)) return false;
+  return QUIZA_DEL_TEMA.filter((palabra) => texto.includes(palabra)).length < MINIMO_QUIZA_DEL_TEMA;
+}
+
+/** Un saludo, un agradecimiento o un "listo": no es fuera de tema aunque la respuesta no hable de Cauce. */
+export function esSaludo(pregunta: string): boolean {
+  return /^\W*(hola|buen[oa]s|hey|gracias|muchas gracias|mil gracias|ok|okay|vale|listo|perfecto|entendido|de acuerdo|adios|chao|hasta luego)\b[\w\s]{0,20}\W*$/.test(sinTildes(pregunta).trim());
+}
+
 /** Para comparar cifras: sin la numeración de las listas ("1. ") y con los valores de una gráfica separados. */
 function sinFormato(texto: string): string {
   return texto.replace(/^\s*\d+[.)]\s/gm, "").replace(/\[\[[^\]]*\]\]/g, (grafica) => grafica.replaceAll(",", " "));

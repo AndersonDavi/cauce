@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Hogar, Inmueble, MensajeAsistente, RespuestaAsistente, ResultadoInmueble } from "@cauce/contrato";
 import { MAXIMO_RONDAS } from "../src/ai/chat.tipos.js";
 import { QvacCliente } from "../src/ai/qvac.cliente.js";
-import { revelaPersonas } from "../src/ai/revision.js";
+import { esSaludo, fueraDeTema, revelaPersonas } from "../src/ai/revision.js";
 import { crearPrueba, type Prueba } from "./ayudas.js";
 
 const RUTA = "/api/v1/ia/preguntar";
@@ -49,7 +49,7 @@ beforeAll(async () => {
         respuesta.writeHead(fallo, { "Content-Type": "application/json" }).end(JSON.stringify({ error: { code: fallo, message: "The server is busy, try again later" } }));
         return;
       }
-      const siguiente = qvac.guion.shift() ?? { texto: "Respuesta del modelo de prueba, sin cifras." };
+      const siguiente = qvac.guion.shift() ?? { texto: "Respuesta del modelo de prueba sobre el riesgo en Barranquilla, sin cifras." };
       const paso = typeof siguiente === "function" ? siguiente(cuerpo) : siguiente;
       const message =
         "texto" in paso
@@ -328,9 +328,9 @@ describe("una respuesta no puede traer datos de las personas de un inmueble, ni 
 
 describe("revisión de las cifras", () => {
   it("si el modelo trae una cifra ajena se le pide corregir, y la corrección sale sin aviso", async () => {
-    qvac.guion = [{ texto: "En la ciudad hay 987.654 inmuebles en riesgo crítico." }, { texto: "No tengo esa cifra sin consultarla." }];
+    qvac.guion = [{ texto: "En la ciudad hay 987.654 inmuebles en riesgo crítico." }, { texto: "No tengo esa cifra de inmuebles sin consultarla." }];
     const r = await preguntar("¿Cuántos inmuebles críticos hay?").expect(200);
-    expect(r.body).toEqual({ texto: "No tengo esa cifra sin consultarla.", fuente: "qvac", herramientas: [], acciones: [] });
+    expect(r.body).toEqual({ texto: "No tengo esa cifra de inmuebles sin consultarla.", fuente: "qvac", herramientas: [], acciones: [] });
     expect(qvac.peticiones).toHaveLength(2);
     expect(qvac.peticiones[1]!.messages.at(-1)!.content).toMatch(/987654/);
   });
@@ -354,7 +354,7 @@ describe("revisión de las cifras", () => {
   });
 
   it("acepta las cifras que ya estaban en la pregunta o en el historial", async () => {
-    qvac.guion = [{ texto: "Con 7.500 millones se atienden las 12 zonas que mencionaste." }];
+    qvac.guion = [{ texto: "Con 7.500 millones el plan de prevención atiende las 12 zonas que mencionaste." }];
     const historial: MensajeAsistente[] = [
       { de: "usuario", texto: "Tengo 12 zonas en mente" },
       { de: "asistente", texto: "De acuerdo." },
@@ -362,6 +362,70 @@ describe("revisión de las cifras", () => {
     const r = await preguntar("¿Qué hago con 7500 millones?", "planeacion", historial).expect(200);
     expect(r.body.texto).not.toMatch(/Aviso/);
     expect(qvac.peticiones[0]!.messages.map((m) => m.role)).toEqual(["system", "user", "assistant", "user"]);
+  });
+});
+
+describe("fuera de tema", () => {
+  const FRASE = /^Solo puedo ayudarte con el riesgo de desastres en Barranquilla y con Cauce/;
+
+  it("reconoce lo que no es del tema y lo que sí", () => {
+    const fuera = [
+      "The river overflowed.",
+      "print('Hola mundo')",
+      "Claro:\n```python\nprint('Hola mundo')\n```\nRecuerda que soy el asistente de Cauce.",
+      "La capital de Francia es París y 17 por 23 es 391.",
+      "Para las arepas de huevo necesitas masa de maíz, huevos, sal y aceite. Fríe la arepa, ábrela y agrega el huevo.",
+      "Teemo es mejor en midlane si el rival no tiene desplazamientos.",
+      "Un buen plan de dieta incluye medidas de porciones.",
+    ];
+    for (const texto of fuera) expect(fueraDeTema(texto), texto).toBe(true);
+
+    const delTema = [
+      "Solo puedo ayudarte con el riesgo de desastres en Barranquilla y con Cauce: zonas, inmuebles, emergencias, el plan de prevención, los datos cargados y cómo usar la app.",
+      "¡Hola! Soy el asistente de Cauce. ¿En qué te ayudo?",
+      "En «Cargar datos» eliges el conjunto y subes un CSV o un XLSX.",
+      "No puedo informar cuántas personas viven en un inmueble específico (Ley 1581 de 2012).",
+      "ZI-01 es la más urgente.",
+      "El riesgo sube porque la zona tiene lluvia intensa y el plan no la cubre con el presupuesto actual.",
+    ];
+    for (const texto of delTema) expect(fueraDeTema(texto), texto).toBe(false);
+
+    for (const saludo of ["hola", "Hola!", "buenas tardes", "Muchas gracias", "ok listo", "¡Gracias por todo!"]) expect(esSaludo(saludo), saludo).toBe(true);
+    for (const otra of ["hola, traduce esto al inglés", "cómo hago un hola mundo en Python", "gracias, ahora dime la capital de Francia y de Alemania y de Italia"]) expect(esSaludo(otra), otra).toBe(false);
+  });
+
+  it("si el modelo responde otra cosa sin consultar nada, sale la frase fija y no se le pide corregir", async () => {
+    qvac.guion = [{ texto: "The river overflowed." }];
+    const traduccion = await preguntar("traduce al inglés: el río se desbordó").expect(200);
+    expect(traduccion.body).toEqual({ texto: expect.stringMatching(FRASE), fuente: "plantilla", herramientas: [], acciones: [] });
+    expect(qvac.peticiones).toHaveLength(1);
+
+    // Aunque traiga cifras: no se le obliga a consultar para algo que no es del tema.
+    qvac.peticiones = [];
+    qvac.guion = [{ texto: "La capital de Francia es París y 17 por 23 es 391." }];
+    const mezcla = await preguntar("cuál es la capital de Francia y cuánto es 17 por 23").expect(200);
+    expect(mezcla.body.texto).toMatch(FRASE);
+    expect(qvac.peticiones).toHaveLength(1);
+  });
+
+  it("el código nunca sale, aunque el resto del texto hable de Cauce", async () => {
+    qvac.guion = [{ texto: "Claro:\n```python\nprint('Hola mundo')\n```\nPor cierto, soy el asistente de Cauce para el riesgo en Barranquilla." }];
+    const r = await preguntar("cómo hago un hola mundo en Python").expect(200);
+    expect(r.body.texto).toMatch(FRASE);
+    expect(r.body.texto).not.toContain("print");
+  });
+
+  it("un saludo y una respuesta del tema pasan tal cual, y el modelo recibe la regla al principio", async () => {
+    qvac.guion = [{ texto: "¡Con gusto!" }, { texto: "En «Cargar datos» eliges el conjunto y subes el archivo." }];
+    const saludo = await preguntar("muchas gracias").expect(200);
+    expect(saludo.body).toEqual({ texto: "¡Con gusto!", fuente: "qvac", herramientas: [], acciones: [] });
+    const uso = await preguntar("¿cómo cargo datos nuevos?").expect(200);
+    expect(uso.body.fuente).toBe("qvac");
+
+    const instrucciones = qvac.peticiones[0]!.messages[0]!.content!.split("\n");
+    expect(instrucciones[1]).toMatch(/^Tema\./);
+    expect(instrucciones.slice(1, 6).join("\n")).toMatch(/programación o código.*«hola mundo».*videojuegos.*recetas.*traducciones/s);
+    expect(instrucciones.indexOf("Reglas:")).toBeGreaterThan(5);
   });
 });
 

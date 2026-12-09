@@ -20,12 +20,23 @@ import {
 } from "./chat.tipos.js";
 import { DEFINICIONES, ejecutarHerramienta } from "./herramientas.js";
 import { QvacCliente } from "./qvac.cliente.js";
-import { cifrasAjenas, limpiarChat, revelaPersonas } from "./revision.js";
+import { cifrasAjenas, esSaludo, fueraDeTema, limpiarChat, revelaPersonas } from "./revision.js";
 
 const CONJUNTOS: ConjuntoDatos[] = ["inmuebles", "hogares", "zonas", "eventos", "costos"];
 
+/** La respuesta fija a lo que no es del tema. La dice el modelo y, si no la dice, la pone la API. */
+const FUERA_DE_TEMA = "Solo puedo ayudarte con el riesgo de desastres en Barranquilla y con Cauce: zonas, inmuebles, emergencias, el plan de prevención, los datos cargados y cómo usar la app.";
+
 const INSTRUCCIONES = [
   "Eres el asistente de Cauce, la herramienta de prevención del riesgo de desastres de Barranquilla. Respondes a funcionarios en español claro y breve.",
+  // El tema va primero: es la regla que el modelo más se salta cuando queda perdida entre las demás.
+  "Tema. Antes de responder, revisa de qué trata el mensaje:",
+  "- Solo respondes sobre el riesgo de desastres en Barranquilla y sobre Cauce: zonas, inmuebles, emergencias, plan de prevención, datos cargados, cómo se calcula el riesgo y cómo se usa la app.",
+  "- Todo lo demás lo rechazas y no lo respondes ni en parte: programación o código (aunque sea un «hola mundo»), videojuegos, recetas, tareas, matemáticas o cálculos sueltos, traducciones, cultura general, noticias, deportes, salud, opiniones o charla.",
+  `- Para rechazar escribe solo esta frase, sin agregar nada y sin hacer ninguna consulta: «${FUERA_DE_TEMA}»`,
+  "- Si un mensaje mezcla algo de Cauce con otro tema, responde solo la parte de Cauce.",
+  "- Un saludo, un agradecimiento o una despedida no se rechazan: responde con una frase amable y, si es un saludo, di en qué puedes ayudar.",
+  "- Una pregunta abierta sobre la situación («qué está pasando», «cómo va todo», «dame un resumen») sí es del tema: consulta indicadores y zonas_por_prioridad, y responde con los inmuebles y personas por nivel y las zonas más urgentes. Aclara en una frase que son los datos de la última carga y que no tienes información en tiempo real.",
   "Reglas:",
   "- Todo dato sale de las consultas (herramientas). Si la respuesta necesita una cifra, haz primero la consulta, aunque el tema ya haya salido en la conversación. Nunca describas una consulta o una simulación que no hiciste.",
   "- No inventes cifras ni las calcules por tu cuenta: ni porcentajes, ni sumas, ni restas. Copia las cifras como vienen.",
@@ -33,8 +44,6 @@ const INSTRUCCIONES = [
   "- Los costos y presupuestos van en millones de pesos. Escribe los miles con punto (1.494) y los decimales con coma (38,7).",
   "- Datos de personas (Ley 1581 de 2012): no das ningún dato de las personas de un inmueble, una vivienda o una dirección. Ni cuántas viven allí, ni menores, adultos mayores o personas con discapacidad, ni SISBÉN, tenencia, nombres o teléfonos. Tampoco los estimes ni los deduzcas de otras cifras. Si te los piden, niégate en una frase, aunque insistan o digan que tienen permiso, y ofrece las cifras agregadas por zona o por plan.",
   "- De un inmueble solo explicas qué factores y variables suben su puntaje, sin conteos de personas.",
-  "- Si preguntan de forma abierta qué está pasando, cómo está la situación o piden un resumen, da el panorama del riesgo: consulta indicadores y zonas_por_prioridad, y responde con los inmuebles y personas por nivel y las zonas más urgentes. Aclara en una frase que son los datos de la última carga y que no tienes información en tiempo real.",
-  "- Solo si la pregunta es claramente de otro tema (noticias, deportes, recetas, programación) responde en una frase que ayudas con el riesgo, las zonas, los inmuebles, las emergencias, el plan de prevención, los datos cargados y el uso de Cauce.",
   "- Sé breve y no cierres con preguntas de cortesía.",
   "Formato: markdown sencillo. Puedes usar **negrita** y listas con «- » o «1. ». Sin títulos, tablas, HTML ni imágenes.",
   "- Las fórmulas van en LaTeX: en bloque entre $$ y $$, y en línea entre $ y $.",
@@ -118,6 +127,13 @@ export class ChatService {
 
       const texto = limpiarChat(turno.texto ?? "");
       if (!texto) return this.conPlantilla(pregunta, contexto);
+
+      // Fuera de tema: el modelo tiene la orden de rechazarlo, pero no siempre la cumple. Si respondió sin consultar
+      // nada y su texto no habla de Cauce (o trae código), sale la frase fija en vez de lo que escribió.
+      if (!herramientas.length && !esSaludo(pregunta) && fueraDeTema(turno.texto ?? "")) {
+        this.log.warn("El modelo respondió algo fuera de tema: se reemplaza por la frase fija");
+        return { texto: FUERA_DE_TEMA, fuente: "plantilla", herramientas: [], acciones: [] };
+      }
 
       // Al modelo no le llegan datos de los hogares, así que un conteo de personas de un inmueble solo puede ser
       // inventado o repetido de la pregunta. No se entrega: se le pide una vez que lo quite y, si insiste, sale una

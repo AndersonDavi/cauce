@@ -185,6 +185,11 @@ negativa fija.
 - Sin QVAC, o si el servidor de inferencia está ocupado, responde con `fuente: "plantilla"`: las dos preguntas del
   reto (qué zonas atender primero y cuántos críticos bajan con el plan) salen de las mismas consultas; el resto, un
   aviso de que el asistente no está disponible.
+- Fuera de tema: el asistente solo habla del riesgo de desastres en Barranquilla y de Cauce. La regla va al principio
+  de sus instrucciones, con ejemplos de lo que rechaza (código, videojuegos, recetas, cálculos, traducciones, cultura
+  general). Como el modelo no siempre la cumple, la API también revisa (`fueraDeTema`): si respondió sin consultar nada
+  y su texto trae código o no habla de Cauce ni del riesgo, sale una frase fija en vez de lo que escribió. Un saludo o
+  un agradecimiento no se rechazan.
 - Cada pregunta admite hasta 5 rondas con el modelo y al modelo le llegan los últimos 10 mensajes del historial.
 
 ```bash
