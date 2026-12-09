@@ -121,9 +121,26 @@ export function dentro(punto: Posicion, poligono: Poligono): boolean {
   return adentro;
 }
 
-/** Caja amplia de Barranquilla y su área metropolitana: una coordenada fuera no es de la ciudad. */
-const CIUDAD = { lat: [10.6, 11.3], lon: [-75.2, -74.5] } as const;
-const enCiudad = (lat: number, lon: number) => lat >= CIUDAD.lat[0] && lat <= CIUDAD.lat[1] && lon >= CIUDAD.lon[0] && lon <= CIUDAD.lon[1];
+/**
+ * Área del territorio: la caja de todas las zonas cargadas más un margen de ~25 km. No hay ciudad fija: con las zonas de
+ * otro municipio, la validación de coordenadas se mueve con ellas.
+ */
+export function areaTerritorio(zonas: ZonasGeoJSON, margenGrados = 0.25) {
+  let [oeste, sur, este, norte] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const f of zonas.features) {
+    const g = f.geometry;
+    const puntos: Posicion[] = g.type === "Polygon" ? g.coordinates.flat() : g.type === "LineString" ? g.coordinates : g.type === "MultiPolygon" ? g.coordinates.flat(2) : [];
+    for (const [x, y] of puntos) {
+      oeste = Math.min(oeste, x);
+      este = Math.max(este, x);
+      sur = Math.min(sur, y);
+      norte = Math.max(norte, y);
+    }
+  }
+  // Sin geometrías no hay territorio que validar: se acepta cualquier coordenada válida del planeta.
+  if (oeste === Infinity) return { lat: [-90, 90], lon: [-180, 180] } as const;
+  return { lat: [sur - margenGrados, norte + margenGrados], lon: [oeste - margenGrados, este + margenGrados] } as const;
+}
 
 // ---------- Columnas y valores permitidos ----------
 
@@ -203,7 +220,7 @@ const llenos = (r: Record<string, string>) => Object.values(r).filter((v) => v.t
 
 /**
  * Limpia las filas de inmuebles:
- * - quita filas sin identificador, sin coordenadas legibles, fuera de la ciudad o de una zona que no existe;
+ * - quita filas sin identificador, sin coordenadas legibles, fuera del territorio de las zonas o de una zona que no existe;
  * - de las filas repetidas conserva una (la más completa si traen datos distintos);
  * - corrige coordenadas invertidas y normaliza barrios contra las zonas;
  * - números o categorías ilegibles: se imputan (moda o mediana de la zona; el nivel de amenaza, por su polígono);
@@ -214,6 +231,8 @@ export function limpiarInmuebles(filas: Record<string, string>[], zonas: ZonasGe
   const cabecera = new Set(Object.keys(filas[0] ?? {}));
   const columnasFaltantes = COLUMNAS_OBLIGATORIAS.filter((c) => !cabecera.has(c));
   if (columnasFaltantes.length) return { inmuebles: [], hallazgos: [], filasLeidas: filas.length, columnasFaltantes };
+  const area = areaTerritorio(zonas);
+  const enCiudad = (lat: number, lon: number) => lat >= area.lat[0] && lat <= area.lat[1] && lon >= area.lon[0] && lon <= area.lon[1];
 
   const barriosOficiales = new Map<string, string>();
   for (const f of zonas.features) for (const b of f.properties.barrios) barriosOficiales.set(clave(b), b);
@@ -238,7 +257,7 @@ export function limpiarInmuebles(filas: Record<string, string>[], zonas: ZonasGe
   filas.forEach((r, i) => {
     const id = texto(r.id_inmueble);
     if (!id) {
-      anotar("fila_invalida", `fila ${i + 2}`, "Fila sin identificador, sin coordenadas legibles, fuera de la ciudad o de una zona que no existe: no se usa");
+      anotar("fila_invalida", `fila ${i + 2}`, "Fila sin identificador, sin coordenadas legibles, fuera del territorio de las zonas o de una zona que no existe: no se usa");
       return;
     }
     const previa = elegidas.get(id);
@@ -255,7 +274,7 @@ export function limpiarInmuebles(filas: Record<string, string>[], zonas: ZonasGe
 
   const inmuebles: Inmueble[] = [];
   for (const [id, { fila: r }] of elegidas) {
-    const invalida = () => anotar("fila_invalida", id, "Fila sin identificador, sin coordenadas legibles, fuera de la ciudad o de una zona que no existe: no se usa");
+    const invalida = () => anotar("fila_invalida", id, "Fila sin identificador, sin coordenadas legibles, fuera del territorio de las zonas o de una zona que no existe: no se usa");
     const marcas: MarcaCalidad[] = [];
     let corregido = false;
 

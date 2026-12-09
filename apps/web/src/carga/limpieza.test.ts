@@ -4,7 +4,13 @@ import { diferenciaCargas, fusionarCambios, leerCsv, limpiarInmuebles } from "./
 
 const zonas = {
   type: "FeatureCollection",
-  features: [{ type: "Feature", geometry: { type: "Polygon", coordinates: [] }, properties: { id_zona: "ZI-01", barrios: ["La Playa"] } }],
+  features: [
+    {
+      type: "Feature",
+      geometry: { type: "Polygon", coordinates: [[[-74.85, 10.95], [-74.75, 10.95], [-74.75, 11.05], [-74.85, 11.05], [-74.85, 10.95]]] },
+      properties: { id_zona: "ZI-01", barrios: ["La Playa"] },
+    },
+  ],
 } as unknown as ZonasGeoJSON;
 
 const cabecera = "id_inmueble,latitud,longitud,id_zona,tipo_amenaza,nivel_amenaza,barrio,localidad,material_predominante,estado_estructural,anio_construccion_aprox,fecha_ultima_visita";
@@ -88,7 +94,7 @@ describe("archivos reales: nombres, separador y valores ilegibles", () => {
     expect(r.hallazgos.find((h) => h.tipo === "valor_corregido")?.ids).toEqual(["INM-2"]);
   });
 
-  it("descarta lo que no es de la ciudad o de una zona que no existe", () => {
+  it("descarta lo que queda fuera del territorio de las zonas o de una zona que no existe", () => {
     expect(r.hallazgos.find((h) => h.tipo === "fila_invalida")?.ids).toEqual(["INM-4", "INM-5"]);
   });
 

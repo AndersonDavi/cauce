@@ -503,13 +503,33 @@
   .app > .ui-riel {
     order: 2;
   }
+  /* El panel sube desde abajo: la fila se anima y el mapa (con sus controles abajo) se encoge con ella. */
   .cuerpo {
     grid-template-columns: 1fr;
     grid-template-rows: 1fr 45vh;
+    transition: grid-template-rows var(--medio) var(--curva);
   }
   .cuerpo--plegado {
     grid-template-columns: 1fr;
     grid-template-rows: 1fr 0;
+  }
+  /* Controles del mapa abajo, pegados al panel: suben y bajan con él. Las leyendas pasan arriba. */
+  .mapa__controles {
+    top: auto;
+    bottom: var(--esp-3);
+    left: var(--esp-3);
+    right: 48px;
+  }
+  .mapa__leyendas {
+    top: var(--esp-3);
+    bottom: auto;
+    left: var(--esp-3);
+    align-items: flex-start;
+  }
+  .mapa__leyendas .ui-leyenda {
+    padding: var(--esp-2);
+    gap: 3px;
+    font-size: 11px;
   }
   .panel {
     order: 2;
@@ -521,9 +541,11 @@
     display: none;
   }
   .detalle {
-    right: var(--esp-3);
+    top: var(--esp-3);
+    right: 56px;
     left: var(--esp-3);
     width: auto;
+    max-height: calc(100% - 2 * var(--esp-3) - 52px);
   }
 }
 
