@@ -1,6 +1,6 @@
 // Mapa con MapLibre. Tres vistas: plano, 3D (relieve, cielo, edificios de OSM y cada inmueble extruido) y satélite.
-// De lejos, el riesgo va agregado en hexágonos (color = nivel medio, altura en 3D = riesgo acumulado); de cerca,
-// cada inmueble. La amenaza se lee por el borde y la etiqueta de cada zona.
+// De lejos, el riesgo se ve como mapa de calor por bandas (en 3D, columnas hexagonales con la altura del riesgo
+// acumulado); de cerca, cada inmueble. La amenaza se lee por el borde y la etiqueta de cada zona.
 // Patrón de Paradero (MIT): las capas propias se montan de nuevo en cada "style.load" al cambiar de tema.
 // Mapas base de OpenFreeMap (OSM, sin clave), relieve de Terrain Tiles (AWS Open Data) e imágenes de Esri.
 
@@ -137,14 +137,38 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
   m.addLayer({ id: "zona-borde", type: "line", source: "zonas", filter: zona, layout: { "line-join": "round" }, paint: { "line-color": colorPorTipo(), "line-width": ["match", ["get", "nivel_amenaza"], "alta", 2.2, 1.2], "line-opacity": 0.95, "line-dasharray": ["match", ["get", "nivel_amenaza"], "alta", ["literal", [1]], ["literal", [2, 2]]] } });
   m.addLayer({ id: "cauce", type: "line", source: "zonas", filter: ["==", ["get", "elemento"], "cauce"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#5b8def", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 2, 16, 6] } });
 
-  // Hexágonos (lejos): planos en plano y satélite; columnas en 3D.
+  // Lejos, en plano y satélite: mapa de calor con bandas nítidas (como curvas de nivel) en los colores de riesgo.
+  // El radio crece con el zoom en base 2 para cubrir siempre el mismo terreno.
+  const banda = (desde: number, color: string): (number | string)[] => [desde - 0.012, color, desde + 0.012, color];
   m.addLayer({
-    id: "hex",
-    type: "fill",
-    source: "hexagonos",
-    maxzoom: Z_CAMBIO + 0.6,
-    paint: { "fill-color": colorPorNivel(), "fill-opacity": ["interpolate", ["linear"], ["zoom"], Z_CAMBIO - 0.6, 0.88, Z_CAMBIO + 0.4, 0], "fill-outline-color": fondo },
+    id: "calor",
+    type: "heatmap",
+    source: "inmuebles",
+    maxzoom: Z_CAMBIO + 0.8,
+    paint: {
+      "heatmap-weight": ["*", ["get", "visible"], ["interpolate", ["linear"], ["get", "puntaje"], 0, 0, 20, 0.18, 35, 0.5, 50, 1, 80, 1.6]],
+      "heatmap-radius": ["interpolate", ["exponential", 2], ["zoom"], 10, 5, 13, 34, 15, 130],
+      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 10, 0.55, 15, 0.3],
+      "heatmap-color": [
+        "interpolate",
+        ["linear"],
+        ["heatmap-density"],
+        0,
+        "rgba(0,0,0,0)",
+        0.05,
+        "rgba(0,0,0,0)",
+        ...banda(0.07, COLOR_NIVEL.bajo + "99"),
+        ...banda(0.26, COLOR_NIVEL.medio + "CC"),
+        ...banda(0.48, COLOR_NIVEL.alto + "E6"),
+        ...banda(0.72, COLOR_NIVEL.critico),
+        1,
+        COLOR_NIVEL.critico,
+      ] as unknown as ExpressionSpecification,
+      "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], Z_CAMBIO - 0.6, 0.9, Z_CAMBIO + 0.6, 0],
+    },
   });
+
+  // Lejos, en 3D: columnas hexagonales (altura = riesgo acumulado).
   m.addLayer({
     id: "hex-3d",
     type: "fill-extrusion",
@@ -213,7 +237,7 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
 }
 
 function aplicarModo(m: MapaML, p: MapaProps, base: Map<string, string>, animar: boolean) {
-  if (!m.getLayer("hex")) return;
+  if (!m.getLayer("calor")) return;
   const tres = p.modo === "3d";
   const sat = p.modo === "satelite";
   const ver = (id: string, si: boolean) => m.getLayer(id) && m.setLayoutProperty(id, "visibility", si ? "visible" : "none");
@@ -228,7 +252,7 @@ function aplicarModo(m: MapaML, p: MapaProps, base: Map<string, string>, animar:
   ver("satelite", sat);
   ver("sombras", !sat);
   ver("edificios-3d", tres);
-  ver("hex", !tres && !p.soloZonas);
+  ver("calor", !tres && !p.soloZonas);
   ver("hex-3d", tres && !p.soloZonas);
   ver("inmuebles", !tres && !p.soloZonas);
   ver("inmuebles-3d", tres && !p.soloZonas);
@@ -301,9 +325,8 @@ export function Mapa(props: MapaProps) {
     m.on("click", "inmuebles-3d", elegir);
     // Un clic en un hexágono acerca la cámara a sus inmuebles.
     const acercar = (e: maplibregl.MapLayerMouseEvent) => m.easeTo({ center: e.lngLat, zoom: Z_CAMBIO + 1.6, duration: 900 });
-    m.on("click", "hex", acercar);
     m.on("click", "hex-3d", acercar);
-    for (const capa of ["inmuebles", "inmuebles-3d", "hex", "hex-3d"]) {
+    for (const capa of ["inmuebles", "inmuebles-3d", "hex-3d"]) {
       m.on("mouseenter", capa, () => (m.getCanvas().style.cursor = "pointer"));
       m.on("mouseleave", capa, () => (m.getCanvas().style.cursor = ""));
     }
