@@ -3,19 +3,46 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BotonAsistente, PanelAsistente, type MensajeChat } from "../ui";
-import { preguntar, sugerenciasSiguientes } from "../api/asistente";
+import { accionesDeTexto, preguntar, sugerenciasSiguientes } from "../api/asistente";
 import { MODO } from "../api/cliente";
 import { useCauce } from "../estado/cauce";
 import { useRuta } from "../estado/ruta";
 
 let siguiente = 0;
-const nuevoId = () => `m${++siguiente}`;
+// Únicos también entre recargas: la conversación se guarda y vuelve con sus ids.
+const nuevoId = () => `m${Date.now().toString(36)}${++siguiente}`;
+
+// La conversación se guarda en el navegador, una por usuario, y sobrevive a recargar la página o cerrar el chat.
+// "Nueva conversación" la borra. Al servidor solo van los últimos mensajes como contexto.
+const GUARDADOS = 60;
+const CONTEXTO = 10;
+const llaveChat = (usuario: string) => `cauce.chat.${usuario || "prueba"}`;
+function leerChat(llave: string): MensajeChat[] {
+  try {
+    const m = JSON.parse(localStorage.getItem(llave) ?? "[]") as MensajeChat[];
+    return Array.isArray(m) ? m : [];
+  } catch {
+    return [];
+  }
+}
 
 export function Asistente() {
   const c = useCauce();
   const [ruta] = useRuta();
   const [abierto, setAbierto] = useState(false);
-  const [mensajes, setMensajes] = useState<MensajeChat[]>([]);
+  const llave = llaveChat(c.sesion?.usuario ?? "");
+  // La conversación va junto con la llave de su usuario: si entra otro en el mismo navegador, se lee la suya.
+  const [chat, setChat] = useState(() => ({ llave, mensajes: leerChat(llave) }));
+  if (chat.llave !== llave) setChat({ llave, mensajes: leerChat(llave) });
+  const mensajes = chat.llave === llave ? chat.mensajes : [];
+  const setMensajes = useCallback(
+    (f: MensajeChat[] | ((ms: MensajeChat[]) => MensajeChat[])) => setChat((ch) => ({ ...ch, mensajes: typeof f === "function" ? f(ch.mensajes) : f })),
+    [],
+  );
+  useEffect(() => {
+    if (chat.mensajes.length) localStorage.setItem(chat.llave, JSON.stringify(chat.mensajes.slice(-GUARDADOS)));
+    else localStorage.removeItem(chat.llave);
+  }, [chat]);
   const [pensando, setPensando] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
   // En ventanas angostas no caben el chat y la ficha de un inmueble: al elegir un inmueble el chat se guarda (la conversación
@@ -49,7 +76,7 @@ export function Asistente() {
   const enviar = useCallback(
     async (texto: string) => {
       if (!c.datos) return;
-      const historial = mensajes.map((m) => ({ de: m.de, texto: m.texto }));
+      const historial = mensajes.filter((m) => !m.error).slice(-CONTEXTO).map((m) => ({ de: m.de, texto: m.texto }));
       setMensajes((ms) => [...ms, { id: nuevoId(), de: "usuario", texto }]);
       setPensando(true);
       try {
@@ -66,7 +93,7 @@ export function Asistente() {
           historial: c.historial,
           vigentes: c.vigentes,
         });
-        setMensajes((ms) => [...ms, { id: nuevoId(), de: "asistente", texto: r.texto, fuente: r.fuente, herramientas: r.herramientas, acciones: r.acciones }]);
+        setMensajes((ms) => [...ms, { id: nuevoId(), de: "asistente", texto: r.texto, fuente: r.fuente, herramientas: r.herramientas, acciones: accionesDeTexto(r.texto, r.acciones) }]);
       } catch (e) {
         setMensajes((ms) => [
           ...ms,

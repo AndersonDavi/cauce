@@ -28,6 +28,25 @@ export const SUGERENCIAS = [
   "¿Cómo se calcula el riesgo?",
 ];
 
+/** Pantallas de la app que una respuesta puede nombrar, con su atajo. */
+const PANTALLAS: { patron: RegExp; etiqueta: string; ruta: string }[] = [
+  { patron: /cargar datos/i, etiqueta: "Ir a Cargar datos", ruta: "#/cargas" },
+  { patron: /avisos/i, etiqueta: "Ir a Avisos", ruta: "#/avisos" },
+  { patron: /consulta p[uú]blica/i, etiqueta: "Ver la consulta pública", ruta: "#/publico" },
+  { patron: /mi perfil/i, etiqueta: "Ir a Mi perfil", ruta: "#/perfil" },
+];
+
+/**
+ * Atajos de una respuesta: los que trae del servidor y, si no trae ninguno pero nombra una pantalla de la app (por ejemplo
+ * «Cargar datos»), el botón para ir a ella. Máximo dos.
+ */
+export function accionesDeTexto(texto: string, acciones: { etiqueta: string; ruta: string }[] = []): { etiqueta: string; ruta: string }[] {
+  if (acciones.length) return acciones;
+  return PANTALLAS.filter((p) => p.patron.test(texto))
+    .slice(0, 2)
+    .map(({ etiqueta, ruta }) => ({ etiqueta, ruta }));
+}
+
 const ZONAS = "¿Qué zonas atiendo primero, con qué medida y por qué?";
 const BAJAN = "¿Cuántos inmuebles críticos bajarían de nivel con el plan?";
 const CALCULO = "¿Cómo se calcula el riesgo?";

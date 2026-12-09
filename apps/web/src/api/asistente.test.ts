@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PARAMETROS_POR_DEFECTO, type ZonasGeoJSON } from "@cauce/contrato";
 import type { ResultadoPlan } from "@cauce/motor";
-import { responderLocal, sugerenciasSiguientes, type ContextoAsistente } from "./asistente";
+import { accionesDeTexto, responderLocal, sugerenciasSiguientes, type ContextoAsistente } from "./asistente";
 
 const zona = (orden: number, id_zona: string, dentro = true) => ({
   orden,
@@ -77,6 +77,12 @@ describe("asistente (respuestas locales)", () => {
     expect(tras.length).toBeLessThanOrEqual(2);
     expect(sugerenciasSiguientes(["¿Cuántos inmuebles críticos bajarían de nivel con el plan?"], "simular_plan")).not.toContain("¿Cuántos inmuebles críticos bajarían de nivel con el plan?");
     expect(sugerenciasSiguientes(["¿Cómo cargo datos nuevos?"], undefined)).toEqual([]);
+  });
+
+  it("si la respuesta nombra una pantalla y no trae atajos, agrega el botón para ir a ella", () => {
+    expect(accionesDeTexto("En la pestaña «Cargar datos» de la app.")).toEqual([{ etiqueta: "Ir a Cargar datos", ruta: "#/cargas" }]);
+    expect(accionesDeTexto("Ve a Cargar datos", [{ etiqueta: "Ver el plan", ruta: "#/territorio?pestana=plan" }])).toHaveLength(1);
+    expect(accionesDeTexto("Hay 17 críticos en la zona.")).toEqual([]);
   });
 
   it("ignora tildes y mayúsculas, y sin coincidencias ofrece lo que sabe hacer", () => {
