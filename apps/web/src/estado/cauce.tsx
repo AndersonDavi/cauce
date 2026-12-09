@@ -144,6 +144,9 @@ export function CauceProvider({ children }: { children: ReactNode }) {
     cargarDatos().then(
       (d) => {
         setDatos(d);
+        // Se parte de los pesos guardados en la API (con los datos de ejemplo, los de por defecto). Moverlos después en
+        // el plan es una simulación: no cambia lo guardado.
+        setParametros(d.parametros ?? PARAMETROS_POR_DEFECTO);
         // La carga inicial es la primera versión de cada conjunto.
         const id = d.carga.id_carga;
         const mock = MODO === "mock";
