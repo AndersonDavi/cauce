@@ -25,11 +25,15 @@ export interface Ladera {
   radio: number;
   /** Radio de la zona de amenaza media (m): el lodo no pasa de ahí. */
   radioMedia: number;
+  /** Cuál de las cabeceras de la zona le toca (0: la más alta). */
+  turno: number;
   /**
-   * Del punto más alto del borde de la zona alta, cuesta abajo, hasta el borde de la zona media.
+   * Desde lo alto de la zona alta, cuesta abajo por donde más cae el terreno, con puntos a distancia pareja.
    * Se calcula con el relieve cuando está disponible.
    */
   ruta: Posicion[] | null;
+  /** Largo de la ruta (m). */
+  largo: number;
   /** Altura del relieve en cada punto de la ruta. */
   alturas: number[];
 }
@@ -119,11 +123,11 @@ export const inicioFoco = (orden: number) => 0.02 + orden * 0.45;
 export const ardor = (orden: number, c: number) => suave((c - inicioFoco(orden)) / 0.08);
 
 const M_LAT = 110_540;
-const ROCAS_POR_LADERA = 34;
+const ROCAS_POR_LADERA = 16;
 const LLAMAS = 22;
 const CHISPAS = 5;
 const HUMOS = 7;
-const POLVOS = 36;
+const POLVOS = 18;
 const GOTAS = 360;
 /** Columnas por lado en las cintas. */
 const K = 3;
@@ -131,7 +135,7 @@ const COLS = 2 * (K + 1);
 const SECCIONES_LODO = 48;
 
 /** Medio ancho del abanico de lodo (m) en la fracción f de la ruta: angosto arriba, se abre al bajar. */
-export const semiancho = (l: Ladera, f: number) => l.radio * (0.22 + 0.6 * f);
+export const semiancho = (l: Ladera, f: number) => Math.min(l.radio * 0.5, l.largo * 0.3) * (0.22 + 0.6 * f);
 
 /** Interpola la ruta en la fracción f (0-1): punto, altura y dirección. */
 function enRuta(l: Ladera, f: number) {
@@ -258,7 +262,11 @@ export function capaEscena3d(id: string, escena3d: Escena3d): CustomLayerInterfa
   const lats = todos.map((p) => p[1]);
   const origen: Posicion = todos.length ? [(Math.min(...lons) + Math.max(...lons)) / 2, (Math.min(...lats) + Math.max(...lats)) / 2] : [0, 0];
   const mEste = 111_320 * Math.cos((origen[1] * Math.PI) / 180);
-  const local = (lon: number, lat: number) => [(lon - origen[0]) * mEste, -(lat - origen[1]) * M_LAT] as const;
+  // La escena se coloca en el mapa con la escala de Mercator del origen, que estira igual el este y el norte: un grado
+  // de latitud son 111.320 "metros de escena", no los 110.540 reales. Con los reales, lo que está a 3 km al norte o al
+  // sur del origen quedaba corrido unos 20 m respecto a las capas del mapa (suelo quemado, zonas, inmuebles).
+  const M_NORTE = 111_320;
+  const local = (lon: number, lat: number) => [(lon - origen[0]) * mEste, -(lat - origen[1]) * M_NORTE] as const;
 
   /** Escribe la sección `i` de una cinta: eje, normal (este, norte) y lo que se abre a cada lado. */
   const seccion = (c: Cinta, i: number, eje: Posicion, normal: readonly [number, number], izq: number, der: number, f: number, largo: number, anchosIzq: readonly [number, number], anchosDer: readonly [number, number]) => {
@@ -327,14 +335,20 @@ export function capaEscena3d(id: string, escena3d: Escena3d): CustomLayerInterfa
     const l = laderas[i]!;
     const c = cintasLodo[i]!;
     const ruta = l.ruta!;
-    const [a, b] = [ruta[0]!, ruta[ruta.length - 1]!];
-    const [tx, ty] = [(b[0] - a[0]) * mEste, (b[1] - a[1]) * M_LAT];
-    const largo = Math.hypot(tx, ty) || 1;
-    const normal = [-ty / largo, tx / largo] as const;
+    const en = (f: number): Posicion => {
+      const x = Math.min(0.9999, Math.max(0, f)) * (ruta.length - 1);
+      const j = Math.floor(x);
+      const [p, q] = [ruta[j]!, ruta[j + 1]!];
+      return [p[0] + (q[0] - p[0]) * (x - j), p[1] + (q[1] - p[1]) * (x - j)];
+    };
     for (let s = 0; s < SECCIONES_LODO; s++) {
       const f = s / (SECCIONES_LODO - 1);
+      // La normal sale de la dirección de la ruta en ese tramo: la cinta sigue sus curvas.
+      const [a, b] = [en(f - 0.05), en(f + 0.05)];
+      const [tx, ty] = [(b[0] - a[0]) * mEste, (b[1] - a[1]) * M_LAT];
+      const largo = Math.hypot(tx, ty) || 1;
       const w = semiancho(l, f);
-      seccion(c, s, [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], normal, w, w, f, f * largo, [w, w], [w, w]);
+      seccion(c, s, en(f), [-ty / largo, tx / largo], w, w, f, f * l.largo, [w, w], [w, w]);
     }
     marcar(c);
     rutaTrazada[i] = ruta;
@@ -351,7 +365,7 @@ export function capaEscena3d(id: string, escena3d: Escena3d): CustomLayerInterfa
     Array.from({ length: ROCAS_POR_LADERA }, (_, k) => {
       rocas.setColorAt(i * ROCAS_POR_LADERA + k, new THREE.Color(tonos[(i + k) % tonos.length]!));
       // Cada roca se queda donde le toca (`parada`): al final hay un campo de escombros, no una fila en el frente.
-      return { ladera: i, atraso: (k % 3) * 0.03, parada: 0.2 + 0.8 * (((k * 29) % 34) / 33), lado: ((k * 37) % 11) / 10 - 0.5, tam: 2.5 + ((k * 13) % 7) * 1.1 };
+      return { ladera: i, atraso: (k % 3) * 0.03, parada: 0.2 + 0.8 * (((k * 29) % 16) / 15), lado: ((k * 37) % 11) / 10 - 0.5, tam: 2.2 + ((k * 13) % 7) * 0.8 };
     }),
   );
   rocas.frustumCulled = false;
@@ -612,7 +626,7 @@ export function capaEscena3d(id: string, escena3d: Escena3d): CustomLayerInterfa
           const [dx, dz] = [p.dir[0] * mEste, -p.dir[1] * M_LAT];
           const largo = Math.hypot(dx, dz) || 1;
           const lado = r.lado * 2 * semiancho(l, f) * 0.8;
-          const recorrido = f * l.radio * 3;
+          const recorrido = f * l.largo;
           const rueda = lodo.avance - r.atraso < r.parada && lodo.avance < 0.995 ? 1 : 0;
           const bote = Math.abs(Math.sin(recorrido / (r.tam * 2.2) + j)) * r.tam * 1.3 * rueda;
           auxiliar.position.set(x + (-dz / largo) * lado, p.alt + r.tam * 0.6 + bote, z + (dx / largo) * lado);
