@@ -5,7 +5,7 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Mascota, type EstadoMascota } from "./mascota";
 import { InsigniaIA } from "./componentes";
-import { bloqueMatematico, conMatematicas, Latex } from "./formula";
+import { bloqueMatematico, conMatematicas, Latex, prepararMatematicas } from "./formula";
 import { BarraPesos, EscalaCortes } from "./graficas-chat";
 import { EntradaMensaje, PensandoIA, TextoEnVivo, useSeguirFinal } from "./animaciones-chat";
 
@@ -62,7 +62,8 @@ function Texto({ texto }: { texto: string }) {
     );
     lista = null;
   };
-  for (const linea of texto.split("\n")) {
+  // Junta los bloques $$…$$ / \[…\] de varias líneas en una y oculta el que todavía se está escribiendo.
+  for (const linea of prepararMatematicas(texto).split("\n")) {
     // Fórmula LaTeX en bloque ("$$R = 100 \times A$$"); a medio escribir (sin el cierre) todavía no se muestra.
     if (linea.trimStart().startsWith("$$")) {
       cerrar();

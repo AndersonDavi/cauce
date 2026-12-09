@@ -51,3 +51,9 @@ resultados oficiales de cada carga; el front, para simular en vivo cuando se mue
 
 La IA (`/ia/redactar`) solo redacta a partir de números ya calculados. Si QVAC no responde, devuelve una plantilla
 (`fuente: "plantilla"`).
+
+El asistente (`/ia/preguntar`) devuelve `texto` en markdown sencillo, que el chat pinta así: **negrita**, listas con
+`- ` o `1. `, fórmulas LaTeX en bloque entre `$$…$$` o `\[…\]` (pueden ocupar varias líneas) y en línea entre `$…$`
+o `\(…\)`; también admite química con `\ce{…}`. El prompt de sistema de QVAC debe pedirle escribir las fórmulas
+así, nunca como imagen ni con HTML. Dos gráficas se piden con una línea sola: `[[pesos:wf,ws]]` y
+`[[escala:medio,alto,critico]]` (un cuarto número opcional marca el puntaje de un inmueble).

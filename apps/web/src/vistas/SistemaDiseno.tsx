@@ -50,6 +50,7 @@ import {
   EntradaMensaje,
   TextoEnVivo,
   Formula,
+  Latex,
   EscalaCortes,
   BarraPesos,
   MenuUsuario,
@@ -538,6 +539,18 @@ export function SistemaDiseno() {
         <Formula texto={String.raw`R = 100 \times A \times \left(w_f \, V_f + w_s \, V_s\right) \times E`} leyenda="Puntaje de riesgo de un inmueble" />
         <EscalaCortes valor={42} />
         <BarraPesos />
+        <div className="sd__matematicas">
+          {[
+            String.raw`\iiint_V f(x,y,z)\,dV = F`,
+            String.raw`\frac{dx}{dy} = x' = \lim_{h\to 0}\frac{f(x+h)-f(x)}{h}`,
+            String.raw`|x| = \begin{cases} -x, & \text{si } x<0 \\ x, & \text{si } x\ge 0 \end{cases}`,
+            String.raw`F(x) = A_0 + \sum_{n=1}^{N}\left[A_n\cos\left(\frac{2\pi nx}{P}\right) + B_n\sin\left(\frac{2\pi nx}{P}\right)\right]`,
+            String.raw`G_{\mu\nu} \equiv R_{\mu\nu} - \frac12 R g_{\mu\nu} = \frac{8\pi G}{c^4}T_{\mu\nu}`,
+            String.raw`\ce{6CO2 + 6H2O -> C6H12O6 + 6O2}`,
+          ].map((f) => (
+            <Latex key={f} texto={f} bloque />
+          ))}
+        </div>
         <p className="sd__nota">
           Portadas del chat de Cashew. Pensando: estrella que respira y gira con 3 puntos orbitando y la etiqueta con brillo. Entrada: cada mensaje nuevo aparece
           subiendo y creciendo un poco. Texto en vivo: se escribe de a poco aunque llegue de golpe (mínimo 90 caracteres por segundo, nunca más de 1,2 s
