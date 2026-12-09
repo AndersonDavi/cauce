@@ -129,14 +129,21 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
     const prm = c.parametros;
     return {
       texto:
-        "El puntaje de cada inmueble es:\n$$R = 100 \\times A \\times (w_f V_f + w_s V_s) \\times E$$\n" +
+        "El puntaje de cada inmueble es:\n$$R = 100 \\cdot A \\cdot \\left( w_f\\,V_f + w_s\\,V_s \\right) \\cdot E$$\n" +
         "- $A$, amenaza del sitio: nivel de la zona ajustado por distancia al cauce, pendiente o vegetación, y emergencias pasadas.\n" +
         "- $V_f$, vulnerabilidad física (material, estado, ocupación, visitas) y $V_s$, social (menores, adultos mayores, discapacidad, SISBÉN, tenencia).\n" +
         "- $E$, exposición.\n" +
+        "Cada factor es un promedio ponderado de variables normalizadas en [0, 1]:\n" +
+        "$$V = \\frac{\\sum_{i} p_i\\, x_i}{\\sum_{i} p_i}$$\n" +
+        "Por ejemplo, la cercanía a la amenaza:\n" +
+        "$$x_{\\text{inundación}} = 1 - \\frac{d_{\\text{cauce}}}{300\\ \\text{m}} \\qquad x_{\\text{deslizamiento}} = \\frac{\\text{pendiente} - 5}{45}$$\n" +
         `Pesos actuales: $w_f$ = ${String(prm.pesos.wf).replace(".", ",")} y $w_s$ = ${String(prm.pesos.ws).replace(".", ",")}.\n` +
         `[[pesos:${prm.pesos.wf},${prm.pesos.ws}]]\n` +
         `Cortes de nivel: medio desde ${prm.cortes.medio}, alto desde ${prm.cortes.alto} y crítico desde ${prm.cortes.critico}.\n` +
         `[[escala:${prm.cortes.medio},${prm.cortes.alto},${prm.cortes.critico}]]\n` +
+        `$$\\text{nivel} = \\begin{cases} \\text{crítico} & R \\ge ${prm.cortes.critico} \\\\ \\text{alto} & ${prm.cortes.alto} \\le R < ${prm.cortes.critico} \\\\ \\text{medio} & ${prm.cortes.medio} \\le R < ${prm.cortes.alto} \\\\ \\text{bajo} & R < ${prm.cortes.medio} \\end{cases}$$\n` +
+        "Como R multiplica dos factores, un corte $c$ equivale a este valor en amenaza y vulnerabilidad a la vez:\n" +
+        "$$\\sqrt{\\frac{c}{100}}$$\n" +
         "Cada ficha del mapa muestra el desglose del puntaje.",
       fuente: "plantilla",
       herramientas: [{ nombre: "parametros_modelo", resumen: "pesos y cortes" }],

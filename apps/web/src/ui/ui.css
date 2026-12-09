@@ -1419,17 +1419,25 @@ button.ui-insignia-ia:hover {
   gap: 6px;
   min-height: 36px;
   padding: 0 12px;
-  border: 1px solid var(--borde);
+  /* Acción de la respuesta: botón sólido, distinto de las preguntas sugeridas (contorno). */
+  border: 1px solid var(--tinta);
   border-radius: var(--radio-pill);
-  background: var(--elevada);
-  color: var(--texto);
+  background: var(--tinta);
+  color: var(--sobre-tinta);
   font: inherit;
   font-size: var(--texto-s);
   font-weight: 600;
   cursor: pointer;
+  transition: opacity var(--rapido), transform var(--rapido) var(--curva);
+}
+.ui-chat__accion svg {
+  transition: transform var(--rapido) var(--curva);
 }
 .ui-chat__accion:hover {
-  background: var(--relleno);
+  opacity: 0.88;
+}
+.ui-chat__accion:hover svg {
+  transform: translateX(3px);
 }
 /* Escritorio ancho: el panel abierto es una columna más de la app (ver .app en app.css), con aire y sin tapar nada. */
 @media (min-width: 1100px) {
