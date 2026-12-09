@@ -63,7 +63,6 @@ export function Prioridad() {
         </div>
         {lista.slice(0, mostrar).map((r) => {
           const inm = inmueblePorId.get(r.id_inmueble)!;
-          const vulnerables = inm.menores_5 + inm.adultos_mayores + inm.personas_discapacidad;
           return (
             <button key={r.id_inmueble} role="listitem" className="lista__fila" aria-current={seleccion === r.id_inmueble} onClick={() => seleccionar(r.id_inmueble)}>
               <span className="lista__posicion">{r.posicion}</span>
@@ -72,7 +71,7 @@ export function Prioridad() {
                   {inm.barrio} · <span className="lista__id">{inm.id_inmueble}</span>
                 </span>
                 <span className="lista__detalle">
-                  <IconoAmenaza tipo={inm.tipo_amenaza} tamano={13} /> {ETIQUETA_AMENAZA[inm.tipo_amenaza]} {inm.nivel_amenaza} · {inm.num_personas} pers.{vulnerables ? ` · ${vulnerables} vulnerables` : ""}
+                  <IconoAmenaza tipo={inm.tipo_amenaza} tamano={13} /> {ETIQUETA_AMENAZA[inm.tipo_amenaza]} {inm.nivel_amenaza}
                 </span>
               </span>
               <span className="lista__puntaje">{unDecimal(r.puntaje)}</span>

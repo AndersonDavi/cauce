@@ -2,7 +2,7 @@
 
 import type { Contribucion, Factor } from "@cauce/contrato";
 import { Barra, Boton, ChipNivel, COLOR_AMENAZA, COLOR_FACTOR, ETIQUETA_AMENAZA, ETIQUETA_FACTOR, IconoAmenaza, numero, unDecimal } from "../ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCauce } from "../estado/cauce";
 import { ModalFicha } from "../ficha/ModalFicha";
 
@@ -18,9 +18,23 @@ const MARCA: Record<string, string> = {
   valor_corregido: "Algún dato venía ilegible: se usó el valor más común de la zona",
 };
 
+// Datos del hogar: no se muestran junto a la dirección. Por defecto la ficha dice qué variable pesó y cuánto aportó, sin
+// conteos ni categorías de las personas que viven ahí; "Ver composición del hogar" las revela (solo funcionarios) y
+// se vuelve a ocultar al cambiar de inmueble.
+const GENERICA: Record<string, string> = {
+  dependientes: "Población dependiente (menores, mayores o con discapacidad)",
+  grupo_sisben: "Condición socioeconómica (SISBÉN)",
+  tenencia: "Tenencia de la vivienda",
+  num_personas: "Personas en el hogar",
+  estrato: "Estrato",
+};
+
 export function Detalle() {
-  const { seleccion, seleccionar, inmueblePorId, resultadoPorId, datos, parametros } = useCauce();
+  const { seleccion, seleccionar, inmueblePorId, resultadoPorId, datos, parametros, rol } = useCauce();
   const [verFicha, setVerFicha] = useState(false);
+  const [verHogar, setVerHogar] = useState(false);
+  useEffect(() => setVerHogar(false), [seleccion]);
+  const puedeVerHogar = rol !== "publico";
   if (!seleccion) return null;
   const inm = inmueblePorId.get(seleccion);
   const r = resultadoPorId.get(seleccion);
@@ -75,13 +89,18 @@ export function Detalle() {
               {contribuciones.map((c: Contribucion) => (
                 <li key={c.variable} className={c.aporte === 0 ? "detalle__variable detalle__variable--nula" : "detalle__variable"}>
                   <span>
-                    {c.etiqueta}
+                    {c.factor === "social" && !verHogar ? (GENERICA[c.variable] ?? "Dato del hogar") : c.etiqueta}
                     {c.imputado && <span className="detalle__imputado"> · sin dato</span>}
                   </span>
                   <span className="detalle__aporte">+{unDecimal(c.aporte * 100)}</span>
                 </li>
               ))}
             </ul>
+            {f === "social" && puedeVerHogar && (
+              <Boton variante="fantasma" tamano="s" onClick={() => setVerHogar(!verHogar)} aria-pressed={verHogar}>
+                {verHogar ? "Ocultar composición del hogar" : "Ver composición del hogar"}
+              </Boton>
+            )}
           </section>
         );
       })}

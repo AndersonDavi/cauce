@@ -119,9 +119,11 @@
 }
 @container mapa (max-width: 760px) {
   .detalle {
+    top: 64px;
     left: var(--esp-3);
     right: 56px;
     width: auto;
+    max-height: calc(100% - 64px - var(--esp-4));
   }
   /* Mapa angosto: la ficha va a lo ancho y el zoom se queda en su sitio, a su derecha. */
   .mapa:has(.detalle) .maplibregl-ctrl-top-right {
@@ -314,11 +316,12 @@
    está abierta, los botones de zoom se corren a su izquierda para no quedar debajo ni pegados. */
 .detalle {
   position: absolute;
-  top: 64px;
+  /* Pegada arriba: los controles del mapa se corren a su izquierda, así que no deja un hueco vacío encima. */
+  top: var(--esp-3);
   right: var(--esp-3);
   z-index: 3;
   width: 360px;
-  max-height: calc(100% - 64px - var(--esp-4));
+  max-height: calc(100% - 2 * var(--esp-3));
   overflow-y: auto;
   padding: var(--esp-4);
   border-radius: var(--radio-l);
