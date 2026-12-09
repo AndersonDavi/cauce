@@ -4,6 +4,12 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
 
 ## 2026-12-09
 
+- **Cargar datos: cada carga es una versión.** Se sube el archivo de inmuebles, se limpia y queda un reporte de qué se
+  corrigió (filas inválidas o repetidas, coordenadas invertidas, barrios mal escritos, vacíos imputados con la moda de la
+  zona) y qué se marcó para vigilar (construcciones nuevas, predios sin visita). La versión vigente no cambia hasta que
+  alguien decide usar la nueva; el historial muestra qué cambió frente a la anterior. En modo mock la limpieza corre en
+  el navegador con el mismo módulo que genera los datos de ejemplo (`apps/web/src/carga/limpieza.ts`), solo con CSV;
+  en real la hace `POST /cargas` y acepta también XLSX.
 - **Ingreso provisional.** Mientras no exista `POST /auth/login`, el ingreso acepta campos vacíos y guarda la sesión en
   el navegador; solo sirve para diseñar las vistas por rol.
 - **Mapa de calor por bandas de lejos, inmuebles de cerca.** Se probaron hexágonos y se descartaron: no aportaban y

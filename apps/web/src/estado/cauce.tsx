@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { PARAMETROS_POR_DEFECTO, type Inmueble, type NivelRiesgo, type ParametrosModelo, type ParametrosPlan, type ResultadoInmueble, type TipoAmenaza } from "@cauce/contrato";
 import { calcularIndicadores, EFECTOS_POR_DEFECTO, generarPlan, PARAMETROS_PLAN_POR_DEFECTO, reponderar, type ResultadoPlan } from "@cauce/motor";
-import { cargarDatos, type DatosApp } from "../api/cliente";
+import { cargarDatos, MODO, puntuarCargaMock, type DatosApp, type VersionCarga } from "../api/cliente";
 
 export interface Filtros {
   localidad: string;
@@ -28,6 +28,11 @@ export type Tema = "claro" | "oscuro";
 interface EstadoCauce {
   datos: DatosApp | null;
   error: string | null;
+  /** Versiones de los datos, la más reciente primero. En mock viven en la sesión del navegador. */
+  historial: VersionCarga[];
+  agregarVersion: (v: VersionCarga) => void;
+  /** Pasa a trabajar con otra versión: el mapa, la lista y el plan se recalculan con ella. */
+  usarVersion: (v: VersionCarga) => void;
   parametros: ParametrosModelo;
   setParametros: (p: ParametrosModelo) => void;
   /** Resultados con los parámetros actuales, en orden de prioridad. */
@@ -104,8 +109,29 @@ export function CauceProvider({ children }: { children: ReactNode }) {
     setSeleccion(null);
   }, []);
 
+  const [historial, setHistorial] = useState<VersionCarga[]>([]);
+
   useEffect(() => {
-    cargarDatos().then(setDatos, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    cargarDatos().then(
+      (d) => {
+        setDatos(d);
+        setHistorial([{ carga: d.carga, inmuebles: MODO === "mock" ? d.inmuebles : null }]);
+      },
+      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+    );
+  }, []);
+
+  const agregarVersion = useCallback((v: VersionCarga) => setHistorial((h) => [v, ...h.filter((o) => o.carga.id_carga !== v.carga.id_carga)]), []);
+  const usarVersion = useCallback((v: VersionCarga) => {
+    setSeleccion(null);
+    setFiltros(FILTROS_VACIOS);
+    if (v.inmuebles) {
+      const inmuebles = v.inmuebles;
+      setDatos((d) => (d ? { ...d, carga: v.carga, inmuebles, resultadosBase: puntuarCargaMock(inmuebles, d) } : d));
+    } else {
+      // En real la versión vigente la decide el servidor: se vuelven a pedir los datos.
+      cargarDatos().then(setDatos, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    }
   }, []);
 
   useEffect(() => {
@@ -144,6 +170,9 @@ export function CauceProvider({ children }: { children: ReactNode }) {
   const valor: EstadoCauce = {
     datos,
     error,
+    historial,
+    agregarVersion,
+    usarVersion,
     parametros,
     setParametros,
     resultados,

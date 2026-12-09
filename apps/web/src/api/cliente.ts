@@ -16,6 +16,7 @@ import {
   PARAMETROS_POR_DEFECTO,
 } from "@cauce/contrato";
 import { calcularRiesgo } from "@cauce/motor";
+import { leerCsv, limpiarInmuebles } from "../carga/limpieza";
 
 export const MODO: "mock" | "real" = import.meta.env.VITE_API === "real" ? "real" : "mock";
 
@@ -41,6 +42,9 @@ async function json<T>(url: string): Promise<T> {
   return (await r.json()) as T;
 }
 
+/** Hogares del modo mock: el navegador hace de servidor y los necesita para puntuar una carga nueva. */
+let hogaresMock: Hogar[] = [];
+
 async function cargarMock(): Promise<DatosApp> {
   const base = `${import.meta.env.BASE_URL}mock/`;
   const [zonas, inmuebles, hogares, eventos, costos, estaciones, lluvia, carga] = await Promise.all([
@@ -54,6 +58,7 @@ async function cargarMock(): Promise<DatosApp> {
     json<Carga>(`${base}carga.json`),
   ]);
   // Solo en mock el navegador calcula con los hogares, haciendo de servidor. En real nunca los recibe.
+  hogaresMock = hogares;
   const resultadosBase = calcularRiesgo({ inmuebles, hogares, zonas, eventos }, PARAMETROS_POR_DEFECTO);
   return { zonas, inmuebles, eventos, costos, estaciones, lluvia, carga, resultadosBase };
 }
@@ -76,3 +81,57 @@ async function cargarReal(): Promise<DatosApp> {
 }
 
 export const cargarDatos = (): Promise<DatosApp> => (MODO === "real" ? cargarReal() : cargarMock());
+
+// ---------- Cargas ----------
+
+/** Una versión de los datos. En mock trae también sus inmuebles, para comparar versiones y poder usarla. */
+export interface VersionCarga {
+  carga: Carga;
+  inmuebles: Inmueble[] | null;
+}
+
+/** Historial de cargas: en real lo da el servidor; en mock vive en la sesión del navegador. */
+export async function listarCargas(): Promise<Carga[]> {
+  return json<Carga[]>(`${PREFIJO_API}/cargas`);
+}
+
+/**
+ * Sube un archivo de inmuebles. En real va a POST /cargas (CSV o XLSX) y el servidor limpia y puntúa. En mock la
+ * limpieza corre en el navegador con el mismo código que generó los datos de ejemplo (solo CSV).
+ */
+export async function subirCarga(archivo: File, zonas: ZonasGeoJSON, usuario: string, numeroCarga: number): Promise<VersionCarga> {
+  if (MODO === "real") {
+    const cuerpo = new FormData();
+    cuerpo.append("archivo", archivo);
+    const token = localStorage.getItem("cauce.token");
+    const r = await fetch(`${PREFIJO_API}/cargas`, { method: "POST", body: cuerpo, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!r.ok) {
+      const error = (await r.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(error?.error ?? `${r.status} al subir la carga`);
+    }
+    return { carga: (await r.json()) as Carga, inmuebles: null };
+  }
+
+  if (!/\.csv$/i.test(archivo.name)) throw new Error("Con los datos de ejemplo solo se leen archivos CSV. El servidor también aceptará XLSX.");
+  const filas = leerCsv(await archivo.text());
+  const limpieza = limpiarInmuebles(filas, zonas);
+  const ids = new Set(limpieza.inmuebles.map((i) => i.id_inmueble));
+  const hallazgos = limpieza.columnasFaltantes.length
+    ? [{ tipo: "fila_invalida" as const, cantidad: filas.length, ids: [], accion: `Faltan columnas obligatorias: ${limpieza.columnasFaltantes.join(", ")}. No se usó ninguna fila.` }]
+    : limpieza.hallazgos;
+  const carga: Carga = {
+    id_carga: `carga-${String(numeroCarga).padStart(3, "0")}`,
+    fecha: new Date().toISOString(),
+    usuario,
+    estado: limpieza.inmuebles.length ? "lista" : "con_errores",
+    inmuebles: limpieza.inmuebles.length,
+    hogares: hogaresMock.filter((h) => ids.has(h.id_inmueble)).length,
+    reporte: { archivo: archivo.name, filas_leidas: limpieza.filasLeidas, filas_validas: limpieza.inmuebles.length, hallazgos },
+  };
+  return { carga, inmuebles: limpieza.inmuebles };
+}
+
+/** Solo mock: puntajes oficiales de una carga nueva (el servidor lo haría al procesarla). */
+export function puntuarCargaMock(inmuebles: Inmueble[], datos: DatosApp): ResultadoInmueble[] {
+  return calcularRiesgo({ inmuebles, hogares: hogaresMock, zonas: datos.zonas, eventos: datos.eventos }, PARAMETROS_POR_DEFECTO);
+}

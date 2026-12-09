@@ -369,3 +369,79 @@ export function CampoTexto({ etiqueta, valor, onCambio, tipo = "text", obligator
     </label>
   );
 }
+
+// ---------- Archivo ----------
+
+const tamanoArchivo = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB`);
+
+/**
+ * Zona para soltar o elegir un archivo. El input real queda oculto a la vista pero enfocable (se enfoca con su `id`),
+ * así el formulario puede llevar el foco al primer campo inválido.
+ */
+export function ZonaArchivo({ etiqueta, archivo, onArchivo, aceptar, ayuda, obligatorio, error, id }: {
+  etiqueta: string;
+  archivo: File | null;
+  onArchivo: (f: File | null) => void;
+  /** Extensiones aceptadas, como en `accept`: ".csv,.xlsx". */
+  aceptar?: string;
+  ayuda?: ReactNode;
+  obligatorio?: boolean;
+  error?: string;
+  id?: string;
+}) {
+  const [encima, setEncima] = useState(false);
+  const idPropio = useId();
+  const idInput = id ?? idPropio;
+  return (
+    <div className={clases("ui-campo", error && "ui-campo--error")}>
+      <span className="ui-campo__etiqueta">
+        {etiqueta}
+        {obligatorio && <span className="ui-campo__obligatorio"> *</span>}
+      </span>
+      <label
+        htmlFor={idInput}
+        className={clases("ui-archivo", encima && "ui-archivo--encima", archivo && "ui-archivo--lleno")}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setEncima(true);
+        }}
+        onDragLeave={() => setEncima(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setEncima(false);
+          const f = e.dataTransfer.files[0];
+          if (f) onArchivo(f);
+        }}
+      >
+        <input
+          id={idInput}
+          className="ui-archivo__input"
+          type="file"
+          accept={aceptar}
+          aria-invalid={!!error}
+          aria-required={obligatorio}
+          onChange={(e) => {
+            onArchivo(e.target.files?.[0] ?? null);
+            e.target.value = "";
+          }}
+        />
+        <svg className="ui-archivo__icono" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+          <path d="M14 3v5h5M12 18v-6M9.5 14.5 12 12l2.5 2.5" />
+        </svg>
+        {archivo ? (
+          <span className="ui-archivo__texto">
+            <strong>{archivo.name}</strong>
+            <span>{tamanoArchivo(archivo.size)} · clic para cambiarlo</span>
+          </span>
+        ) : (
+          <span className="ui-archivo__texto">
+            <strong>Suelta el archivo aquí o haz clic para elegirlo</strong>
+            {ayuda && <span>{ayuda}</span>}
+          </span>
+        )}
+      </label>
+      {error && <span className="ui-campo__error">{error}</span>}
+    </div>
+  );
+}

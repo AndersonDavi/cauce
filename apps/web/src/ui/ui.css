@@ -531,3 +531,67 @@
   height: 100%;
   display: block;
 }
+
+/* Archivo: zona para soltar o elegir */
+.ui-archivo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-4);
+  border: 1.5px dashed var(--tenue);
+  border-radius: var(--radio-m);
+  background: var(--superficie);
+  cursor: pointer;
+  transition:
+    border-color var(--rapido) ease,
+    background var(--rapido) ease;
+}
+.ui-archivo:hover,
+.ui-archivo--encima {
+  border-color: var(--texto);
+  background: var(--elevada);
+}
+.ui-archivo--lleno {
+  border-style: solid;
+}
+.ui-archivo:focus-within {
+  outline: 2px solid var(--texto);
+  outline-offset: 2px;
+}
+.ui-campo--error .ui-archivo {
+  border-color: var(--senal-alerta);
+}
+.ui-archivo__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.ui-archivo__icono {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--apagado);
+}
+.ui-archivo__texto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ui-archivo__texto strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-archivo__texto span {
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
