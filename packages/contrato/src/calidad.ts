@@ -8,7 +8,9 @@ export type TipoHallazgo =
   | "vacio_estado"
   | "construccion_nueva"
   | "sin_visita_tecnica"
-  | "fila_invalida";
+  | "fila_invalida"
+  /** Un número o una categoría que no se pudo leer (texto donde va un número, valor que no existe): se imputa. */
+  | "valor_corregido";
 
 export interface Hallazgo {
   tipo: TipoHallazgo;
