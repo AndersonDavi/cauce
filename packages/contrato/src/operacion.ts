@@ -8,7 +8,23 @@ export type Rol = "publico" | "planeacion" | "campo" | "admin_datos";
 export interface Usuario {
   id_usuario: string;
   nombre: string;
+  /** Correo institucional; también sirve para ingresar. */
+  correo: string;
+  /** URL de la foto de perfil; null si no tiene (el front muestra las iniciales). */
+  foto_url: string | null;
   rol: Exclude<Rol, "publico">;
+}
+
+/** Datos del perfil que el propio usuario puede cambiar (el rol lo asigna el administrador). */
+export interface CambiosPerfil {
+  nombre?: string;
+  correo?: string;
+}
+
+/** Cambio de contraseña: se exige la actual. La nueva, mínimo 8 caracteres con letras y números. */
+export interface CambioClave {
+  actual: string;
+  nueva: string;
 }
 
 export interface Sesion {
