@@ -202,7 +202,7 @@
   margin: 0;
 }
 
-@media (max-width: 900px) {
+@container pagina (max-width: 820px) {
   .avisos {
     padding: var(--esp-3);
   }

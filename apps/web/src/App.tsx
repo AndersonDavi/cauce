@@ -273,11 +273,17 @@ export function App() {
         {vista === "sistema" ? (
           <SistemaDiseno />
         ) : vista === "perfil" ? (
-          <Perfil />
+          <div className="ui-pagina">
+            <Perfil />
+          </div>
         ) : vista === "cargas" ? (
-          <Cargas />
+          <div className="ui-pagina">
+            <Cargas />
+          </div>
         ) : vista === "avisos" ? (
-          <Avisos />
+          <div className="ui-pagina">
+            <Avisos />
+          </div>
         ) : (
           <Territorio publico={vista === "publico"} />
         )}

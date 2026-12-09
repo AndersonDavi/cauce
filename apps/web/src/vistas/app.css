@@ -5,6 +5,15 @@
   grid-template-columns: auto 1fr;
   height: 100%;
 }
+/* Las vistas con formularios y listas se adaptan al ancho de su contenedor (no al de la ventana): el panel del asistente,
+   el riel o un iframe le quitan espacio sin que la ventana cambie. */
+.ui-pagina {
+  container: pagina / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
 .app__vista {
   display: grid;
   grid-template-rows: auto 1fr;
@@ -846,7 +855,8 @@
 }
 .carga__cifras {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Las cifras se reparten según el ancho de SU columna: las que no caben pasan a la fila de abajo. */
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
   gap: var(--esp-2);
 }
 .carga__diferencia {
@@ -931,7 +941,7 @@
   font-size: var(--texto-xs);
   color: var(--apagado);
 }
-@media (max-width: 900px) {
+@container pagina (max-width: 820px) {
   .carga {
     grid-template-columns: minmax(0, 1fr);
     padding: var(--esp-3);
@@ -950,10 +960,7 @@
   .carga__hallazgo-cabecera {
     flex-wrap: wrap;
   }
-  .carga__cifras {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
 .carga__botones {
   display: flex;
   gap: var(--esp-2);
@@ -1024,7 +1031,7 @@
   display: flex;
   justify-content: flex-end;
 }
-@media (max-width: 900px) {
+@container pagina (max-width: 820px) {
   .perfil {
     grid-template-columns: minmax(0, 1fr);
     padding: var(--esp-3);
