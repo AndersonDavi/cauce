@@ -1,0 +1,24 @@
+# Front de Cauce servido por nginx, que además reenvía /api a la API. Contexto de build: la raíz del repo.
+FROM node:24-alpine AS build
+
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+COPY packages/contrato/package.json packages/contrato/
+COPY packages/motor/package.json packages/motor/
+RUN npm ci --workspace @cauce/web --include-workspace-root --no-audit --no-fund
+
+COPY tsconfig.base.json ./
+COPY packages packages
+COPY apps/web apps/web
+
+# real: el front llama a /api/v1. mock: datos de ejemplo, sin API.
+ARG VITE_API=real
+ENV VITE_API=$VITE_API
+RUN npm run build -w @cauce/web
+
+FROM nginx:alpine
+COPY infra/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/apps/web/dist /usr/share/nginx/html
+EXPOSE 80

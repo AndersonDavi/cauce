@@ -1,0 +1,50 @@
+# Todo Cauce en un equipo: nginx (front y entrada), API y base de datos.
+# Solo nginx publica un puerto, y solo en 127.0.0.1. Variables en .env (ver .env.example).
+name: cauce
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: infra/web.Dockerfile
+    ports:
+      - "127.0.0.1:${PUERTO_WEB:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: infra/api.Dockerfile
+    environment:
+      ALMACEN: ${ALMACEN:-memoria}
+      DATABASE_URL: postgres://cauce:${POSTGRES_PASSWORD:-}@db:5432/cauce
+      # QVAC corre fuera de Docker, en el mismo equipo. Sin QVAC_URL, la API redacta con plantillas.
+      QVAC_URL: ${QVAC_URL:-}
+      QVAC_API_KEY: ${QVAC_API_KEY:-}
+      QVAC_MODELO: ${QVAC_MODELO:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    # Sin "ports": la base no sale de la red de Docker.
+    image: ${IMAGEN_POSTGIS:-postgis/postgis:17-3.5}
+    environment:
+      POSTGRES_DB: cauce
+      POSTGRES_USER: cauce
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en el archivo .env}
+    volumes:
+      - datos_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cauce -d cauce"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  datos_db:

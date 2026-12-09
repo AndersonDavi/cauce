@@ -1,0 +1,14 @@
+.git
+.claude
+CLAUDE.md
+AGENTS.md
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+docs
+*.log
+coverage
+.vite
