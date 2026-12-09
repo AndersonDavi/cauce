@@ -48,6 +48,7 @@ El token va en `Authorization: Bearer <token>` y dura 8 horas.
 | Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` |
 | Modelo | `GET` y `PUT /modelo/parametros`, `GET /resultados`, `GET /resultados.csv`, `GET /indicadores` |
 | Pública | `GET /publico/zonas`, `GET /publico/zonas.geojson` (sin sesión, solo agregados por zona) |
+| Lluvia | `GET /lluvia/estaciones`, `GET /lluvia` (`id_estacion`, `desde` y `hasta` opcionales) |
 | IA | `POST /ia/redactar` (`tipo`: `zona`, `ficha_familia` o `mensaje`; `id`; `canal` opcional), `POST /ia/preguntar` (`pregunta`, `historial` y `vista`) |
 
 Quién puede usar cada ruta no se decide aquí: lo dice `RUTAS` en `@cauce/contrato`. Un guardia global lo lee; una ruta
@@ -67,6 +68,7 @@ src/uploads/             cargas por conjunto, versiones y reporte de calidad
 src/model/               puntajes, niveles e indicadores con @cauce/motor
 src/data/                zonas, inmuebles, eventos y costos vigentes
 src/public/              vista pública agregada
+src/rain/                estaciones y lluvia horaria del sample
 src/ai/                  QVAC: redacción (hechos del motor, plantillas) y asistente (herramientas de consulta), con revisión de cifras
 src/health/              estado de la API
 src/common/              formato de errores
