@@ -1,18 +1,11 @@
-// Mascota de Cauce: una carita en pixel art, de un solo color (hereda el color del texto), como un emoticón.
+// Mascota de Cauce: solo la cara en pixel art, de un solo color (hereda el color del texto), como un emoticón :)
 // Estados: reposo :)  ·  pensando :| (mira de lado)  ·  hablando :) / :O alternando  ·  alerta :O (ojos grandes, tiembla)
 //          triste :(  ·  travieso ;P
-// Todo es SVG con rectángulos de 1x1 sobre una grilla de 12x12; las animaciones están en ui.css y respetan "reducir movimiento".
+// Todo es SVG con rectángulos de 1x1 sobre una grilla de 8x8 (recortada de 12x12); las animaciones están en ui.css y respetan "reducir movimiento".
 
 export type EstadoMascota = "reposo" | "pensando" | "hablando" | "alerta" | "triste" | "travieso";
 
 // Cada parte es una lista de píxeles "x,y".
-const CABEZA =
-  "2,0 3,0 4,0 5,0 6,0 7,0 8,0 9,0 " +
-  "1,1 10,1 " +
-  "0,2 11,2 0,3 11,3 0,4 11,4 0,5 11,5 0,6 11,6 0,7 11,7 0,8 11,8 0,9 11,9 " +
-  "1,10 10,10 " +
-  "2,11 3,11 4,11 5,11 6,11 7,11 8,11 9,11";
-
 const OJOS = "3,4 3,5 8,4 8,5";
 const OJOS_GRANDES = "3,3 3,4 3,5 8,3 8,4 8,5";
 const OJOS_GUINO = "3,4 3,5 7,5 8,5 9,5";
@@ -41,7 +34,7 @@ export function Mascota({ estado = "reposo", tamano = 48, titulo }: { estado?: E
       className={`ui-mascota ui-mascota--${estado}`}
       width={tamano}
       height={tamano}
-      viewBox="0 0 12 12"
+      viewBox="2 2 8 8"
       shapeRendering="crispEdges"
       fill="currentColor"
       role={titulo ? "img" : undefined}
@@ -49,7 +42,6 @@ export function Mascota({ estado = "reposo", tamano = 48, titulo }: { estado?: E
       aria-hidden={titulo ? undefined : true}
     >
       <g className="ui-mascota__cuerpo">
-        <Pixeles puntos={CABEZA} />
         <Pixeles puntos={ojos} clase="ui-mascota__ojos" />
         {estado === "reposo" && <Pixeles puntos={SONRISA} />}
         {estado === "pensando" && <Pixeles puntos={RECTA} />}

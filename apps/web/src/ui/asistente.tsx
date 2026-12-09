@@ -95,7 +95,7 @@ function Texto({ texto }: { texto: string }) {
 export function BotonAsistente({ abierto, onClick, estado, aviso }: { abierto: boolean; onClick: () => void; estado: EstadoMascota; aviso?: string }) {
   return (
     <button type="button" className="ui-asistente__boton" aria-expanded={abierto} aria-label={abierto ? "Cerrar el asistente" : "Abrir el asistente de Cauce"} onClick={onClick}>
-      <Mascota estado={estado} tamano={36} />
+      <Mascota estado={estado} tamano={32} />
       {aviso && !abierto && <span className="ui-asistente__globo">{aviso}</span>}
     </button>
   );
@@ -152,7 +152,7 @@ export function PanelAsistente({ nombre, mensajes, pensando, sugerencias, fuente
   return (
     <section className="ui-asistente" role="dialog" aria-label={`Asistente ${nombre}`}>
       <header className="ui-asistente__cabecera">
-        <Mascota estado={estado} tamano={36} />
+        <Mascota estado={estado} tamano={32} />
         <div className="ui-asistente__titulo">
           <strong>{nombre}</strong>
           <span>{pensando ? "Pensando…" : escribiendo ? "Escribiendo…" : alerta ? "Hay una alerta de lluvia activa" : "Responde con las cifras del plan"}</span>
