@@ -1,0 +1,138 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { PARAMETROS_POR_DEFECTO, type Inmueble } from "@cauce/contrato";
+import { asignarMedida, calcularIndicadores, calcularRiesgo, crearContexto, evaluarInmueble, generarPlan, nivelDe, PARAMETROS_PLAN_POR_DEFECTO, puntajeDe, type DatosMotor } from "../src/index.js";
+
+const MOCK = join(import.meta.dirname, "..", "..", "..", "apps", "web", "public", "mock");
+const leer = (n: string) => JSON.parse(readFileSync(join(MOCK, `${n}.json`), "utf8"));
+const datos: DatosMotor = { inmuebles: leer("inmuebles"), hogares: leer("hogares"), zonas: leer("zonas"), eventos: leer("eventos"), costos: leer("costos") };
+const ids = { id_plan: "plan-test", id_carga: "carga-001", autor: "test", fecha: "2026-12-09" };
+
+describe("fórmula", () => {
+  it("R = 100 × A × (wf·Vf + ws·Vs) × E", () => {
+    expect(puntajeDe(0.8, 0.6, 0.4, 1, { wf: 0.5, ws: 0.5 })).toBe(40);
+    expect(puntajeDe(1, 1, 1, 1, { wf: 0.5, ws: 0.5 })).toBe(100);
+    expect(puntajeDe(0.9, 0.9, 0.9, 0, { wf: 0.5, ws: 0.5 })).toBe(0);
+  });
+
+  it("niveles por cortes, incluyendo los bordes", () => {
+    const c = PARAMETROS_POR_DEFECTO.cortes;
+    expect(nivelDe(c.critico, c)).toBe("critico");
+    expect(nivelDe(c.critico - 0.1, c)).toBe("alto");
+    expect(nivelDe(c.alto, c)).toBe("alto");
+    expect(nivelDe(c.medio, c)).toBe("medio");
+    expect(nivelDe(0, c)).toBe("bajo");
+  });
+});
+
+describe("riesgo sobre el sample", () => {
+  const resultados = calcularRiesgo(datos, PARAMETROS_POR_DEFECTO);
+
+  it("un resultado por inmueble, con posiciones 1..n en orden de puntaje", () => {
+    expect(resultados).toHaveLength(910);
+    expect(resultados.map((r) => r.posicion)).toEqual(resultados.map((_, i) => i + 1));
+    for (let i = 1; i < resultados.length; i++) expect(resultados[i - 1]!.puntaje).toBeGreaterThanOrEqual(resultados[i]!.puntaje);
+  });
+
+  it("puntajes en [0,100] y factores en [0,1]", () => {
+    for (const r of resultados) {
+      expect(r.puntaje).toBeGreaterThanOrEqual(0);
+      expect(r.puntaje).toBeLessThanOrEqual(100);
+      for (const f of [r.A, r.Vf, r.Vs, r.E]) expect(f).toBeGreaterThanOrEqual(0), expect(f).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("los aportes de cada factor suman el valor del factor", () => {
+    for (const r of resultados.slice(0, 50)) {
+      const suma = (f: string) => r.contribuciones.filter((c) => c.factor === f).reduce((s, c) => s + c.aporte, 0);
+      expect(suma("amenaza")).toBeCloseTo(r.A, 2);
+      expect(suma("fisica")).toBeCloseTo(r.Vf, 2);
+      expect(suma("social")).toBeCloseTo(r.Vs, 2);
+    }
+  });
+
+  it("los datos imputados quedan marcados en el porqué", () => {
+    const imputado = datos.inmuebles.find((i) => i.marcas.includes("material_imputado"))!;
+    const r = resultados.find((x) => x.id_inmueble === imputado.id_inmueble)!;
+    expect(r.contribuciones.find((c) => c.variable === "material_predominante")!.imputado).toBe(true);
+  });
+
+  it("hay inmuebles en los cuatro niveles", () => {
+    const ind = calcularIndicadores(datos, resultados);
+    for (const n of ["bajo", "medio", "alto", "critico"] as const) expect(ind[n].inmuebles).toBeGreaterThan(0);
+    expect(Object.values(ind).reduce((s, c) => s + c.inmuebles, 0)).toBe(910);
+  });
+
+  it("es determinista", () => {
+    expect(calcularRiesgo(datos, PARAMETROS_POR_DEFECTO)).toEqual(resultados);
+  });
+
+  it("reubicar lleva el puntaje a 0", () => {
+    const ctx = crearContexto(datos);
+    const r = evaluarInmueble(datos.inmuebles[0]!, ctx, PARAMETROS_POR_DEFECTO, { E: 0 });
+    expect(r.puntaje).toBe(0);
+    expect(r.nivel).toBe("bajo");
+  });
+});
+
+describe("reglas de medida", () => {
+  const base = datos.inmuebles.find((i) => i.tipo_amenaza === "deslizamiento" && i.nivel_amenaza === "alta")!;
+  const con = (cambios: Partial<Inmueble>): Inmueble => ({ ...base, marcas: [], ...cambios });
+
+  it("R1: deslizamiento alto con vivienda frágil se reubica", () => {
+    expect(asignarMedida(con({}), { nivel: "critico", Vf: 0.7, Vs: 0.5 })?.medida).toBe("reubicar");
+  });
+  it("deslizamiento en riesgo alto con vivienda resistente se mitiga con obra", () => {
+    expect(asignarMedida(con({}), { nivel: "alto", Vf: 0.3, Vs: 0.5 })?.medida).toBe("mitigar_obra");
+  });
+  it("una construcción nueva sin riesgo alto se vigila", () => {
+    expect(asignarMedida(con({ marcas: ["construccion_nueva"] }), { nivel: "medio", Vf: 0.3, Vs: 0.3 })?.medida).toBe("vigilar");
+  });
+  it("riesgo medio con familias vulnerables: comunicar", () => {
+    expect(asignarMedida(con({}), { nivel: "medio", Vf: 0.3, Vs: 0.7 })?.medida).toBe("comunicar");
+  });
+  it("riesgo bajo sin hallazgos: ninguna medida", () => {
+    expect(asignarMedida(con({}), { nivel: "bajo", Vf: 0.2, Vs: 0.2 })).toBeNull();
+  });
+});
+
+describe("plan", () => {
+  const antes = calcularRiesgo(datos, PARAMETROS_POR_DEFECTO);
+
+  it("respeta el presupuesto", () => {
+    const { plan } = generarPlan(datos, PARAMETROS_PLAN_POR_DEFECTO, ids, antes);
+    const gastado = plan.zonas.filter((z) => z.dentro_presupuesto).reduce((s, z) => s + z.costo_cop, 0);
+    expect(gastado).toBe(plan.meta.costo_total_cop);
+    expect(gastado).toBeLessThanOrEqual(PARAMETROS_PLAN_POR_DEFECTO.presupuesto_cop);
+  });
+
+  it("sin presupuesto no baja ningún crítico", () => {
+    const { plan } = generarPlan(datos, { ...PARAMETROS_PLAN_POR_DEFECTO, presupuesto_cop: 0 }, ids, antes);
+    expect(plan.meta.inmuebles_bajan).toBe(0);
+    expect(plan.meta.criticos_despues).toBe(plan.meta.criticos_antes);
+  });
+
+  it("más presupuesto nunca baja menos críticos", () => {
+    let previo = -1;
+    for (const p of [0, 2e9, 5e9, 10e9, 20e9, 1e15]) {
+      const { plan } = generarPlan(datos, { ...PARAMETROS_PLAN_POR_DEFECTO, presupuesto_cop: p }, ids, antes);
+      expect(plan.meta.inmuebles_bajan).toBeGreaterThanOrEqual(previo);
+      previo = plan.meta.inmuebles_bajan;
+    }
+  });
+
+  it("primero va lo que baja críticos, cada inmueble en un solo grupo", () => {
+    const { plan } = generarPlan(datos, PARAMETROS_PLAN_POR_DEFECTO, ids, antes);
+    const bajan = plan.zonas.map((z) => z.criticos_antes > z.criticos_despues);
+    expect(bajan.indexOf(false)).toBeGreaterThan(bajan.lastIndexOf(true));
+    const todos = plan.zonas.flatMap((z) => z.inmuebles);
+    expect(new Set(todos).size).toBe(todos.length);
+  });
+
+  it("el después coincide con la meta", () => {
+    const { plan, despues } = generarPlan(datos, PARAMETROS_PLAN_POR_DEFECTO, ids, antes);
+    expect(despues.filter((r) => r.nivel === "critico")).toHaveLength(plan.meta.criticos_despues);
+    expect(plan.meta.criticos_antes - plan.meta.criticos_despues).toBe(plan.meta.inmuebles_bajan);
+  });
+});

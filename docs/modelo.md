@@ -1,36 +1,88 @@
-# Modelo de riesgo (borrador v0)
+# Modelo de riesgo (v1)
 
-Marco de la Ley 1523 de 2012: el riesgo combina amenaza, exposición y vulnerabilidad. Pesos visibles y editables.
+Marco de la Ley 1523 de 2012: el riesgo combina amenaza, exposición y vulnerabilidad. Implementado en
+`packages/motor` (funciones puras, con tests); pesos, escalas y cortes son parámetros visibles.
 
 ```
 R = 100 × A × (wf·Vf + ws·Vs) × E        wf + ws = 1, por defecto 0,5 / 0,5
 ```
 
-| Factor | Rango | Variables |
+Cada factor es un promedio ponderado de variables normalizadas a [0,1]. Cada variable queda como `Contribucion`
+(valor, aporte y si el dato se imputó), que es lo que muestra el panel "por qué".
+
+## Factores
+
+**A, amenaza del sitio**
+
+| Variable | Peso | Escala |
 | --- | --- | --- |
-| A, amenaza del sitio | [0,1] | `nivel_amenaza` (alta, media, baja), ajustado por `distancia_cauce_m` (inundación), `pendiente_terreno_pct` (deslizamiento), `distancia_vegetacion_m` (incendio) y la frecuencia de eventos de la zona |
-| Vf, vulnerabilidad física | [0,1] | `material_predominante`, `estado_estructural`, `tipo_ocupacion`, `tiene_alcantarillado`, `tiene_muro_contencion`, `eventos_previos`, construcción 2026 sin visita |
-| Vs, vulnerabilidad social | [0,1] | De los hogares: `menores_5`, `adultos_mayores`, `personas_discapacidad`, `grupo_sisben` (A y B pesan más), `tenencia` (posesión sin título pesa más), `num_personas` |
-| E, exposición | {0,1} | 1 si el inmueble está ocupado; 0 si se reubica |
+| `nivel_amenaza` | 0,50 | alta 0,85 · media 0,55 · baja 0,25 |
+| Cercanía según el tipo | 0,35 | Inundación: 1 − distancia al cauce / 300 m. Deslizamiento: (pendiente − 5 %) / 45 %. Incendio: 1 − distancia a la vegetación / 250 m |
+| Historial de la zona | 0,15 | Emergencias de la zona / máximo de emergencias por zona (`eventos_historicos.csv`) |
 
-Niveles: Bajo < 25, Medio 25-49, Alto 50-74, Crítico ≥ 75 (`cortes` en `ParametrosModelo`).
+**Vf, vulnerabilidad física** (los pesos se renormalizan si una variable no aplica)
 
-Cada inmueble guarda sus `contribuciones`: qué variable subió el puntaje, cuánto y si el dato se imputó.
+| Variable | Peso | Escala |
+| --- | --- | --- |
+| `material_predominante` | 0,25 | Bloque/concreto 0,2 · Mixto 0,5 · Bahareque 0,7 · Madera 0,8 · Materiales recuperados 1 |
+| `estado_estructural` | 0,25 | Bueno 0,1 · Regular 0,5 · Malo 1 |
+| `tipo_ocupacion` | 0,15 | Informal 1 · Formal 0 |
+| `tiene_alcantarillado` | 0,10 | No 1 · Sí 0 |
+| `tiene_muro_contencion` | 0,10 | Solo deslizamiento: sin muro 1 · con muro 0 |
+| `eventos_previos` | 0,10 | eventos / 3, máximo 1 |
+| Construcción 2026 | 0,05 | Sin visita técnica 1 · con visita 0,5 · anterior 0 |
 
-## Medidas y efectos (supuestos editables)
+**Vs, vulnerabilidad social** (de los hogares del inmueble)
 
-| Medida | Cuándo | Efecto modelado | Costo de referencia (ficticio) |
-| --- | --- | --- | --- |
-| Reubicar | Deslizamiento con amenaza alta y Vf alta | E → 0 | $135 M por vivienda |
-| Mitigar con obra | Inundación alta cerca del cauce, deslizamiento medio, zona de incendio | A × 0,5 | Canalización $18 M/m, muro $3,2 M/m, drenaje $650 mil/m, cortafuego $4,5 M/ha |
-| Mitigar con mejoramiento | Vf alta con amenaza media | Vf × 0,5 | $28 M por vivienda |
-| Vigilar y controlar la ocupación | Construcciones 2026, inmuebles sin visita, amenaza media con Vf baja o media | Vf × 0,8 | Visita técnica $350 mil |
-| Comunicar a las familias | Vs alta con amenaza baja o media | Vs × 0,8 | Simulacro y mensajes |
+| Variable | Peso | Escala |
+| --- | --- | --- |
+| Dependientes | 0,30 | (menores de 5 + adultos mayores + personas con discapacidad) / personas, sobre 0,6 |
+| `grupo_sisben` | 0,25 | El peor de sus hogares: A 1 · B 0,75 · Sin encuesta 0,5 · C 0,4 · D 0,15 |
+| `tenencia` | 0,15 | La peor: posesión sin título 1 · arriendo 0,6 · familiar/cedida 0,5 · propia 0,2 |
+| `num_personas` | 0,15 | personas / 10, máximo 1 |
+| `estrato` | 0,15 | 1 → 1 · 2 → 0,6 · 3 → 0,3 |
 
-Orden de intervención: prioridad = (inmuebles críticos que bajan de nivel, ponderados por personas vulnerables) / costo,
-greedy dentro del presupuesto.
+**E, exposición:** 1 si el inmueble está habitado; 0,5 si no tiene residentes (solo bienes); 0 si se reubica.
 
-Meta de reducción: se recalcula el puntaje con las medidas aplicadas y se cuentan los inmuebles críticos y las personas
-(menores de 5, adultos mayores, personas con discapacidad) que bajan de nivel.
+## Niveles
 
-Pendiente: normalización exacta de cada variable y validación contra `eventos_historicos.csv`.
+| Nivel | Puntaje | Lectura |
+| --- | --- | --- |
+| Crítico | ≥ 50 | Amenaza y vulnerabilidad ambas cerca de 0,71 o más |
+| Alto | 35-49 | Ambas cerca de 0,59 |
+| Medio | 20-34 | Ambas cerca de 0,45 |
+| Bajo | < 20 | |
+
+Como R multiplica amenaza por vulnerabilidad, un corte c equivale a √(c/100) en los dos factores a la vez. Con cortes
+lineales (25/50/75) ningún inmueble del sample llega a crítico, porque exigiría amenaza y vulnerabilidad de 0,87 al
+tiempo. Resultado con el sample: 109 críticos, 283 altos, 341 medios y 177 bajos.
+
+## Medidas (reglas en orden; gana la primera que aplica)
+
+| Regla | Cuándo | Medida | Efecto modelado | Costo |
+| --- | --- | --- | --- | --- |
+| R1 | Riesgo alto o crítico, deslizamiento con amenaza alta y Vf ≥ 0,6 | Reubicar | E → 0 | $135 M por vivienda |
+| R2 | Riesgo alto o crítico, inundación alta o a ≤ 100 m del cauce | Mitigar con obra (canalización) | A × 0,5 | $18 M/m; 4 m por inmueble, mínimo 100 m, máximo el largo del cauce |
+| R3 | Riesgo alto o crítico, deslizamiento | Mitigar con obra (muro y drenaje) | A × 0,5 | 10 m por inmueble × ($3,2 M + $0,65 M) |
+| R4 | Riesgo alto o crítico, incendio con amenaza alta o vegetación a ≤ 100 m | Mitigar con obra (cortafuego) | A × 0,5 | $4,5 M/ha del polígono de amenaza alta |
+| R5 | Riesgo alto o crítico con Vf ≥ 0,5 | Mitigar con mejoramiento | Vf × 0,5 | $28 M por vivienda |
+| R6 | Riesgo alto o crítico (resto), o construcción nueva | Vigilar y controlar la ocupación | Vf × 0,8 | Visita técnica $350 mil |
+| R7 | Riesgo medio con Vs ≥ 0,6 | Comunicar a las familias | Vs × 0,8 | $100 mil por hogar (supuesto propio) |
+
+Costos de `costos_referencia.csv` (ficticios). Los metros de obra por inmueble y el costo de comunicación son supuestos
+propios, editables.
+
+## Orden y meta
+
+1. Los inmuebles con medida se agrupan por zona y medida.
+2. Cada grupo se simula con su efecto. Beneficio = Σ (1 + 0,5 × personas vulnerables) por cada inmueble crítico que
+   baja de nivel.
+3. Orden: primero los grupos que bajan críticos, por beneficio por millón invertido; después los que solo reducen el
+   puntaje, por reducción por millón.
+4. Greedy: se ejecuta cada grupo que cabe en el presupuesto restante.
+5. Meta: se recalcula todo con las medidas ejecutadas y se cuentan los críticos que bajan, sus personas y sus vulnerables.
+
+Con el sample, atender todo cuesta unos $25.800 M y baja los 109 críticos (622 personas). Con el presupuesto por
+defecto de $10.000 M bajan 59.
+
+Pendiente: validar contra `eventos_historicos.csv` (las zonas con más emergencias deberían concentrar críticos).

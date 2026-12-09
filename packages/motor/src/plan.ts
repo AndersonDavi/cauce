@@ -1,0 +1,270 @@
+// Plan de prevención: cada inmueble en riesgo recibe una medida por reglas; se agrupan por zona y medida,
+// se ordenan por beneficio / costo y se eligen de forma greedy dentro del presupuesto.
+
+import type { EfectosMedidas, Inmueble, Medida, MetaReduccion, ParametrosPlan, Plan, PlanZona, Posicion, ResultadoInmueble } from "@cauce/contrato";
+import { PARAMETROS_POR_DEFECTO } from "@cauce/contrato";
+import { asignarPosiciones, crearContexto, evaluarInmueble, vulnerables, type Contexto, type DatosMotor, type Efecto } from "./riesgo.js";
+
+export const EFECTOS_POR_DEFECTO: EfectosMedidas = {
+  reubicar: { E: 0 },
+  mitigar_obra: { factorA: 0.5 },
+  mitigar_mejoramiento: { factorVf: 0.5 },
+  vigilar: { factorVf: 0.8 },
+  comunicar: { factorVs: 0.8 },
+};
+
+export const PARAMETROS_PLAN_POR_DEFECTO: ParametrosPlan = {
+  // Con el sample, atender todo cuesta unos $25.800 M; por defecto se simula una decisión real.
+  presupuesto_cop: 10_000_000_000,
+  modelo: PARAMETROS_POR_DEFECTO,
+  efectos: EFECTOS_POR_DEFECTO,
+};
+
+/** Costos de costos_referencia.csv (ficticios) y supuestos propios, marcados. */
+export const COSTOS = {
+  reubicacion_vivienda: 135_000_000,
+  mejoramiento_vivienda: 28_000_000,
+  muro_m: 3_200_000,
+  drenaje_ladera_m: 650_000,
+  canalizacion_m: 18_000_000,
+  cortafuego_ha: 4_500_000,
+  visita: 350_000,
+  /** Supuesto propio: simulacro, ruta de evacuación y mensajes, por hogar. */
+  comunicacion_hogar: 100_000,
+  /** Supuesto propio: metros de obra por inmueble protegido. */
+  muro_m_por_inmueble: 10,
+  canalizacion_m_por_inmueble: 4,
+  canalizacion_m_minimo: 100,
+} as const;
+
+export const ETIQUETA_MEDIDA: Record<Medida, string> = {
+  reubicar: "Reubicar",
+  mitigar_obra: "Mitigar con obra",
+  mitigar_mejoramiento: "Mitigar con mejoramiento",
+  vigilar: "Vigilar y controlar la ocupación",
+  comunicar: "Comunicar a las familias",
+};
+
+// ---------- Reglas ----------
+
+interface Asignacion {
+  medida: Medida;
+  regla: string;
+}
+
+/** Regla de decisión por inmueble. El orden importa: gana la primera que aplica. */
+export function asignarMedida(inm: Inmueble, r: Pick<ResultadoInmueble, "nivel" | "Vf" | "Vs">): Asignacion | null {
+  const enRiesgo = r.nivel === "critico" || r.nivel === "alto";
+  if (enRiesgo && inm.tipo_amenaza === "deslizamiento" && inm.nivel_amenaza === "alta" && r.Vf >= 0.6) {
+    return { medida: "reubicar", regla: "R1 · Deslizamiento con amenaza alta y vivienda frágil (Vf ≥ 0,6): no se puede mitigar" };
+  }
+  if (enRiesgo && inm.tipo_amenaza === "inundacion" && (inm.nivel_amenaza === "alta" || (inm.distancia_cauce_m ?? Infinity) <= 100)) {
+    return { medida: "mitigar_obra", regla: "R2 · Inundación alta o a menos de 100 m del cauce: canalización del tramo" };
+  }
+  if (enRiesgo && inm.tipo_amenaza === "deslizamiento") {
+    return { medida: "mitigar_obra", regla: "R3 · Deslizamiento en riesgo alto: muro de contención y drenaje" };
+  }
+  if (enRiesgo && inm.tipo_amenaza === "incendio_forestal" && (inm.nivel_amenaza === "alta" || (inm.distancia_vegetacion_m ?? Infinity) <= 100)) {
+    return { medida: "mitigar_obra", regla: "R4 · Vegetación a menos de 100 m o amenaza alta: franja cortafuego" };
+  }
+  if (enRiesgo && r.Vf >= 0.5) {
+    return { medida: "mitigar_mejoramiento", regla: "R5 · Riesgo alto por fragilidad de la vivienda (Vf ≥ 0,5): mejoramiento estructural" };
+  }
+  if (enRiesgo || inm.marcas.includes("construccion_nueva")) {
+    return { medida: "vigilar", regla: inm.marcas.includes("construccion_nueva") ? "R6 · Construcción nueva en zona de amenaza: visita y control de la ocupación" : "R6 · Riesgo alto con vivienda resistente: visita técnica y seguimiento" };
+  }
+  if (r.nivel === "medio" && r.Vs >= 0.6) {
+    return { medida: "comunicar", regla: "R7 · Riesgo medio con familias vulnerables (Vs ≥ 0,6): comunicación y simulacro" };
+  }
+  return null;
+}
+
+function efectoDe(medida: Medida, efectos: EfectosMedidas): Efecto {
+  return efectos[medida];
+}
+
+// ---------- Geometría para costos ----------
+
+function longitudM(coords: Posicion[]): number {
+  let total = 0;
+  for (let i = 1; i < coords.length; i++) {
+    const [lon1, lat1] = coords[i - 1]!;
+    const [lon2, lat2] = coords[i]!;
+    const rad = Math.PI / 180;
+    const a = Math.sin(((lat2 - lat1) * rad) / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lon2 - lon1) * rad) / 2) ** 2;
+    total += 2 * 6_371_000 * Math.asin(Math.sqrt(a));
+  }
+  return total;
+}
+
+function areaHa(anillo: Posicion[]): number {
+  const lat0 = (anillo.reduce((s, p) => s + p[1], 0) / anillo.length) * (Math.PI / 180);
+  const xy = anillo.map(([lon, lat]) => [lon * 111_320 * Math.cos(lat0), lat * 110_540] as const);
+  let a = 0;
+  for (let i = 0, j = xy.length - 1; i < xy.length; j = i++) a += (xy[j]![0] + xy[i]![0]) * (xy[j]![1] - xy[i]![1]);
+  return Math.abs(a / 2) / 10_000;
+}
+
+function medidasZona(datos: DatosMotor) {
+  const cauce = new Map<string, number>();
+  const hectareas = new Map<string, number>();
+  for (const f of datos.zonas.features) {
+    const p = f.properties;
+    if (f.geometry.type === "LineString") cauce.set(p.id_zona, (cauce.get(p.id_zona) ?? 0) + longitudM(f.geometry.coordinates));
+    if (f.geometry.type === "Polygon" && p.elemento === "zona" && p.nivel_amenaza === "alta") hectareas.set(p.id_zona, areaHa(f.geometry.coordinates[0]!));
+  }
+  return { cauce, hectareas };
+}
+
+function costoGrupo(medida: Medida, inmuebles: Inmueble[], id_zona: string, geo: ReturnType<typeof medidasZona>, hogares: number): number {
+  const n = inmuebles.length;
+  switch (medida) {
+    case "reubicar":
+      return n * COSTOS.reubicacion_vivienda;
+    case "mitigar_mejoramiento":
+      return n * COSTOS.mejoramiento_vivienda;
+    case "vigilar":
+      return n * COSTOS.visita;
+    case "comunicar":
+      return hogares * COSTOS.comunicacion_hogar;
+    case "mitigar_obra": {
+      const tipo = inmuebles[0]!.tipo_amenaza;
+      if (tipo === "inundacion") {
+        const largo = geo.cauce.get(id_zona) ?? Infinity;
+        const metros = Math.min(largo, Math.max(COSTOS.canalizacion_m_minimo, COSTOS.canalizacion_m_por_inmueble * n));
+        return Math.round(metros * COSTOS.canalizacion_m);
+      }
+      if (tipo === "deslizamiento") return n * COSTOS.muro_m_por_inmueble * (COSTOS.muro_m + COSTOS.drenaje_ladera_m);
+      return Math.round((geo.hectareas.get(id_zona) ?? 1) * COSTOS.cortafuego_ha);
+    }
+  }
+}
+
+// ---------- Plan ----------
+
+const millones = (cop: number) => `$${Math.round(cop / 1_000_000).toLocaleString("es-CO")} M`;
+
+function justificar(g: Omit<PlanZona, "orden" | "justificacion" | "dentro_presupuesto">, nombreZona: string): string {
+  const partes = [
+    `${ETIQUETA_MEDIDA[g.medida]} en ${nombreZona}: ${g.inmuebles.length} inmuebles, ${g.personas} personas`,
+    `${g.menores_5} menores de 5, ${g.adultos_mayores} adultos mayores y ${g.personas_discapacidad} con discapacidad`,
+  ];
+  const bajan = g.criticos_antes - g.criticos_despues;
+  const efecto = g.criticos_antes ? `${bajan} de ${g.criticos_antes} inmuebles críticos bajan de nivel` : "Sin inmuebles críticos: reduce el riesgo de los que están en alto o medio";
+  return `${partes.join(" (")}). ${g.regla.split(" · ")[1]}. ${efecto}. Costo estimado ${millones(g.costo_cop)}.`;
+}
+
+export interface ResultadoPlan {
+  plan: Plan;
+  /** Resultados por inmueble si se ejecuta el plan (para el antes y después del mapa). */
+  despues: ResultadoInmueble[];
+}
+
+export function generarPlan(
+  datos: DatosMotor,
+  parametros: ParametrosPlan,
+  ids: { id_plan: string; id_carga: string; autor: string; fecha: string },
+  antes?: ResultadoInmueble[],
+  ctx: Contexto = crearContexto(datos),
+): ResultadoPlan {
+  const modelo = parametros.modelo;
+  const porId = new Map(datos.inmuebles.map((i) => [i.id_inmueble, i]));
+  const resultadosAntes = new Map((antes ?? datos.inmuebles.map((i) => evaluarInmueble(i, ctx, modelo))).map((r) => [r.id_inmueble, r]));
+  const nombreZona = new Map(datos.zonas.features.map((f) => [f.properties.id_zona, f.properties.nombre_zona]));
+  const geo = medidasZona(datos);
+
+  // 1. Medida por inmueble y efecto simulado.
+  const grupos = new Map<string, { id_zona: string; medida: Medida; regla: string; inmuebles: Inmueble[] }>();
+  const efectoPorInmueble = new Map<string, Efecto>();
+  const despuesSiSeAplica = new Map<string, Omit<ResultadoInmueble, "posicion">>();
+  for (const inm of datos.inmuebles) {
+    const r = resultadosAntes.get(inm.id_inmueble)!;
+    const a = asignarMedida(inm, r);
+    if (!a) continue;
+    const clave = `${inm.id_zona}|${a.medida}`;
+    const g = grupos.get(clave) ?? { id_zona: inm.id_zona, medida: a.medida, regla: a.regla, inmuebles: [] };
+    g.inmuebles.push(inm);
+    grupos.set(clave, g);
+    const efecto = efectoDe(a.medida, parametros.efectos);
+    efectoPorInmueble.set(inm.id_inmueble, efecto);
+    despuesSiSeAplica.set(inm.id_inmueble, evaluarInmueble(inm, ctx, modelo, efecto));
+  }
+
+  // 2. Beneficio y costo por grupo.
+  const candidatos = [...grupos.values()].map((g) => {
+    let criticos_antes = 0;
+    let criticos_despues = 0;
+    let beneficio = 0; // críticos que bajan, ponderados por personas vulnerables
+    let alivio = 0; // reducción del puntaje, para ordenar lo que no baja críticos
+    let hogares = 0;
+    for (const inm of g.inmuebles) {
+      const r0 = resultadosAntes.get(inm.id_inmueble)!;
+      const r1 = despuesSiSeAplica.get(inm.id_inmueble)!;
+      hogares += inm.num_hogares;
+      if (r0.nivel === "critico") criticos_antes++;
+      if (r1.nivel === "critico") criticos_despues++;
+      if (r0.nivel === "critico" && r1.nivel !== "critico") beneficio += 1 + 0.5 * vulnerables(inm);
+      alivio += r0.puntaje - r1.puntaje;
+    }
+    const costo_cop = costoGrupo(g.medida, g.inmuebles, g.id_zona, geo, hogares);
+    const costoM = Math.max(1, costo_cop / 1_000_000);
+    const suma = (k: "num_personas" | "menores_5" | "adultos_mayores" | "personas_discapacidad") => g.inmuebles.reduce((s, i) => s + i[k], 0);
+    return {
+      g,
+      // Primero lo que baja críticos (por millón invertido); después, lo que solo alivia.
+      bajaCriticos: beneficio > 0,
+      prioridad: beneficio > 0 ? beneficio / costoM : alivio / costoM,
+      fila: {
+        id_zona: g.id_zona,
+        medida: g.medida,
+        regla: g.regla,
+        inmuebles: g.inmuebles.map((i) => i.id_inmueble),
+        personas: suma("num_personas"),
+        menores_5: suma("menores_5"),
+        adultos_mayores: suma("adultos_mayores"),
+        personas_discapacidad: suma("personas_discapacidad"),
+        costo_cop,
+        criticos_antes,
+        criticos_despues,
+      },
+    };
+  });
+
+  // 3. Orden por beneficio / costo y selección greedy dentro del presupuesto.
+  candidatos.sort((a, b) => Number(b.bajaCriticos) - Number(a.bajaCriticos) || b.prioridad - a.prioridad || b.fila.criticos_antes - a.fila.criticos_antes);
+  let restante = parametros.presupuesto_cop;
+  const zonas: PlanZona[] = candidatos.map((c, i) => {
+    const dentro = c.fila.costo_cop <= restante;
+    if (dentro) restante -= c.fila.costo_cop;
+    return { orden: i + 1, ...c.fila, dentro_presupuesto: dentro, justificacion: justificar(c.fila, nombreZona.get(c.fila.id_zona) ?? c.fila.id_zona) };
+  });
+
+  // 4. Meta: se recalcula con las medidas que caben en el presupuesto.
+  const ejecutados = new Set(zonas.filter((z) => z.dentro_presupuesto).flatMap((z) => z.inmuebles));
+  const despues = asignarPosiciones(
+    datos.inmuebles.map((inm) => (ejecutados.has(inm.id_inmueble) ? despuesSiSeAplica.get(inm.id_inmueble)! : resultadosAntes.get(inm.id_inmueble)!)),
+    datos.inmuebles,
+  );
+  const meta: MetaReduccion = { criticos_antes: 0, criticos_despues: 0, inmuebles_bajan: 0, personas_bajan: 0, vulnerables_bajan: { menores_5: 0, adultos_mayores: 0, personas_discapacidad: 0 }, costo_total_cop: 0, zonas_atendidas: 0 };
+  for (const r1 of despues) {
+    const r0 = resultadosAntes.get(r1.id_inmueble)!;
+    const inm = porId.get(r1.id_inmueble)!;
+    if (r0.nivel === "critico") meta.criticos_antes++;
+    if (r1.nivel === "critico") meta.criticos_despues++;
+    if (r0.nivel === "critico" && r1.nivel !== "critico") {
+      meta.inmuebles_bajan++;
+      meta.personas_bajan += inm.num_personas;
+      meta.vulnerables_bajan.menores_5 += inm.menores_5;
+      meta.vulnerables_bajan.adultos_mayores += inm.adultos_mayores;
+      meta.vulnerables_bajan.personas_discapacidad += inm.personas_discapacidad;
+    }
+  }
+  const dentro = zonas.filter((z) => z.dentro_presupuesto);
+  meta.costo_total_cop = dentro.reduce((s, z) => s + z.costo_cop, 0);
+  meta.zonas_atendidas = new Set(dentro.map((z) => z.id_zona)).size;
+
+  return {
+    plan: { ...ids, estado: "borrador", aprobado_por: null, parametros, zonas, meta },
+    despues,
+  };
+}

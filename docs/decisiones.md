@@ -4,6 +4,12 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
 
 ## 2026-12-09
 
+- **Cortes de nivel 20 / 35 / 50, no 25 / 50 / 75.** El puntaje multiplica amenaza por vulnerabilidad; con cortes
+  lineales nadie llega a crítico. Un corte c equivale a √(c/100) en ambos factores (crítico ≈ 0,71 en los dos).
+- **Orden del plan en dos niveles.** Primero lo que baja inmuebles críticos (por millón invertido) y después lo que
+  solo reduce el puntaje; si no, las medidas baratas de comunicación quedan siempre de primeras.
+- **Limpieza del mock desechable.** `apps/web/scripts/generar-mock.ts` limpia el sample solo para el modo mock; cuando
+  la carga del back esté lista, el mock se genera con ella.
 - **Solo datos del sample.** Son sintéticos; cruzarlos con capas reales (Alcaldía, DANE, POT) no tiene sentido porque
   las zonas no existen. Los datos abiertos se usan solo para contexto o para el mapa base, y se citan.
 - **Monorepo con npm workspaces y Node 24.** `apps/web` (React, Vite, MapLibre), `apps/api` (Node, TypeScript,
