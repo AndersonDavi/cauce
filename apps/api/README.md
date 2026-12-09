@@ -59,26 +59,29 @@ que no está en el contrato queda solo para funcionarios, salvo que se marque co
 src/main.ts              arranque
 src/app.ts               arma la aplicación (prefijo, errores, OpenAPI); la usan el arranque y los tests
 src/config.ts            variables de entorno (forma en config.tipos.ts)
-src/nucleo/              configuración y almacén, disponibles en todos los módulos
-src/almacen/             interfaz Almacen y sus dos implementaciones: memoria y postgres/
-src/limpieza/            lectura de CSV, XLSX y GeoJSON; la limpieza es la compartida con el front
-src/sesion/              ingreso, perfil y guardia de roles
-src/cargas/              cargas por conjunto, versiones y reporte de calidad
-src/modelo/              puntajes, niveles e indicadores con @cauce/motor
-src/datos/               zonas, inmuebles, eventos y costos vigentes
-src/publico/             vista pública agregada
-src/ia/                  redacción con QVAC: hechos del motor, cliente del servidor, revisión y plantillas
-src/comun/               formato de errores
+src/core/                configuración y almacén, disponibles en todos los módulos
+src/database/            interfaz Almacen y sus dos implementaciones: memoria y postgres/
+src/cleaning/            lectura de CSV, XLSX y GeoJSON; la limpieza es la compartida con el front
+src/auth/                ingreso, perfil y guardia de roles
+src/uploads/             cargas por conjunto, versiones y reporte de calidad
+src/model/               puntajes, niveles e indicadores con @cauce/motor
+src/data/                zonas, inmuebles, eventos y costos vigentes
+src/public/              vista pública agregada
+src/ai/                  redacción con QVAC: hechos del motor, cliente del servidor, revisión y plantillas
+src/health/              estado de la API
+src/common/              formato de errores
 test/                    tests con Vitest y supertest (test/ayudas.ts arma una API con sesión por rol)
 ```
 
+- Las carpetas van en inglés (los iconos de los editores las reconocen); el código, los nombres de archivo y los
+  campos siguen en español.
 - Cada módulo tiene su `controller` (HTTP), su `service` (caso de uso) y sus tipos en `<módulo>.tipos.ts`.
 - El código corre con `tsx`, sin paso de compilación, igual que el resto del monorepo. Por eso la inyección de
   dependencias es siempre explícita: `constructor(@Inject(Servicio) private readonly servicio: Servicio)`.
 - Los errores salen como `{ "error": "mensaje en español" }`. Para un error propio se lanza `ErrorApi(estado, mensaje)`.
 - El cálculo no se reimplementa: sale de `@cauce/motor`. Se recalcula solo cuando cambia una versión o los pesos.
 - La limpieza es la de `apps/web/src/carga` (la misma del modo mock). Encima, el servidor enmascara cualquier teléfono
-  completo y descarta geometrías de zona mal formadas (`src/limpieza/resguardo.ts`).
+  completo y descarta geometrías de zona mal formadas (`src/cleaning/resguardo.ts`).
 
 ## Almacén
 
@@ -88,18 +91,18 @@ test/                    tests con Vitest y supertest (test/ayudas.ts arma una A
   geometrías de zonas quedan en `inmuebles_geo` y `zonas_geo` (EPSG:4326, índice GiST), listas para consultas
   espaciales o para abrirlas en QGIS.
 
-En `src/almacen/postgres/`:
+En `src/database/postgres/`:
 
 ```
 entidades.ts         entidades de TypeORM (EntitySchema; los tipos de cada fila en postgres.tipos.ts)
 fuente.ts            DataSource: conexión, entidades y migraciones
-migraciones/         cambios al esquema; corren solos al arrancar, con un candado para un solo proceso a la vez
+migrations/          cambios al esquema; corren solos al arrancar, con un candado para un solo proceso a la vez
 almacen.postgres.ts  la interfaz Almacen con repositorios de TypeORM
 ```
 
 - Las entidades se declaran con `EntitySchema` y no con clases decoradas: `tsx` no emite los metadatos de tipos que
   piden los decoradores, y así los tipos del contrato no se redefinen como clases.
-- Nunca se usa `synchronize`: un cambio en `entidades.ts` va con una migración nueva en `migraciones/` (se agrega al
+- Nunca se usa `synchronize`: un cambio en `entidades.ts` va con una migración nueva en `migrations/` (se agrega al
   final de `MIGRACIONES` en `fuente.ts`). El test del almacén falla si las entidades y la base no coinciden.
 - Para generar el SQL de una migración, compara las entidades con una base al día:
   `driver.createSchemaBuilder().log()` devuelve las consultas que faltan, igual que `typeorm migration:generate`.

@@ -2,8 +2,8 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Hogar, Inmueble, ZonasGeoJSON } from "@cauce/contrato";
-import { QvacCliente } from "../src/ia/qvac.cliente.js";
-import { cifrasDe } from "../src/ia/revision.js";
+import { QvacCliente } from "../src/ai/qvac.cliente.js";
+import { cifrasDe } from "../src/ai/revision.js";
 import { crearPrueba, type Prueba } from "./ayudas.js";
 
 const RUTA = "/api/v1/ia/redactar";

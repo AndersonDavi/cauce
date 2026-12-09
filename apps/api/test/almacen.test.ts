@@ -7,10 +7,10 @@ import { join } from "node:path";
 import pg from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Carga, ConjuntoDatos, CostoReferencia, EstadoCarga, Inmueble, ParametrosModelo, ZonasGeoJSON } from "@cauce/contrato";
-import type { Almacen, Version } from "../src/almacen/almacen.js";
-import { AlmacenMemoria } from "../src/almacen/almacen.memoria.js";
-import { AlmacenPostgres } from "../src/almacen/postgres/almacen.postgres.js";
-import { leerCsv, limpiarInmuebles, limpiarZonas } from "../src/limpieza/referencia.js";
+import type { Almacen, Version } from "../src/database/almacen.js";
+import { AlmacenMemoria } from "../src/database/almacen.memoria.js";
+import { AlmacenPostgres } from "../src/database/postgres/almacen.postgres.js";
+import { leerCsv, limpiarInmuebles, limpiarZonas } from "../src/cleaning/referencia.js";
 
 const URL_PRUEBA = process.env.DATABASE_URL_PRUEBA;
 const SAMPLE = join(import.meta.dirname, "..", "..", "..", "data", "sample");

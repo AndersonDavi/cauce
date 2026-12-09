@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Carga, Hogar, ZonasGeoJSON } from "@cauce/contrato";
-import { asegurarHogares, asegurarZonas, geometriaValida, telefonoSeguro } from "../src/limpieza/resguardo.js";
+import { asegurarHogares, asegurarZonas, geometriaValida, telefonoSeguro } from "../src/cleaning/resguardo.js";
 import { crearPrueba, type Prueba } from "./ayudas.js";
 
 const SAMPLE = join(import.meta.dirname, "..", "..", "..", "data", "sample");

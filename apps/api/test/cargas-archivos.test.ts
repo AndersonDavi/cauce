@@ -5,7 +5,7 @@ import { join } from "node:path";
 import ExcelJS from "exceljs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Carga } from "@cauce/contrato";
-import { leerFilas, leerTexto } from "../src/limpieza/archivo.js";
+import { leerFilas, leerTexto } from "../src/cleaning/archivo.js";
 import { crearPrueba, type Prueba } from "./ayudas.js";
 
 const SAMPLE = join(import.meta.dirname, "..", "..", "..", "data", "sample");

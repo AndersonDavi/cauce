@@ -4,7 +4,7 @@ import { NestFactory } from "@nestjs/core";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { PREFIJO_API } from "@cauce/contrato";
 import { AppModule } from "./app.module.js";
-import { ErroresFilter } from "./comun/errores.filter.js";
+import { ErroresFilter } from "./common/errores.filter.js";
 import type { Config } from "./config.js";
 
 /** Arma la aplicación completa. La usan el arranque y los tests. */
