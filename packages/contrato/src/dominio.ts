@@ -17,7 +17,9 @@ export type MarcaCalidad =
   | "material_imputado"
   | "estado_imputado"
   | "construccion_nueva"
-  | "sin_visita_tecnica";
+  | "sin_visita_tecnica"
+  /** Algún número o categoría venía ilegible y se imputó (moda o mediana de la zona; el nivel de amenaza, por su polígono). */
+  | "valor_corregido";
 
 export interface Inmueble {
   id_inmueble: string;

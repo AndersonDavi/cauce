@@ -1,9 +1,9 @@
 // Estado compartido de la app: sesión, datos, parámetros del modelo y del plan, filtros, selección, rol y tema.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { PARAMETROS_POR_DEFECTO, type Inmueble, type NivelRiesgo, type ParametrosModelo, type ParametrosPlan, type ResultadoInmueble, type TipoAmenaza } from "@cauce/contrato";
+import { PARAMETROS_POR_DEFECTO, type ConjuntoDatos, type Inmueble, type NivelRiesgo, type ParametrosModelo, type ParametrosPlan, type ResultadoInmueble, type TipoAmenaza } from "@cauce/contrato";
 import { calcularIndicadores, EFECTOS_POR_DEFECTO, generarPlan, PARAMETROS_PLAN_POR_DEFECTO, reponderar, type ResultadoPlan } from "@cauce/motor";
-import { cargarDatos, type DatosApp } from "../api/cliente";
+import { cargarDatos, hogaresVigentesMock, MODO, puntuarMock, usarHogaresMock, type DatosApp, type VersionCarga } from "../api/cliente";
 
 export interface Filtros {
   localidad: string;
@@ -28,6 +28,15 @@ export type Tema = "claro" | "oscuro";
 interface EstadoCauce {
   datos: DatosApp | null;
   error: string | null;
+  /** Versiones de los datos, la más reciente primero. En mock viven en la sesión del navegador. */
+  historial: VersionCarga[];
+  /** Versión vigente de cada conjunto (id de carga). */
+  vigentes: Record<ConjuntoDatos, string>;
+  agregarVersion: (v: VersionCarga) => void;
+  /** Pasa a trabajar con otra versión: el mapa, la lista y el plan se recalculan con ella. */
+  usarVersion: (v: VersionCarga) => void;
+  /** Solo mock: quita del historial una versión que no está vigente (en real las versiones son el rastro de auditoría). */
+  descartarVersion: (v: VersionCarga) => void;
   parametros: ParametrosModelo;
   setParametros: (p: ParametrosModelo) => void;
   /** Resultados con los parámetros actuales, en orden de prioridad. */
@@ -104,8 +113,68 @@ export function CauceProvider({ children }: { children: ReactNode }) {
     setSeleccion(null);
   }, []);
 
+  const [historial, setHistorial] = useState<VersionCarga[]>([]);
+  const [vigentes, setVigentes] = useState<Record<ConjuntoDatos, string>>({ inmuebles: "", hogares: "", zonas: "", eventos: "", costos: "" });
+
   useEffect(() => {
-    cargarDatos().then(setDatos, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    cargarDatos().then(
+      (d) => {
+        setDatos(d);
+        // La carga inicial es la primera versión de cada conjunto.
+        const id = d.carga.id_carga;
+        const mock = MODO === "mock";
+        const version = <C extends ConjuntoDatos>(conjunto: C, datosConjunto: unknown, registros: number) =>
+          ({ conjunto, carga: { ...d.carga, conjunto, registros }, datos: mock ? datosConjunto : null }) as VersionCarga;
+        const hogares = hogaresVigentesMock();
+        setHistorial([
+          version("inmuebles", d.inmuebles, d.inmuebles.length),
+          version("hogares", hogares, hogares.length),
+          version("zonas", d.zonas, d.zonas.features.length),
+          version("eventos", d.eventos, d.eventos.length),
+          version("costos", d.costos, d.costos.length),
+        ]);
+        setVigentes({ inmuebles: id, hogares: id, zonas: id, eventos: id, costos: id });
+      },
+      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+    );
+  }, []);
+
+  const mismaVersion = (a: VersionCarga, b: VersionCarga) => a.conjunto === b.conjunto && a.carga.id_carga === b.carga.id_carga;
+  const agregarVersion = useCallback((v: VersionCarga) => setHistorial((h) => [v, ...h.filter((o) => !mismaVersion(o, v))]), []);
+  const descartarVersion = useCallback((v: VersionCarga) => setHistorial((h) => h.filter((o) => !mismaVersion(o, v))), []);
+  const usarVersion = useCallback((v: VersionCarga) => {
+    setSeleccion(null);
+    setFiltros(FILTROS_VACIOS);
+    setVigentes((x) => ({ ...x, [v.conjunto]: v.carga.id_carga }));
+    if (v.datos === null) {
+      // En real la versión vigente la decide el servidor: se vuelven a pedir los datos.
+      cargarDatos().then(setDatos, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+      return;
+    }
+    // Mock: el navegador hace de servidor y vuelve a puntuar con los datos de la versión.
+    setDatos((d) => {
+      if (!d) return d;
+      switch (v.conjunto) {
+        case "inmuebles": {
+          const n = { ...d, carga: v.carga, inmuebles: v.datos! };
+          return { ...n, resultadosBase: puntuarMock(n) };
+        }
+        case "hogares":
+          usarHogaresMock(v.datos!);
+          return { ...d, resultadosBase: puntuarMock(d) };
+        case "zonas": {
+          const n = { ...d, zonas: v.datos! };
+          return { ...n, resultadosBase: puntuarMock(n) };
+        }
+        case "eventos": {
+          const n = { ...d, eventos: v.datos! };
+          return { ...n, resultadosBase: puntuarMock(n) };
+        }
+        case "costos":
+          // El plan toma los costos de aquí (costosDesde en el motor).
+          return { ...d, costos: v.datos! };
+      }
+    });
   }, []);
 
   useEffect(() => {
@@ -144,6 +213,11 @@ export function CauceProvider({ children }: { children: ReactNode }) {
   const valor: EstadoCauce = {
     datos,
     error,
+    historial,
+    vigentes,
+    agregarVersion,
+    usarVersion,
+    descartarVersion,
     parametros,
     setParametros,
     resultados,

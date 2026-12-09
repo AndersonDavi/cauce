@@ -503,13 +503,33 @@
   .app > .ui-riel {
     order: 2;
   }
+  /* El panel sube desde abajo: la fila se anima y el mapa (con sus controles abajo) se encoge con ella. */
   .cuerpo {
     grid-template-columns: 1fr;
     grid-template-rows: 1fr 45vh;
+    transition: grid-template-rows var(--medio) var(--curva);
   }
   .cuerpo--plegado {
     grid-template-columns: 1fr;
     grid-template-rows: 1fr 0;
+  }
+  /* Controles del mapa abajo, pegados al panel: suben y bajan con él. Las leyendas pasan arriba. */
+  .mapa__controles {
+    top: auto;
+    bottom: var(--esp-3);
+    left: var(--esp-3);
+    right: 48px;
+  }
+  .mapa__leyendas {
+    top: var(--esp-3);
+    bottom: auto;
+    left: var(--esp-3);
+    align-items: flex-start;
+  }
+  .mapa__leyendas .ui-leyenda {
+    padding: var(--esp-2);
+    gap: 3px;
+    font-size: 11px;
   }
   .panel {
     order: 2;
@@ -521,9 +541,11 @@
     display: none;
   }
   .detalle {
-    right: var(--esp-3);
+    top: var(--esp-3);
+    right: 56px;
     left: var(--esp-3);
     width: auto;
+    max-height: calc(100% - 2 * var(--esp-3) - 52px);
   }
 }
 
@@ -707,3 +729,211 @@
   vertical-align: -2px;
 }
 
+
+/* Cargar datos */
+.carga {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: minmax(320px, 400px) 1fr;
+  gap: var(--esp-4);
+  padding: var(--esp-4);
+  align-items: start;
+}
+.carga h2 {
+  margin: 0;
+  font-size: var(--texto-l, 18px);
+}
+.carga__columna {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+.carga__formulario,
+.carga__historial,
+.carga__detalle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+.carga__formulario form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+.carga__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+.carga__sub {
+  display: block;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+.carga__historial ul,
+.carga__hallazgos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+.carga__version {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--esp-2);
+  padding: var(--esp-3);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-m);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--rapido) ease, border-color var(--rapido) ease;
+}
+.carga__version:hover {
+  background: var(--relleno);
+}
+.carga__version[aria-current="true"] {
+  border-color: var(--texto);
+  background: var(--relleno);
+}
+.carga__vigente {
+  margin-left: var(--esp-2);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--tinta);
+  color: var(--sobre-tinta);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.carga__reporte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+.carga__reporte-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--esp-3);
+}
+.carga__cifras {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--esp-2);
+}
+.carga__diferencia {
+  margin: 0;
+  padding: var(--esp-3);
+  border-radius: var(--radio-m);
+  background: var(--relleno);
+}
+.carga__titulo {
+  margin: var(--esp-2) 0 0;
+  font-size: var(--texto-s, 14px);
+}
+.carga__hallazgo {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-m);
+  overflow: hidden;
+}
+/* El número es una columna propia: centrado en alto y ancho sobre toda la tarjeta. */
+.carga__hallazgo-cantidad {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--relleno);
+  border-right: 1px solid var(--borde);
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.carga__hallazgo-cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  padding: var(--esp-3);
+  min-width: 0;
+}
+.carga__hallazgo-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--esp-3);
+}
+.carga__hallazgo-accion {
+  display: block;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+.carga__ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.carga__ids code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--relleno);
+  font-size: 11px;
+}
+.carga__mas {
+  border: 0;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.carga__nota {
+  margin: 0;
+  font-size: var(--texto-xs);
+  color: var(--tenue);
+}
+.carga__usar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--esp-3);
+  padding-top: var(--esp-3);
+  border-top: 1px solid var(--separador);
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+@media (max-width: 900px) {
+  .carga {
+    grid-template-columns: 1fr;
+  }
+  .carga__cifras {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.carga__botones {
+  display: flex;
+  gap: var(--esp-2);
+}
+.carga__aviso {
+  margin: 0;
+  padding: var(--esp-3);
+  border-radius: var(--radio-m);
+  border: 1px solid var(--senal-aviso);
+  background: color-mix(in srgb, var(--senal-aviso) 10%, transparent);
+  font-size: var(--texto-s);
+}
+.carga__conjuntos {
+  grid-column: 1 / -1;
+  max-width: 720px;
+}

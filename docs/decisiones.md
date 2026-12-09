@@ -4,6 +4,24 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
 
 ## 2026-12-09
 
+- **Cargar datos: cada carga es una versión.** Se sube el archivo de inmuebles, se limpia y queda un reporte de qué se
+  corrigió (filas inválidas o repetidas, coordenadas invertidas, barrios mal escritos, vacíos imputados con la moda de la
+  zona) y qué se marcó para vigilar (construcciones nuevas, predios sin visita). La versión vigente no cambia hasta que
+  alguien decide usar la nueva; el historial muestra qué cambió frente a la anterior. En modo mock la limpieza corre en
+  el navegador con el mismo módulo que genera los datos de ejemplo (`apps/web/src/carga/limpieza.ts`), solo con CSV;
+  en real la hace `POST /cargas` y acepta también XLSX.
+- **Se cargan los cinco conjuntos del reto, cada uno con su historial.** Inmuebles, hogares, zonas, eventos y costos
+  cambian con el tiempo (visitas, SISBÉN, POT, emergencias, presupuesto), así que todos se pueden subir con la misma
+  limpieza, reporte y versiones. Usar una versión vuelve a puntuar (o, en costos, a presupuestar el plan). Los hogares
+  son datos personales: el teléfono completo se enmascara y sin consentimiento claro no se notifica. La validación de
+  coordenadas usa el área de las zonas cargadas, no una ciudad fija, para que sirva en otro municipio. La lluvia no se
+  sube a mano: el back la consultaría sola (datos del IDEAM); los eventos sí, porque el consolidado de la UNGRD no se
+  publica en tiempo real.
+- **Dos formas de subir: inventario completo o solo cambios.** Con "completo", lo que no venga se retira (y si el archivo
+  deja fuera más del 20 % se avisa, por si era una actualización parcial). Con "solo cambios", los inmuebles del archivo
+  se agregan o reemplazan en la versión vigente. Un archivo real puede venir de Excel: se aceptan cabeceras con otro
+  formato, `;` como separador y coma decimal. Lo ilegible se imputa con la zona y se reporta; el nivel de amenaza ilegible
+  se calcula con el polígono donde cae el punto. "Corregido" va en ámbar: es un aviso, no un error.
 - **Ingreso provisional.** Mientras no exista `POST /auth/login`, el ingreso acepta campos vacíos y guarda la sesión en
   el navegador; solo sirve para diseñar las vistas por rol.
 - **Mapa de calor por bandas de lejos, inmuebles de cerca.** Se probaron hexágonos y se descartaron: no aportaban y

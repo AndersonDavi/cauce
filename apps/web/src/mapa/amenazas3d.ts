@@ -161,7 +161,8 @@ export function montarAmenazas3d(m: MapaML, d: DatosAmenazas3d, antesDe?: string
     },
     antesDe,
   );
-  m.addLayer(capaEscena3d("escena-3d", d.escena), antesDe);
+  // La capa propia puede sobrevivir a un cambio de estilo: no se agrega dos veces.
+  if (!m.getLayer("escena-3d")) m.addLayer(capaEscena3d("escena-3d", d.escena), antesDe);
 }
 
 export const CAPAS_AMENAZAS_3D = ["agua", "lodo", "brasas", "escena-3d"];

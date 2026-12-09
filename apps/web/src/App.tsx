@@ -32,6 +32,7 @@ import { Publico } from "./vistas/Publico";
 import { Plan } from "./vistas/Plan";
 import { Login } from "./vistas/Login";
 import { SistemaDiseno } from "./vistas/SistemaDiseno";
+import { Cargas } from "./vistas/Cargas";
 import "./vistas/app.css";
 
 type Pestana = "prioridad" | "plan" | "datos";
@@ -111,6 +112,8 @@ function Territorio({ publico }: { publico: boolean }) {
       <section className="mapa" aria-label="Mapa">
         {c.datos ? (
           <Mapa
+            // Con otra versión de zonas el mapa se vuelve a montar: sus capas y efectos se arman con las zonas.
+            key={c.vigentes.zonas}
             zonas={c.datos.zonas}
             inmuebles={c.datos.inmuebles}
             resultadoPorId={conPlan ? c.despuesPorId : c.resultadoPorId}
@@ -205,7 +208,7 @@ export function App() {
         items={[
           ...(soloPublico ? [] : [{ id: "territorio", etiqueta: "Territorio", icono: <IconoMapa /> }]),
           { id: "publico", etiqueta: "Consulta pública", icono: <IconoPublico /> },
-          ...(soloPublico ? [] : [{ id: "cargas", etiqueta: "Cargar datos", icono: <IconoCargar />, pronto: true }]),
+          ...(soloPublico ? [] : [{ id: "cargas", etiqueta: "Cargar datos", icono: <IconoCargar /> }]),
           { id: "sistema", etiqueta: "Design system", icono: <IconoSistema /> },
         ]}
         pie={
@@ -232,7 +235,7 @@ export function App() {
             {c.sesion.usuario || "Usuario de prueba"} · {c.sesion.rol === "publico" ? "consulta pública" : c.sesion.rol.replace("_", " ")}
           </span>
         </header>
-        {vista === "sistema" ? <SistemaDiseno /> : <Territorio publico={vista === "publico"} />}
+        {vista === "sistema" ? <SistemaDiseno /> : vista === "cargas" ? <Cargas /> : <Territorio publico={vista === "publico"} />}
       </div>
     </div>
   );

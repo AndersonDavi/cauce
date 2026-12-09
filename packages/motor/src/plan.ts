@@ -1,7 +1,7 @@
 // Plan de prevención: cada inmueble en riesgo recibe una medida por reglas; se agrupan por zona y medida,
 // se ordenan por beneficio / costo y se eligen de forma greedy dentro del presupuesto.
 
-import type { EfectosMedidas, Inmueble, Medida, MetaReduccion, ParametrosPlan, Plan, PlanZona, Posicion, ResultadoInmueble } from "@cauce/contrato";
+import type { CostoReferencia, EfectosMedidas, Inmueble, Medida, MetaReduccion, ParametrosPlan, Plan, PlanZona, Posicion, ResultadoInmueble } from "@cauce/contrato";
 import { PARAMETROS_POR_DEFECTO } from "@cauce/contrato";
 import { aplicarEfecto, asignarPosiciones, vulnerables, type DatosMotor, type Efecto } from "./riesgo.js";
 
@@ -36,6 +36,32 @@ export const COSTOS = {
   canalizacion_m_por_inmueble: 4,
   canalizacion_m_minimo: 100,
 } as const;
+
+export type TablaCostos = { -readonly [K in keyof typeof COSTOS]: number };
+
+/** Palabras que reconocen cada costo en la columna `intervencion` de costos_referencia. */
+const COSTO_POR_INTERVENCION: [RegExp, keyof typeof COSTOS][] = [
+  [/reubic/i, "reubicacion_vivienda"],
+  [/mejoramiento/i, "mejoramiento_vivienda"],
+  [/muro/i, "muro_m"],
+  [/drenaje/i, "drenaje_ladera_m"],
+  [/canaliz|control de inundaci/i, "canalizacion_m"],
+  [/cortafuego/i, "cortafuego_ha"],
+  [/visita/i, "visita"],
+];
+
+/**
+ * Tabla de costos del plan a partir de la versión vigente de costos_referencia: cada intervención se reconoce por
+ * palabras clave; lo que no venga (o los supuestos propios) queda con el valor por defecto.
+ */
+export function costosDesde(referencia: CostoReferencia[] | undefined): TablaCostos {
+  const tabla: TablaCostos = { ...COSTOS };
+  for (const c of referencia ?? []) {
+    const clave = COSTO_POR_INTERVENCION.find(([re]) => re.test(c.intervencion))?.[1];
+    if (clave && c.costo_referencia_cop > 0) tabla[clave] = c.costo_referencia_cop;
+  }
+  return tabla;
+}
 
 export const ETIQUETA_MEDIDA: Record<Medida, string> = {
   reubicar: "Reubicar",
@@ -116,7 +142,7 @@ function medidasZona(datos: Pick<DatosMotor, "zonas">) {
   return { cauce, hectareas };
 }
 
-function costoGrupo(medida: Medida, inmuebles: Inmueble[], id_zona: string, geo: ReturnType<typeof medidasZona>, hogares: number): number {
+function costoGrupo(medida: Medida, inmuebles: Inmueble[], id_zona: string, geo: ReturnType<typeof medidasZona>, hogares: number, COSTOS: TablaCostos): number {
   const n = inmuebles.length;
   switch (medida) {
     case "reubicar":
@@ -165,7 +191,7 @@ export interface ResultadoPlan {
  * el efecto de cada medida se simula sobre los factores A, Vf, Vs y E de cada resultado.
  */
 export function generarPlan(
-  datos: Pick<DatosMotor, "inmuebles" | "zonas">,
+  datos: Pick<DatosMotor, "inmuebles" | "zonas"> & { costos?: CostoReferencia[] },
   parametros: ParametrosPlan,
   ids: { id_plan: string; id_carga: string; autor: string; fecha: string },
   antes: ResultadoInmueble[],
@@ -175,6 +201,7 @@ export function generarPlan(
   const resultadosAntes = new Map(antes.map((r) => [r.id_inmueble, aplicarEfecto(r, {}, modelo)]));
   const nombreZona = new Map(datos.zonas.features.map((f) => [f.properties.id_zona, f.properties.nombre_zona]));
   const geo = medidasZona(datos);
+  const costos = costosDesde(datos.costos);
 
   // 1. Medida por inmueble y efecto simulado.
   const grupos = new Map<string, { id_zona: string; medida: Medida; regla: string; inmuebles: Inmueble[] }>();
@@ -207,7 +234,7 @@ export function generarPlan(
       if (r0.nivel === "critico" && r1.nivel !== "critico") beneficio += 1 + 0.5 * vulnerables(inm);
       alivio += r0.puntaje - r1.puntaje;
     }
-    const costo_cop = costoGrupo(g.medida, g.inmuebles, g.id_zona, geo, hogares);
+    const costo_cop = costoGrupo(g.medida, g.inmuebles, g.id_zona, geo, hogares, costos);
     const costoM = Math.max(1, costo_cop / 1_000_000);
     const suma = (k: "num_personas" | "menores_5" | "adultos_mayores" | "personas_discapacidad") => g.inmuebles.reduce((s, i) => s + i[k], 0);
     return {

@@ -8,7 +8,11 @@ export type TipoHallazgo =
   | "vacio_estado"
   | "construccion_nueva"
   | "sin_visita_tecnica"
-  | "fila_invalida";
+  | "fila_invalida"
+  /** Un número o una categoría que no se pudo leer (texto donde va un número, valor que no existe): se imputa. */
+  | "valor_corregido"
+  /** Dato personal que venía completo (p. ej. un teléfono): se enmascara antes de guardarlo (Ley 1581). */
+  | "dato_sensible";
 
 export interface Hallazgo {
   tipo: TipoHallazgo;
@@ -26,6 +30,9 @@ export interface ReporteCalidad {
 
 export type EstadoCarga = "procesando" | "lista" | "con_errores";
 
+/** Qué datos trae una carga. Cada conjunto tiene su propio historial de versiones y su versión vigente. */
+export type ConjuntoDatos = "inmuebles" | "hogares" | "zonas" | "eventos" | "costos";
+
 export interface Carga {
   id_carga: string;
   fecha: string; // ISO 8601
@@ -34,6 +41,10 @@ export interface Carga {
   reporte: ReporteCalidad;
   inmuebles: number;
   hogares: number;
+  /** Conjunto de datos de la carga; si falta, es de inmuebles (las primeras cargas no lo traían). */
+  conjunto?: ConjuntoDatos;
+  /** Registros válidos de la versión (inmuebles, hogares, elementos de zona, eventos o costos). */
+  registros?: number;
 }
 
 /** Diferencias entre dos versiones, para el historial. */

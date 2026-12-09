@@ -13,6 +13,7 @@ const MARCA: Record<string, string> = {
   estado_imputado: "Estado sin dato: se usó el más común de la zona",
   construccion_nueva: "Construcción nueva (2026) en zona de amenaza",
   sin_visita_tecnica: "Nunca visitado por Gestión del Riesgo",
+  valor_corregido: "Algún dato venía ilegible: se usó el valor más común de la zona",
 };
 
 export function Detalle() {
