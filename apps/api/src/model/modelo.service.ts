@@ -1,10 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { PARAMETROS_POR_DEFECTO, type Indicadores, type Inmueble, type ParametrosModelo } from "@cauce/contrato";
+import { PARAMETROS_POR_DEFECTO, type Indicadores, type Inmueble, type ParametrosModelo, type Usuario } from "@cauce/contrato";
 import { calcularIndicadores, calcularRiesgo } from "@cauce/motor";
+import { AuditoriaService } from "../audit/auditoria.service.js";
 import { ALMACEN, type Almacen } from "../database/almacen.js";
 import { ErrorApi } from "../common/errores.filter.js";
 import { pasaFiltros } from "./filtros.js";
-import { COLUMNAS_CSV, EsquemaParametros, MAXIMO_EN_CACHE, TOLERANCIA_PESOS, type Calculo, type Consulta, type Filtros } from "./modelo.tipos.js";
+import { COLUMNAS_CSV, MAXIMO_EN_CACHE, type Calculo, type Consulta, type Filtros } from "./modelo.tipos.js";
+import { validarParametros } from "./parametros.js";
 
 /** Una celda de CSV: entre comillas si trae coma, comillas o salto de línea. */
 const celda = (valor: string | number) => (/[",\r\n]/.test(String(valor)) ? `"${String(valor).replaceAll('"', '""')}"` : String(valor));
@@ -18,22 +20,20 @@ export class ModeloService {
   /** Cálculos ya hechos. La clave trae las cargas usadas y los parámetros: una carga nueva o un cambio de pesos recalcula. */
   private readonly cache = new Map<string, Calculo>();
 
-  constructor(@Inject(ALMACEN) private readonly almacen: Almacen) {}
+  constructor(
+    @Inject(ALMACEN) private readonly almacen: Almacen,
+    @Inject(AuditoriaService) private readonly auditoria: AuditoriaService,
+  ) {}
 
   async parametros(): Promise<ParametrosModelo> {
     return (await this.almacen.parametros()) ?? PARAMETROS_POR_DEFECTO;
   }
 
-  /** Valida y guarda pesos y cortes. Devuelve lo que quedó guardado. */
-  async guardarParametros(cuerpo: unknown): Promise<ParametrosModelo> {
-    const leidos = EsquemaParametros.safeParse(cuerpo);
-    if (!leidos.success) throw new ErrorApi(400, "Los parámetros deben traer pesos { wf, ws } entre 0 y 1 y cortes { medio, alto, critico } numéricos");
-    const { pesos, cortes } = leidos.data;
-    if (Math.abs(pesos.wf + pesos.ws - 1) > TOLERANCIA_PESOS) throw new ErrorApi(400, "Los pesos wf y ws deben sumar 1");
-    if (!(0 < cortes.medio && cortes.medio < cortes.alto && cortes.alto < cortes.critico && cortes.critico <= 100)) {
-      throw new ErrorApi(400, "Los cortes deben cumplir 0 < medio < alto < critico <= 100");
-    }
+  /** Valida y guarda pesos y cortes, y lo deja en la auditoría. Devuelve lo que quedó guardado. */
+  async guardarParametros(cuerpo: unknown, usuario: Usuario): Promise<ParametrosModelo> {
+    const { pesos, cortes } = validarParametros(cuerpo);
     await this.almacen.guardarParametros({ pesos, cortes });
+    await this.auditoria.registrar(usuario.nombre, "cambio_pesos", `Pesos wf ${pesos.wf} y ws ${pesos.ws}; cortes medio ${cortes.medio}, alto ${cortes.alto} y crítico ${cortes.critico}`);
     return this.parametros();
   }
 

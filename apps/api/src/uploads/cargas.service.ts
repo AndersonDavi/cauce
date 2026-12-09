@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from "@nestjs/common";
 import type { Carga, ConjuntoDatos, DiferenciaCargas, Hallazgo } from "@cauce/contrato";
+import { AuditoriaService } from "../audit/auditoria.service.js";
 import { ALMACEN, type Almacen, type Version } from "../database/almacen.js";
 import { ErrorApi } from "../common/errores.filter.js";
 import { CONFIG, type Config } from "../config.js";
@@ -29,6 +30,7 @@ export class CargasService implements OnApplicationBootstrap {
   constructor(
     @Inject(ALMACEN) private readonly almacen: Almacen,
     @Inject(CONFIG) private readonly config: Config,
+    @Inject(AuditoriaService) private readonly auditoria: AuditoriaService,
   ) {}
 
   /** Si el almacén está vacío, carga el sample del reto con la misma limpieza que una carga subida. */
@@ -117,6 +119,11 @@ export class CargasService implements OnApplicationBootstrap {
 
     // Una carga con errores queda en el historial con su reporte, pero sin datos: la versión vigente no cambia.
     await this.almacen.guardarVersion({ ...version, carga, datos: usable ? version.datos : null } as Version);
+    await this.auditoria.registrar(
+      usuario,
+      "carga",
+      `${carga.id_carga} de ${conjunto} (${modo === "cambios" ? "solo cambios" : "completo"}, archivo ${archivo.nombre}): ${carga.estado === "lista" ? "lista" : "con errores"}, ${carga.registros} registros`,
+    );
     return carga;
   }
 

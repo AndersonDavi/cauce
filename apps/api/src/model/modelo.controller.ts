@@ -1,6 +1,8 @@
 import { Body, Controller, Get, Inject, Put, Query, Res } from "@nestjs/common";
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiProduces, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
+import type { Usuario } from "@cauce/contrato";
+import { UsuarioActual } from "../auth/sesion.guard.js";
 import { ApiFiltros, leerFiltros } from "./filtros.js";
 import { ModeloService } from "./modelo.service.js";
 
@@ -29,8 +31,8 @@ export class ModeloController {
       },
     },
   })
-  guardarParametros(@Body() cuerpo: unknown) {
-    return this.modelo.guardarParametros(cuerpo);
+  guardarParametros(@Body() cuerpo: unknown, @UsuarioActual() usuario: Usuario) {
+    return this.modelo.guardarParametros(cuerpo, usuario);
   }
 
   @Get("resultados")
