@@ -1,9 +1,10 @@
-import type { Carga, ConjuntoDatos } from "@cauce/contrato";
+import type { Carga, ConjuntoDatos, ParametrosModelo } from "@cauce/contrato";
 import type { Almacen, DatosConjunto, Version } from "./almacen.js";
 
 /** Almacén en el proceso: para desarrollo y tests. Se pierde al reiniciar. */
 export class AlmacenMemoria implements Almacen {
   private readonly versiones: Version[] = [];
+  private parametrosModelo: ParametrosModelo | null = null;
 
   async guardarVersion(version: Version): Promise<void> {
     this.versiones.push(version);
@@ -29,5 +30,13 @@ export class AlmacenMemoria implements Almacen {
 
   async totalCargas(): Promise<number> {
     return this.versiones.length;
+  }
+
+  async parametros(): Promise<ParametrosModelo | null> {
+    return this.parametrosModelo;
+  }
+
+  async guardarParametros(parametros: ParametrosModelo): Promise<void> {
+    this.parametrosModelo = structuredClone(parametros);
   }
 }

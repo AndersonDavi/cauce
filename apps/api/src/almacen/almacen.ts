@@ -1,6 +1,6 @@
 // Dónde viven los datos. Los servicios solo conocen esta interfaz; detrás puede haber memoria o Postgres.
 
-import type { Carga, ConjuntoDatos, CostoReferencia, EventoHistorico, Hogar, Inmueble, ZonasGeoJSON } from "@cauce/contrato";
+import type { Carga, ConjuntoDatos, CostoReferencia, EventoHistorico, Hogar, Inmueble, ParametrosModelo, ZonasGeoJSON } from "@cauce/contrato";
 
 /** Lo que trae cada conjunto de datos. */
 export interface DatosConjunto {
@@ -28,4 +28,7 @@ export interface Almacen {
   /** Versión vigente de un conjunto: la última carga lista. */
   vigente<C extends ConjuntoDatos>(conjunto: C): Promise<{ carga: Carga; datos: DatosConjunto[C] } | null>;
   totalCargas(): Promise<number>;
+  /** Pesos y cortes del modelo que guardó planeación; null si nadie los ha cambiado (se usan los de por defecto). */
+  parametros(): Promise<ParametrosModelo | null>;
+  guardarParametros(parametros: ParametrosModelo): Promise<void>;
 }
