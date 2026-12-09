@@ -2,6 +2,7 @@
 
 import type { TipoAmenaza } from "./dominio.js";
 import type { NivelRiesgo } from "./modelo.js";
+import type { Medida } from "./plan.js";
 
 export type Rol = "publico" | "planeacion" | "campo" | "admin_datos";
 
@@ -54,7 +55,11 @@ export interface AlertaLluvia {
 }
 
 export type CanalNotificacion = "telegram" | "correo" | "sms" | "whatsapp" | "llamada";
-export type EstadoNotificacion = "simulada" | "enviada" | "fallida";
+/**
+ * borrador: redactado (a mano o por una alerta) y a la espera de que planeación lo apruebe.
+ * aprobada: aprobada, en cola de envío. simulada / enviada / fallida: resultado del envío.
+ */
+export type EstadoNotificacion = "borrador" | "aprobada" | "simulada" | "enviada" | "fallida";
 
 export interface Notificacion {
   id_notificacion: string;
@@ -66,6 +71,59 @@ export interface Notificacion {
   mensaje: string;
   estado: EstadoNotificacion;
   fecha: string;
+  /** De dónde salió: escrito por un funcionario o creado por una alerta de lluvia. */
+  origen?: "manual" | "alerta_lluvia";
+  id_alerta?: string | null;
+  /** Quién lo aprobó y cuándo (null mientras es borrador). */
+  aprobada_por?: string | null;
+  fecha_aprobacion?: string | null;
+  /** Quién redactó el texto: la IA local (QVAC) o la plantilla. */
+  fuente_texto?: "qvac" | "plantilla";
+}
+
+// ---------- Ficha para la familia ----------
+
+/**
+ * Ficha pública de una vivienda: lo que la familia necesita saber, en lenguaje claro. Se abre sin cuenta con un código
+ * (enlace o QR). No lleva datos personales: ni nombres, ni teléfonos, ni datos del hogar; solo la vivienda y su riesgo.
+ */
+export interface FichaFamilia {
+  codigo: string;
+  id_inmueble: string;
+  direccion_aprox: string;
+  barrio: string;
+  localidad: string;
+  tipo_amenaza: TipoAmenaza;
+  nivel: NivelRiesgo;
+  puntaje: number;
+  /** Razones del nivel, en frases cortas (salen del motor; la IA solo las redacta). */
+  porque: string[];
+  /** Medida prevista para la vivienda en el plan vigente, si hay. */
+  medida: Medida | null;
+  que_hacer: { antes: string[]; durante: string[]; despues: string[] };
+  contactos: { nombre: string; telefono: string }[];
+  punto_encuentro: string | null;
+  /** Texto de presentación redactado para la familia. */
+  texto: { texto: string; fuente: "qvac" | "plantilla" } | null;
+  actualizado: string;
+}
+
+// ---------- Asistente ----------
+
+export interface MensajeAsistente {
+  de: "usuario" | "asistente";
+  texto: string;
+}
+
+/**
+ * Respuesta del asistente. Las cifras salen de herramientas del motor (simular plan, indicadores, zonas); la IA solo
+ * redacta. `herramientas` dice cuáles se usaron, para mostrarlo; `acciones` son atajos dentro de la app.
+ */
+export interface RespuestaAsistente {
+  texto: string;
+  fuente: "qvac" | "plantilla";
+  herramientas: { nombre: string; resumen: string }[];
+  acciones: { etiqueta: string; ruta: string }[];
 }
 
 export interface Visita {
@@ -82,24 +140,4 @@ export interface EntradaAuditoria {
   usuario: string;
   accion: "carga" | "cambio_pesos" | "plan_guardado" | "plan_aprobado" | "notificacion" | "visita";
   detalle: string;
-}
-
-/** Un turno de la conversación con el asistente. */
-export interface MensajeChat {
-  rol: "usuario" | "asistente";
-  texto: string;
-}
-
-/** El servidor no guarda la conversación: el front la envía completa en cada turno; el último mensaje es del usuario. */
-export interface PeticionChat {
-  mensajes: MensajeChat[];
-}
-
-export interface RespuestaChat {
-  /** Texto plano, con saltos de línea y listas con guion. */
-  texto: string;
-  /** Qué consultó el asistente para responder, en lenguaje claro: "Zonas por prioridad", "Simulación del plan". */
-  consultas: string[];
-  /** false si la respuesta trae alguna cifra que no salió de las consultas: hay que mostrarla con un aviso. */
-  cifras_verificadas: boolean;
 }

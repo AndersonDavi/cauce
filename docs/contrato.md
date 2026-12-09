@@ -38,9 +38,10 @@ qué `conjunto` es y cuántos `registros` trae. El plan toma los costos de la ve
 | Modelo | `GET/PUT /modelo/parametros`, `GET /resultados`, `GET /resultados.csv`, `GET /indicadores` | planeación edita |
 | Plan | `POST /planes/simular`, `POST /planes`, `GET /planes`, `GET /planes/:id`, `POST /planes/:id/aprobar` | planeación |
 | Lluvia | `GET /lluvia/estaciones`, `GET /lluvia`, `GET /alertas` | funcionarios |
-| Notificaciones | `POST /notificaciones`, `GET /notificaciones` | planeación envía |
+| Notificaciones | `POST /notificaciones` (crea un borrador), `GET /notificaciones`, `POST /notificaciones/:id/aprobar`, `POST /notificaciones/:id/descartar` | planeación aprueba; nada sale sin aprobación |
+| Ficha para la familia | `POST /fichas` (crea el código de una vivienda), `GET /fichas/:codigo` | crear: planeación y campo; ver: sin login, solo con el código |
 | Campo | `GET /visitas`, `POST /visitas` | campo |
-| IA | `POST /ia/redactar`, `POST /ia/chat` | planeación y campo |
+| IA | `POST /ia/redactar`, `POST /ia/preguntar` (asistente con herramientas del motor) | redactar: planeación y campo; preguntar: funcionarios |
 | Auditoría | `GET /auditoria` | planeación y admin de datos |
 
 ## Cálculo
@@ -51,8 +52,8 @@ resultados oficiales de cada carga; el front, para simular en vivo cuando se mue
 La IA (`/ia/redactar`) solo redacta a partir de números ya calculados. Si QVAC no responde, devuelve una plantilla
 (`fuente: "plantilla"`).
 
-El asistente (`/ia/chat`) responde preguntas libres. El front envía la conversación completa en cada turno
-(`PeticionChat`: hasta 30 mensajes de 1.500 caracteres, el último del usuario) y recibe `RespuestaChat`: el texto
-plano, las `consultas` que hizo el modelo sobre los resultados del motor y `cifras_verificadas`. Si viene en `false`,
-la respuesta trae alguna cifra que no salió de las consultas y hay que mostrarla con un aviso. Sin QVAC, o si el
-servidor de inferencia está ocupado, responde 503 con `{ "error": … }`: no hay plantilla para una pregunta libre.
+El asistente (`/ia/preguntar`) devuelve `texto` en markdown sencillo, que el chat pinta así: **negrita**, listas con
+`- ` o `1. `, fórmulas LaTeX en bloque entre `$$…$$` o `\[…\]` (pueden ocupar varias líneas) y en línea entre `$…$`
+o `\(…\)`; también admite química con `\ce{…}`. El prompt de sistema de QVAC debe pedirle escribir las fórmulas
+así, nunca como imagen ni con HTML. Dos gráficas se piden con una línea sola: `[[pesos:wf,ws]]` y
+`[[escala:medio,alto,critico]]` (un cuarto número opcional marca el puntaje de un inmueble).
