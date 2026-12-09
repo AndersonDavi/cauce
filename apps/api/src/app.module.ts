@@ -2,6 +2,7 @@ import { type DynamicModule, Module } from "@nestjs/common";
 import { CargasModule } from "./cargas/cargas.module.js";
 import type { Config } from "./config.js";
 import { DatosModule } from "./datos/datos.module.js";
+import { IaModule } from "./ia/ia.module.js";
 import { ModeloModule } from "./modelo/modelo.module.js";
 import { NucleoModule } from "./nucleo/nucleo.module.js";
 import { PublicoModule } from "./publico/publico.module.js";
@@ -15,7 +16,7 @@ export class AppModule {
   static con(config: Config): DynamicModule {
     return {
       module: AppModule,
-      imports: [NucleoModule.con(config), SesionModule, CargasModule, DatosModule, ModeloModule, PublicoModule],
+      imports: [NucleoModule.con(config), SesionModule, CargasModule, DatosModule, ModeloModule, PublicoModule, IaModule],
       controllers: [SaludController],
       providers: [SaludService],
     };

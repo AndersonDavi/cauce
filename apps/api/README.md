@@ -48,6 +48,7 @@ El token va en `Authorization: Bearer <token>` y dura 8 horas.
 | Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` |
 | Modelo | `GET` y `PUT /modelo/parametros`, `GET /resultados`, `GET /resultados.csv`, `GET /indicadores` |
 | Pública | `GET /publico/zonas`, `GET /publico/zonas.geojson` (sin sesión, solo agregados por zona) |
+| IA | `POST /ia/redactar` (`tipo`: `zona`, `ficha_familia` o `mensaje`; `id`; `canal` opcional) |
 
 Quién puede usar cada ruta no se decide aquí: lo dice `RUTAS` en `@cauce/contrato`. Un guardia global lo lee; una ruta
 que no está en el contrato queda solo para funcionarios, salvo que se marque con `@Publica()`.
@@ -66,6 +67,7 @@ src/cargas/              cargas por conjunto, versiones y reporte de calidad
 src/modelo/              puntajes, niveles e indicadores con @cauce/motor
 src/datos/               zonas, inmuebles, eventos y costos vigentes
 src/publico/             vista pública agregada
+src/ia/                  redacción con QVAC: hechos del motor, cliente del servidor, revisión y plantillas
 src/comun/               formato de errores
 test/                    tests con Vitest y supertest (test/ayudas.ts arma una API con sesión por rol)
 ```
@@ -116,3 +118,7 @@ Secretos solo por variables de entorno (`.env`, nunca en el repo). `.env.example
 La redacción usa un servidor de inferencia de QVAC por HTTP (API compatible con OpenAI): el que presta la organización
 del reto o uno propio con `qvac serve --openai`. Variables: `QVAC_URL`, `QVAC_API_KEY` (token Bearer) y `QVAC_MODELO`.
 Sin `QVAC_URL`, la API responde con plantillas.
+
+El modelo solo pone en palabras lo que ya calculó el motor. Recibe una lista corta de hechos, sin identificadores,
+direcciones ni teléfonos de los hogares, y su texto se revisa antes de mostrarlo: si trae una cifra que no estaba en
+los datos o se pasa del largo, sale la plantilla (`fuente: "plantilla"`). Lo mismo si el servidor está ocupado.
