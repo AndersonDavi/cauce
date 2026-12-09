@@ -215,11 +215,11 @@ function agregarEtiquetas(m: MapaML, fondo: string) {
     layout: {
       "text-field": ["format", ["upcase", ["match", ["get", "tipo_amenaza"], "inundacion", "Inundación", "deslizamiento", "Deslizamiento", "Incendio"]], { "font-scale": 0.72 }, "\n", {}, ["get", "nombre"], {}],
       "text-font": ["Noto Sans Bold"],
-      "text-size": ["interpolate", ["linear"], ["zoom"], 11, 11, 15, 15],
+      "text-size": ["interpolate", ["linear"], ["zoom"], 11, 10, 15, 13],
       "text-letter-spacing": 0.02,
       "text-line-height": 1.15,
-      "text-variable-anchor": ["top", "bottom", "left", "right"],
-      "text-radial-offset": 1.2,
+      "text-anchor": "bottom",
+      "text-offset": [0, -0.5],
     },
     paint: { "text-color": colorPorTipo(), "text-halo-color": fondo, "text-halo-width": 2, "text-halo-blur": 0.5 },
   });
@@ -366,7 +366,7 @@ export function Mapa(props: MapaProps) {
     const m = mapa.current;
     if (!m || props.modo !== "3d" || !props.animar) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const quieto = () => cuadroAmenazas3d(m, amenazas3d, 3.2, true);
+      const quieto = () => cuadroAmenazas3d(m, 3.2);
       quieto();
       m.once("idle", quieto);
       return;
@@ -377,7 +377,7 @@ export function Mapa(props: MapaProps) {
     const bucle = (ahora: number) => {
       if (ahora - previo >= 33) {
         previo = ahora;
-        cuadroAmenazas3d(m, amenazas3d, (ahora - inicio) / 1000, true);
+        cuadroAmenazas3d(m, (ahora - inicio) / 1000);
       }
       cuadro = requestAnimationFrame(bucle);
     };

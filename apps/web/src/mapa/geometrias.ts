@@ -27,19 +27,20 @@ export function huellas(
   };
 }
 
-/** Un punto por zona (centro del polígono de amenaza alta) para su etiqueta. */
+/**
+ * Un punto por zona para su etiqueta: el vértice más al norte del polígono de amenaza media (el exterior). La etiqueta
+ * se ancla por debajo de ese punto, así queda sobre el borde de la zona y no tapa el mapa de calor.
+ */
 export function etiquetasZonas(zonas: { features: { geometry: { type: string; coordinates: unknown }; properties: { id_zona: string; nombre_zona: string; tipo_amenaza: TipoAmenaza; elemento: string; nivel_amenaza: string | null } }[] }) {
   const features = zonas.features
-    .filter((f) => f.properties.elemento === "zona" && f.properties.nivel_amenaza === "alta" && f.geometry.type === "Polygon")
+    .filter((f) => f.properties.elemento === "zona" && f.properties.nivel_amenaza === "media" && f.geometry.type === "Polygon")
     .map((f) => {
       const anillo = (f.geometry.coordinates as Posicion[][])[0]!;
-      const n = anillo.length - 1 || 1;
-      const lon = anillo.slice(0, n).reduce((s, p) => s + p[0], 0) / n;
-      const lat = anillo.slice(0, n).reduce((s, p) => s + p[1], 0) / n;
+      const norte = anillo.reduce((a, p) => (p[1] > a[1] ? p : a), anillo[0]!);
       const nombre = f.properties.nombre_zona.replace(/^(Inundación ribereña|Inundación|Ladera|Cobertura vegetal)\s+/, "");
       return {
         type: "Feature" as const,
-        geometry: { type: "Point" as const, coordinates: [lon, lat] as Posicion },
+        geometry: { type: "Point" as const, coordinates: norte },
         properties: { id_zona: f.properties.id_zona, nombre, tipo_amenaza: f.properties.tipo_amenaza },
       };
     });

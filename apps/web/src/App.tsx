@@ -147,6 +147,7 @@ function Territorio({ publico }: { publico: boolean }) {
               variante={animar ? "primario" : "secundario"}
               tamano="s"
               aria-pressed={animar}
+              title="Simulación ilustrativa, no un modelo físico: el agua sube desde el cauce, la tierra se desliza en la ladera y el fuego arde en la cobertura vegetal"
               onClick={() => {
                 localStorage.setItem("cauce.animar", animar ? "no" : "si");
                 setAnimar(!animar);
@@ -155,7 +156,7 @@ function Territorio({ publico }: { publico: boolean }) {
               <IconoAmenaza tipo="inundacion" tamano={14} />
               <IconoAmenaza tipo="deslizamiento" tamano={14} />
               <IconoAmenaza tipo="incendio_forestal" tamano={14} />
-              Amenazas en acción
+              Simular amenazas
             </Boton>
           )}
         </div>
