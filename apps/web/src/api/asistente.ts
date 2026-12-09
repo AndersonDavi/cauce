@@ -6,6 +6,7 @@
 import { PREFIJO_API, type Inmueble, type MensajeAsistente, type ParametrosModelo, type RespuestaAsistente, type ResultadoInmueble, type ZonasGeoJSON } from "@cauce/contrato";
 import type { ResultadoPlan } from "@cauce/motor";
 import { MODO, type VersionCarga } from "./cliente";
+import { NOMBRE_ASISTENTE } from "../ui/nombre-asistente";
 
 /** Lo que el asistente puede consultar (en mock): lo mismo que ya muestra la app. */
 export interface ContextoAsistente {
@@ -218,7 +219,7 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
 
   if (tiene("hola", "buenas", "buenos dias", "que puedes", "ayuda", "quien eres")) {
     return {
-      texto: "Hola, soy el asistente de Cauce. Respondo con las cifras del plan y de los datos vigentes, y te ayudo a usar la app. Prueba con una de estas preguntas:",
+      texto: `Hola, soy ${NOMBRE_ASISTENTE}, el asistente de Cauce. Respondo con las cifras del plan y de los datos vigentes, y te ayudo a usar la app. Prueba con una de estas preguntas:`,
       fuente: "plantilla",
       herramientas: [],
       acciones: [],

@@ -1091,6 +1091,31 @@ button.ui-insignia-ia:hover {
 .ui-mascota--pensando .ui-mascota__ojos {
   animation: ui-mascota-mirar 2.4s steps(1) infinite;
 }
+/* Gestos de reposo: cambian píxeles (mascota.tsx); aquí solo se corre la mirada de a un píxel y no parpadea mientras dura */
+.ui-mascota--gesto .ui-mascota__ojos {
+  animation: none;
+}
+.ui-mascota--gesto-arriba .ui-mascota__mirada {
+  transform: translateY(-1px);
+}
+.ui-mascota--gesto-lados .ui-mascota__mirada {
+  animation: ui-mascota-lados 1.6s steps(1) infinite;
+}
+@keyframes ui-mascota-lados {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  12% {
+    transform: translateX(-1px);
+  }
+  45% {
+    transform: translateX(1px);
+  }
+  80% {
+    transform: translateX(0);
+  }
+}
 .ui-mascota--hablando .ui-mascota__boca-a {
   animation: ui-mascota-boca-a 0.5s steps(1) infinite;
 }
@@ -1141,7 +1166,8 @@ button.ui-insignia-ia:hover {
 }
 @media (prefers-reduced-motion: reduce) {
   .ui-mascota *,
-  .ui-mascota__cuerpo {
+  .ui-mascota__cuerpo,
+  .ui-mascota__mirada {
     animation: none !important;
   }
 }

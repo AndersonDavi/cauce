@@ -46,6 +46,8 @@ import {
   Leyenda,
   Marca,
   Mascota,
+  GESTOS_MASCOTA,
+  type GestoMascota,
   PensandoIA,
   EntradaMensaje,
   TextoEnVivo,
@@ -515,6 +517,29 @@ export function SistemaDiseno() {
           Carita en pixel art de un solo color (hereda el color del texto). Reposo :) parpadea. Pensando :| mira de lado mientras se arma la respuesta.
           Hablando alterna :) y :O mientras aparece el texto. Alerta :O tiembla cuando hay una alerta de lluvia. Triste :( para errores y travieso ;P para
           respuestas ligeras.
+        </p>
+        <div className="sd__fila sd__fila--ancha">
+          <div className="sd__icono" style={{ minWidth: 120 }}>
+            <Mascota tamano={96} />
+            <code>reposo (al azar)</code>
+          </div>
+          {(Object.keys(GESTOS_MASCOTA) as GestoMascota[]).map((g) => (
+            <div key={g} className="sd__icono" style={{ minWidth: 120 }}>
+              <Mascota gesto={g} tamano={96} />
+              <code>{GESTOS_MASCOTA[g].nombre}</code>
+            </div>
+          ))}
+        </div>
+        <div className="sd__fila">
+          <Mascota tamano={32} />
+          <Mascota tamano={72} />
+          <Mascota tamano={32} gesto="sonrisa" />
+          <Mascota tamano={72} gesto="bostezo" />
+        </div>
+        <p className="sd__nota">
+          Gestos de reposo: cada 4 a 8 segundos la mascota hace uno al azar (nunca el mismo dos veces seguidas) y vuelve a :). Cambian píxeles enteros,
+          así que se leen igual en el botón y la cabecera (32 px) que en la bienvenida (72 px). Con "reducir movimiento" se queda quieta en :).
+          Arriba, cada gesto fijo con <code>gesto=&quot;…&quot;</code>; la primera carita los alterna sola.
         </p>
       </Seccion>
 

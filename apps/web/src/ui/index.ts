@@ -10,6 +10,7 @@ export * from "./flujo";
 export * from "./amenazas";
 export * from "./usuario";
 export * from "./mascota";
+export * from "./nombre-asistente";
 export * from "./animaciones-chat";
 export * from "./formula";
 export * from "./graficas-chat";
