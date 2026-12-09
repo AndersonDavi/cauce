@@ -113,6 +113,7 @@
 @media (min-width: 1280px) {
   .app:has(> .ui-asistente) {
     --chat: calc(min(400px, 100vw - 24px) + var(--esp-3));
+    --reserva-boton: 0px;
   }
 }
 .mapa .maplibregl-ctrl-top-right {
@@ -132,7 +133,7 @@
     left: var(--esp-3);
     right: calc(56px + var(--chat, 0px));
     width: auto;
-    max-height: calc(100% - 64px - var(--esp-4));
+    max-height: calc(100% - 64px - var(--esp-4) - var(--reserva-boton, 112px));
   }
   /* Mapa angosto: la ficha va a lo ancho y el zoom se queda en su sitio, a su derecha. */
   .mapa:has(.detalle) .maplibregl-ctrl-top-right {
@@ -331,7 +332,9 @@
   transition: right var(--medio) var(--curva);
   z-index: 3;
   width: 360px;
-  max-height: calc(100% - 2 * var(--esp-3));
+  /* Termina arriba del botón redondo del asistente (abajo a la derecha) para que no le tape las cifras. Con el chat abierto
+     en pantalla ancha la ficha se corre a su izquierda y vuelve a usar todo el alto. */
+  max-height: calc(100% - 2 * var(--esp-3) - var(--reserva-boton, 112px));
   overflow-y: auto;
   padding: var(--esp-4);
   border-radius: var(--radio-l);

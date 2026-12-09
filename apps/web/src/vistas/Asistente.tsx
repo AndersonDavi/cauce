@@ -27,6 +27,11 @@ export function Asistente() {
       setSaliendo(false);
     }, 260);
   }, []);
+  // Y al revés: abrir el chat en una ventana angosta guarda la ficha del inmueble. Nunca quedan uno encima del otro.
+  const abrir = useCallback(() => {
+    if (c.seleccion && window.innerWidth < 1280) c.seleccionar(null);
+    setAbierto(true);
+  }, [c]);
   useEffect(() => {
     if (c.seleccion && abierto && window.innerWidth < 1280) cerrar();
     // Solo al elegir un inmueble: no debe volver a cerrarlo si la persona reabre el chat con la ficha puesta.
@@ -94,7 +99,7 @@ export function Asistente() {
           onReiniciar={() => setMensajes([])}
         />
       )}
-      <BotonAsistente abierto={abierto && !saliendo} onClick={() => (abierto ? cerrar() : setAbierto(true))} estado={pensando ? "pensando" : "reposo"} />
+      <BotonAsistente abierto={abierto && !saliendo} onClick={() => (abierto ? cerrar() : abrir())} estado={pensando ? "pensando" : "reposo"} />
     </>
   );
 }
