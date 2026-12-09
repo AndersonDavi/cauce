@@ -6,6 +6,7 @@ import {
   COLOR_NIVEL,
   ETIQUETA_NIVEL,
   Esqueleto,
+  IconoAmenaza,
   IconoCargar,
   IconoLuna,
   IconoMapa,
@@ -142,13 +143,13 @@ function Territorio({ publico }: { publico: boolean }) {
           />
         </div>
         <div className="mapa__leyendas">
-          {!publico && <Leyenda titulo="Riesgo (hexágonos e inmuebles)" filas={(["critico", "alto", "medio", "bajo"] as const).map((n) => ({ color: COLOR_NIVEL[n], etiqueta: ETIQUETA_NIVEL[n] }))} />}
+          {!publico && <Leyenda titulo="Riesgo" filas={(["critico", "alto", "medio", "bajo"] as const).map((n) => ({ color: COLOR_NIVEL[n], etiqueta: ETIQUETA_NIVEL[n] }))} />}
           <Leyenda
-            titulo="Amenaza (borde de la zona)"
+            titulo="Amenaza"
             filas={[
-              { color: COLOR_AMENAZA.inundacion, etiqueta: "Inundación", forma: "area" },
-              { color: COLOR_AMENAZA.deslizamiento, etiqueta: "Deslizamiento", forma: "area" },
-              { color: COLOR_AMENAZA.incendio_forestal, etiqueta: "Incendio", forma: "area" },
+              { color: COLOR_AMENAZA.inundacion, etiqueta: "Inundación", icono: <IconoAmenaza tipo="inundacion" tamano={16} /> },
+              { color: COLOR_AMENAZA.deslizamiento, etiqueta: "Deslizamiento", icono: <IconoAmenaza tipo="deslizamiento" tamano={16} /> },
+              { color: COLOR_AMENAZA.incendio_forestal, etiqueta: "Incendio", icono: <IconoAmenaza tipo="incendio_forestal" tamano={16} /> },
               { color: COLOR_AMENAZA.inundacion, etiqueta: "Cauce", forma: "linea" },
             ]}
           />

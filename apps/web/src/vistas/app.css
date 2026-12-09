@@ -661,3 +661,13 @@
   box-shadow: var(--sombra);
   cursor: pointer;
 }
+
+.detalle__amenaza,
+.publico__cabecera > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lista__detalle .ui-amenaza {
+  vertical-align: -2px;
+}

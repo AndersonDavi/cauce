@@ -1,7 +1,7 @@
 // Panel "por qué": qué variables subieron el puntaje de un inmueble.
 
 import type { Contribucion, Factor } from "@cauce/contrato";
-import { Barra, Boton, ChipNivel, COLOR_FACTOR, ETIQUETA_AMENAZA, ETIQUETA_FACTOR, numero, unDecimal } from "../ui";
+import { Barra, Boton, ChipNivel, COLOR_FACTOR, ETIQUETA_AMENAZA, ETIQUETA_FACTOR, IconoAmenaza, numero, unDecimal } from "../ui";
 import { useCauce } from "../estado/cauce";
 
 const FACTORES: Factor[] = ["amenaza", "fisica", "social"];
@@ -79,7 +79,9 @@ export function Detalle() {
 
       <section className="detalle__factor">
         <div className="detalle__factor-cabecera">
-          <span>{ETIQUETA_AMENAZA[inm.tipo_amenaza]}</span>
+          <span className="detalle__amenaza">
+            <IconoAmenaza tipo={inm.tipo_amenaza} tamano={18} /> {ETIQUETA_AMENAZA[inm.tipo_amenaza]}
+          </span>
           <span className="detalle__peso">{inm.fuente_amenaza}</span>
         </div>
         {inm.marcas.length > 0 && (

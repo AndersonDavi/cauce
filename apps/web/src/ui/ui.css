@@ -109,15 +109,93 @@
   color: var(--senal-alerta);
 }
 .ui-select {
-  height: 34px;
-  padding: 0 28px 0 var(--esp-3);
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  width: 100%;
+  height: 36px;
+  padding: 0 32px 0 var(--esp-3);
   border-radius: var(--radio-s);
   border: 1px solid var(--borde);
-  background: var(--elevada) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center;
-  appearance: none;
+  background: var(--elevada) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center;
   font-size: var(--texto-s);
+  text-align: left;
   min-width: 0;
+  cursor: pointer;
+  transition: border-color var(--rapido), box-shadow var(--rapido);
+}
+.ui-select:hover {
+  border-color: var(--apagado);
+}
+.ui-desplegable--abierto .ui-select {
+  border-color: var(--tinta);
+  box-shadow: 0 0 0 3px var(--relleno-fuerte);
+}
+.ui-select__texto {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+.ui-select__texto--vacio {
+  color: var(--apagado);
+}
+
+/* Lista del desplegable */
+.ui-desplegable {
+  position: relative;
+}
+.ui-lista {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 100%;
+  max-width: min(360px, 90vw);
+  max-height: 280px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border-radius: var(--radio-m);
+  background: var(--elevada);
+  border: 1px solid var(--borde);
+  box-shadow: var(--sombra);
+  animation: ui-lista-abrir var(--rapido) var(--curva);
+  transform-origin: top;
+}
+@keyframes ui-lista-abrir {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+.ui-lista__opcion {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  padding: 8px 10px;
+  border-radius: var(--radio-s);
+  font-size: var(--texto-s);
+  cursor: pointer;
+}
+.ui-lista__opcion--activa {
+  background: var(--relleno-fuerte);
+}
+.ui-lista__opcion[aria-selected="true"] {
+  font-weight: 600;
+}
+.ui-lista__texto {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-lista__marca {
+  flex: none;
+  color: var(--texto);
 }
 .ui-campo--error .ui-select {
   border-color: var(--senal-alerta);

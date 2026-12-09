@@ -9,7 +9,7 @@ import maplibregl, { type ExpressionSpecification, type GeoJSONSource, type LngL
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection, Inmueble, NivelRiesgo, ParametrosModelo, Punto as PuntoGeo, ResultadoInmueble, ZonasGeoJSON } from "@cauce/contrato";
 import { nivelDe } from "@cauce/motor";
-import { COLOR_AMENAZA, COLOR_NIVEL } from "../ui";
+import { COLOR_AMENAZA, COLOR_NIVEL, imagenesAmenaza } from "../ui";
 import type { Tema } from "../estado/cauce";
 import { etiquetasZonas, hexagonos, huellas } from "./hexagonos";
 
@@ -21,6 +21,9 @@ const ESTILOS: Record<Tema, string> = {
 };
 const RELIEVE = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 const SATELITE = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+
+/** Insignias de amenaza rasterizadas una sola vez; se registran de nuevo en cada cambio de estilo. */
+let iconos: ReturnType<typeof imagenesAmenaza> | null = null;
 
 /** Zoom en el que los hexágonos dan paso a los inmuebles. */
 const Z_CAMBIO = 14.3;
@@ -216,7 +219,16 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
     paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 10, 17, 20], "circle-color": "transparent", "circle-stroke-color": oscuro ? "#FAFAFA" : "#09090B", "circle-stroke-width": 2.5, "circle-pitch-alignment": "map" },
   });
 
-  // Etiqueta de cada zona en el color de su amenaza.
+  // Etiqueta de cada zona: insignia de su amenaza y nombre en su color. Se agrega cuando las insignias están listas.
+  iconos ??= imagenesAmenaza();
+  void iconos.then((imgs) => {
+    if (!m.getSource("etiquetas") || m.getLayer("zona-etiqueta")) return;
+    for (const { nombre, imagen } of imgs) if (!m.hasImage(nombre)) m.addImage(nombre, imagen, { pixelRatio: 2 });
+    agregarEtiquetas(m, fondo);
+  });
+}
+
+function agregarEtiquetas(m: MapaML, fondo: string) {
   m.addLayer({
     id: "zona-etiqueta",
     type: "symbol",
@@ -228,9 +240,12 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
       "text-size": ["interpolate", ["linear"], ["zoom"], 11, 11, 15, 15],
       "text-letter-spacing": 0.02,
       "text-line-height": 1.15,
-      "text-allow-overlap": false,
-      "text-variable-anchor": ["top", "bottom", "left", "right"],
-      "text-radial-offset": 1.2,
+      "text-anchor": "top",
+      "text-offset": [0, 1.25],
+      "text-optional": true,
+      "icon-image": ["concat", "amenaza-", ["get", "tipo_amenaza"]],
+      "icon-size": ["interpolate", ["linear"], ["zoom"], 11, 0.75, 15, 1],
+      "icon-allow-overlap": true,
     },
     paint: { "text-color": colorPorTipo(), "text-halo-color": fondo, "text-halo-width": 2, "text-halo-blur": 0.5 },
   });
