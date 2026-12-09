@@ -1,14 +1,14 @@
 // "Simular amenazas" en la vista 3D. Animación ilustrativa, sin física, sobre las zonas del sample.
 // - Inundación: llueve y el río se desborda desde el cauce, primero hasta el borde de la franja de amenaza alta y
 //   luego hasta el de la media, y baja. El agua es una cinta pegada al terreno (three.js, con sombreador).
-// - Deslizamiento: con el relieve se busca hacia dónde baja la ladera. Se abre una grieta en lo alto y una lengua de
-//   lodo baja, se abre y se detiene en el borde de la zona media, con rocas y polvo en su frente.
+// - Deslizamiento: la ruta sigue la pendiente real del relieve. Se abre una grieta en lo alto y la tierra baja por
+//   donde más cae el terreno, hasta que se aplana o llega al borde de la zona media, con rocas y polvo en su frente.
 // - Incendio: el fuego pasa de foco en foco (llamas, chispas y humo) y deja el suelo quemado.
 // Los inmuebles que alcanza cada amenaza cambian de color mientras dura.
 
 import type { ExpressionSpecification, Map as MapaML } from "maplibre-gl";
 import type { FeatureCollection, Inmueble, Posicion, Punto, ZonasGeoJSON } from "@cauce/contrato";
-import { BASE_RIO, ardor, capaEscena3d, estadoAgua, estadoDeslizamiento, estadoFuego, filtroEscena, inicioFoco, orillaAgua, reloj, semiancho, type Escena3d, type Rio } from "./escena3d";
+import { BASE_RIO, ardor, capaEscena3d, estadoAgua, estadoDeslizamiento, estadoFuego, filtroEscena, inicioFoco, orillaAgua, reloj, semiancho, type Escena3d, type Ladera, type Rio } from "./escena3d";
 
 const M_LAT = 110_540;
 const mEste = (lat: number) => 111_320 * Math.cos((lat * Math.PI) / 180);
@@ -68,7 +68,7 @@ const alisar = (v: number[]) =>
 /** Inmueble que una amenaza puede alcanzar, con lo necesario para saber cuándo. */
 type Expuesto =
   | { id: string; id_zona: string; tipo: "agua"; d: number; alta: number; media: number }
-  | { id: string; id_zona: string; tipo: "lodo"; ladera: number; lngLat: Posicion }
+  | { id: string; id_zona: string; tipo: "lodo"; laderas: number[]; lngLat: Posicion }
   | { id: string; id_zona: string; tipo: "fuego"; orden: number };
 
 export interface DatosAmenazas3d {
@@ -84,6 +84,7 @@ export interface DatosAmenazas3d {
 }
 
 const FOCOS_POR_ZONA = 14;
+const DESPRENDIMIENTOS_POR_ZONA = 3;
 /** Un inmueble a menos de estos metros de un foco encendido cuenta como alcanzado por el incendio. */
 const RADIO_FUEGO = 70;
 
@@ -140,8 +141,10 @@ export function datosAmenazas3d(zonas: ZonasGeoJSON, inmuebles: Inmueble[]): Dat
     if (p.tipo_amenaza === "deslizamiento") {
       const media = poligono(p.id_zona, "media");
       const radioMedia = media ? media.reduce((s, v) => s + lejos(v, centro), 0) / media.length : radio * 1.6;
-      for (const inm of deZona(p.id_zona)) expuestos.push({ id: inm.id_inmueble, id_zona: p.id_zona, tipo: "lodo", ladera: escena.laderas.length, lngLat: [inm.longitud, inm.latitud] });
-      escena.laderas.push({ id_zona: p.id_zona, centro, radio, radioMedia, ruta: null, alturas: [] });
+      // Con el relieve real cada desprendimiento es corto: la zona tiene varios, cada uno desde su propia cabecera.
+      const laderas = Array.from({ length: DESPRENDIMIENTOS_POR_ZONA }, (_, turno) => escena.laderas.length + turno);
+      for (const inm of deZona(p.id_zona)) expuestos.push({ id: inm.id_inmueble, id_zona: p.id_zona, tipo: "lodo", laderas, lngLat: [inm.longitud, inm.latitud] });
+      for (const turno of laderas.keys()) escena.laderas.push({ id_zona: p.id_zona, centro, radio, radioMedia, turno, ruta: null, largo: 0, alturas: [] });
     }
 
     // Focos de fuego: pocos, separados entre sí y lejos de los inmuebles. Prenden en orden, del primero al más lejano.
@@ -226,42 +229,89 @@ export function montarAmenazas3d(m: MapaML, d: DatosAmenazas3d, antesDe?: string
 
 export const CAPAS_AMENAZAS_3D = ["quemado", "brasas", "escena-3d"];
 
+const PASOS_MAXIMOS = 40;
+
 /**
- * Ruta de cada ladera: del punto más alto al más bajo de su borde, y un poco más allá (el lodo se sale de la zona).
- * Se recalcula cada pocos segundos: el relieve llega primero en teselas gruesas y luego en finas, y con las gruesas
- * lo alto y lo bajo pueden salir al revés. Si la ladera es plana, baja hacia el sur.
+ * Ruta de un desprendimiento siguiendo el relieve: arranca en un punto alto de la zona alta que cae hacia adentro y
+ * avanza paso a paso hacia donde el terreno queda más bajo, hasta el borde de la zona media. El relieve real de estas
+ * zonas es suave y por pendiente sola el material se detendría a los 100 m: como la zona de amenaza del sample llega
+ * hasta ese borde, la simulación (ilustrativa) lo recorre completo, pero con el rumbo y las curvas que da el relieve.
+ * Devuelve false si el relieve aún no da una ruta.
+ */
+function trazarRuta(m: MapaML, l: Ladera) {
+  const exagera = m.getTerrain()?.exaggeration ?? 1;
+  const k = mEste(l.centro[1]);
+  const h = (p: Posicion) => (m.queryTerrainElevation(p) ?? 0) / exagera;
+  const mover = (p: Posicion, rumbo: number, d: number): Posicion => [p[0] + (Math.cos(rumbo) * d) / k, p[1] + (Math.sin(rumbo) * d) / M_LAT];
+  const aCentro = (p: Posicion) => Math.hypot((p[0] - l.centro[0]) * k, (p[1] - l.centro[1]) * M_LAT);
+
+  // Cabeceras posibles: puntos del borde y del interior de la zona alta desde los que el terreno cae hacia el centro.
+  const candidatas = [0.9, 0.5].flatMap((anillo) =>
+    Array.from({ length: anillo > 0.6 ? 16 : 8 }, (_, i) => {
+      const rumbo = (i / (anillo > 0.6 ? 16 : 8)) * Math.PI * 2;
+      const p = mover(l.centro, rumbo, l.radio * anillo);
+      const alto = h(p);
+      return { p, alto, cae: alto - h(mover(l.centro, rumbo, l.radio * (anillo - 0.35))), rumbo };
+    }),
+  );
+  const altos = candidatas.map((c) => c.alto);
+  if (Math.max(...altos) - Math.min(...altos) < 0.3) return false;
+  // De la más alta a la más baja, separadas entre sí; a este desprendimiento le toca la de su turno.
+  const elegidas: typeof candidatas = [];
+  const porAltura = [...candidatas].sort((x, y) => y.alto - x.alto);
+  // Primero las que caen hacia adentro; si no alcanzan para todos los turnos, las más altas que queden.
+  for (const c of [...porAltura.filter((c) => c.cae > 0.3), ...porAltura]) {
+    if (elegidas.every((e) => Math.hypot((e.p[0] - c.p[0]) * k, (e.p[1] - c.p[1]) * M_LAT) > l.radio * 0.55)) elegidas.push(c);
+  }
+  const cabecera = elegidas[l.turno];
+  if (!cabecera) return false;
+
+  const paso = Math.max(12, l.radio / 10);
+  const puntos: Posicion[] = [cabecera.p];
+  let [aqui, rumbo] = [cabecera.p, cabecera.rumbo + Math.PI];
+  const deCabecera = (p: Posicion) => Math.hypot((p[0] - cabecera.p[0]) * k, (p[1] - cabecera.p[1]) * M_LAT);
+  for (let i = 0; i < PASOS_MAXIMOS; i++) {
+    // Abanico hacia adelante: el material no se devuelve.
+    let mejor: { p: Posicion; alto: number; rumbo: number } | null = null;
+    for (const giro of [-0.9, -0.45, 0, 0.45, 0.9]) {
+      const p = mover(aqui, rumbo + giro, paso);
+      // Cada paso se aleja de la cabecera: sin esto, en una hondonada la lengua se enrosca sobre sí misma.
+      if (deCabecera(p) < deCabecera(aqui) + paso * 0.4) continue;
+      const a = h(p);
+      if (!mejor || a < mejor.alto) mejor = { p, alto: a, rumbo: rumbo + giro };
+    }
+    if (!mejor || aCentro(mejor.p) > l.radioMedia * 0.97) break;
+    puntos.push(mejor.p);
+    aqui = mejor.p;
+    // El rumbo cambia de a poco: la lengua hace curvas, no esquinas.
+    rumbo += (mejor.rumbo - rumbo) * 0.6;
+  }
+  if (puntos.length < 3) return false;
+  // Suavizado (los extremos quedan donde están).
+  let ruta = puntos;
+  for (let vuelta = 0; vuelta < 2; vuelta++) {
+    const antes = ruta;
+    ruta = antes.map((p, i): Posicion => (i === 0 || i === antes.length - 1 ? p : [(antes[i - 1]![0] + 2 * p[0] + antes[i + 1]![0]) / 4, (antes[i - 1]![1] + 2 * p[1] + antes[i + 1]![1]) / 4]));
+  }
+  // Si casi no cambió respecto a la anterior, se deja la que hay (otro arreglo obliga a volver a trazar la cinta).
+  const cerca = (a?: Posicion, b?: Posicion) => !!a && !!b && Math.hypot((a[0] - b[0]) * k, (a[1] - b[1]) * M_LAT) < paso;
+  if (l.ruta && cerca(l.ruta[0], ruta[0]) && cerca(l.ruta[l.ruta.length - 1], ruta[ruta.length - 1])) return true;
+  l.ruta = ruta;
+  l.largo = (ruta.length - 1) * paso;
+  l.alturas = [];
+  return true;
+}
+
+/**
+ * Afina la ruta de una ladera por llamada (consultar el relieve es caro), empezando por las que están en pantalla.
+ * Se repite un rato porque el relieve llega primero en teselas gruesas y luego en finas.
  */
 function calcularRutas(m: MapaML, d: DatosAmenazas3d) {
   if (!m.getTerrain()) return;
-  d.intentosRutas++;
-  for (const l of d.escena.laderas) {
-    const k = mEste(l.centro[1]);
-    const borde = Array.from({ length: 16 }, (_, i) => {
-      const a = (i / 16) * Math.PI * 2;
-      const p: Posicion = [l.centro[0] + (Math.cos(a) * l.radio) / k, l.centro[1] + (Math.sin(a) * l.radio) / M_LAT];
-      return { p, h: m.queryTerrainElevation(p) ?? 0 };
-    });
-    const alto = borde.reduce((a, b) => (b.h > a.h ? b : a));
-    const bajo = borde.reduce((a, b) => (b.h < a.h ? b : a));
-    const plana = alto.h - bajo.h < 0.5;
-    if (plana && (l.ruta || d.intentosRutas < 6)) continue;
-    const desde = plana ? ([l.centro[0], l.centro[1] + l.radio / M_LAT] as Posicion) : alto.p;
-    const hasta = plana ? ([l.centro[0], l.centro[1] - l.radio / M_LAT] as Posicion) : bajo.p;
-    // Desde lo alto, cuesta abajo, hasta el borde de la zona media (raíz positiva de |desde + s·u − centro| = R).
-    const [ux0, uy0] = [(hasta[0] - desde[0]) * k, (hasta[1] - desde[1]) * M_LAT];
-    const lu = Math.hypot(ux0, uy0) || 1;
-    const [ux, uy] = [ux0 / lu, uy0 / lu];
-    const [px, py] = [(desde[0] - l.centro[0]) * k, (desde[1] - l.centro[1]) * M_LAT];
-    const R = l.radioMedia * 0.97;
-    const bq = px * ux + py * uy;
-    const sFin = -bq + Math.sqrt(Math.max(0, bq * bq - (px * px + py * py - R * R)));
-    const fin: Posicion = [desde[0] + (ux * sFin) / k, desde[1] + (uy * sFin) / M_LAT];
-    const anterior = l.ruta?.[0];
-    if (anterior && anterior[0] === desde[0] && anterior[1] === desde[1]) continue;
-    // Ruta nueva (otro arreglo): la escena vuelve a trazar la cinta de lodo.
-    l.ruta = Array.from({ length: 12 }, (_, i) => [desde[0] + ((fin[0] - desde[0]) * i) / 11, desde[1] + ((fin[1] - desde[1]) * i) / 11] as Posicion);
-    l.alturas = [];
-  }
+  const vista = m.getBounds();
+  const enVista = d.escena.laderas.filter((l) => vista.contains(l.centro));
+  const candidatas = enVista.length ? enVista : d.escena.laderas;
+  trazarRuta(m, candidatas[d.intentosRutas++ % candidatas.length]!);
 }
 
 let ultimaRuta = 0;
@@ -289,15 +339,19 @@ function marcarAfectados(m: MapaML, d: DatosAmenazas3d, t: number) {
     } else if (e.tipo === "fuego") {
       alcanzado = ardor(e.orden, fuego.c) * fuego.apaga > 0.5;
     } else {
-      const l = d.escena.laderas[e.ladera]!;
-      if (l.ruta && lodo.visible > 0.5) {
+      for (const indice of e.laderas) {
+        const l = d.escena.laderas[indice]!;
+        if (alcanzado || !l.ruta || lodo.visible <= 0.5) continue;
+        // Punto de la ruta más cercano al inmueble: su posición a lo largo (f) y lo que se aparta del eje.
+        const ruta = l.ruta;
         const k = mEste(l.centro[1]);
-        const [a, b] = [l.ruta[0]!, l.ruta[l.ruta.length - 1]!];
-        const [ux, uy] = [(b[0] - a[0]) * k, (b[1] - a[1]) * M_LAT];
-        const [px, py] = [(e.lngLat[0] - a[0]) * k, (e.lngLat[1] - a[1]) * M_LAT];
-        const largo = Math.hypot(ux, uy) || 1;
-        const f = (px * ux + py * uy) / (largo * largo);
-        alcanzado = f > 0 && f < lodo.avance && Math.abs(px * uy - py * ux) / largo < semiancho(l, f) * 0.85;
+        let [mejor, lejos] = [0, Infinity];
+        ruta.forEach((p, i) => {
+          const x = Math.hypot((e.lngLat[0] - p[0]) * k, (e.lngLat[1] - p[1]) * M_LAT);
+          if (x < lejos) [mejor, lejos] = [i, x];
+        });
+        const f = mejor / (ruta.length - 1);
+        alcanzado = f < lodo.avance && lejos < semiancho(l, f) * 0.85;
       }
     }
     const ahora = alcanzado ? e.tipo : "";
@@ -320,7 +374,7 @@ export function cuadroAmenazas3d(m: MapaML, d: DatosAmenazas3d, t: number) {
   reloj.t = t;
   const ahora = performance.now();
   // Las rutas se afinan mientras llega el relieve; después basta con mirarlas de vez en cuando.
-  if (ahora - ultimaRuta > (d.intentosRutas < 8 ? 3000 : 20000)) {
+  if (ahora - ultimaRuta > (d.intentosRutas < 30 ? 700 : 6000)) {
     ultimaRuta = ahora;
     calcularRutas(m, d);
   }
