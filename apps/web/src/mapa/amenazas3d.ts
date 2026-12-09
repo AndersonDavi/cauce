@@ -8,7 +8,7 @@
 
 import type { ExpressionSpecification, GeoJSONSource, Map as MapaML } from "maplibre-gl";
 import type { FeatureCollection, Inmueble, Linea, Poligono, Posicion, Punto, ZonasGeoJSON } from "@cauce/contrato";
-import { capaEscena3d, estadoDeslizamiento, reloj, semiancho, suave, type Escena3d, type Ladera } from "./escena3d";
+import { capaEscena3d, estadoAgua, estadoDeslizamiento, reloj, semiancho, type Escena3d, type Ladera } from "./escena3d";
 
 const M_LAT = 110_540;
 const mEste = (lat: number) => 111_320 * Math.cos((lat * Math.PI) / 180);
@@ -54,7 +54,7 @@ const FOCOS_POR_ZONA = 14;
 export function datosAmenazas3d(zonas: ZonasGeoJSON, inmuebles: Inmueble[]): DatosAmenazas3d {
   const rios: DatosAmenazas3d["rios"] = { type: "FeatureCollection", features: [] };
   const brasas: DatosAmenazas3d["brasas"] = { type: "FeatureCollection", features: [] };
-  const escena: Escena3d = { focos: [], laderas: [] };
+  const escena: Escena3d = { focos: [], laderas: [], cauces: [] };
   const r = azar(7);
   const poligono = (id: string, nivel: string) => {
     const f = zonas.features.find((z) => z.properties.id_zona === id && z.properties.elemento === "zona" && z.properties.nivel_amenaza === nivel);
@@ -71,6 +71,7 @@ export function datosAmenazas3d(zonas: ZonasGeoJSON, inmuebles: Inmueble[]): Dat
       const alta = Math.max(base, ancho(poligono(p.id_zona, "alta")));
       const media = Math.max(alta, ancho(poligono(p.id_zona, "media")));
       rios.features.push({ type: "Feature", geometry: f.geometry, properties: { id_zona: p.id_zona, base, alta: alta - base, media: media - alta } });
+      escena.cauces.push({ id_zona: p.id_zona, linea, base, alta: alta - base, media: media - alta });
     }
     if (p.elemento !== "zona" || p.nivel_amenaza !== "alta" || f.geometry.type !== "Polygon") continue;
     const anillo = f.geometry.coordinates[0]!;
@@ -253,7 +254,6 @@ function calcularRutas(m: MapaML, d: DatosAmenazas3d) {
   if (cambio) (m.getSource("lodo") as GeoJSONSource | undefined)?.setData(tramosLodo(d.escena.laderas) as never);
 }
 
-const CICLO_AGUA = 10;
 let ultimaRuta = 0;
 
 /** ¿Hay alguna zona de amenaza (de las que pasan los filtros) en pantalla? Si no, no vale la pena animar. */
@@ -273,11 +273,8 @@ export function cuadroAmenazas3d(m: MapaML, d: DatosAmenazas3d, t: number) {
     calcularRutas(m, d);
   }
 
-  // Agua: llena la franja alta (0-35 %), luego la media (35-60 %), se sostiene y baja (80-100 %).
-  const c = (t % CICLO_AGUA) / CICLO_AGUA;
-  const baja = 1 - suave((c - 0.8) / 0.2);
-  const a = suave(c / 0.35) * baja;
-  const b = suave((c - 0.35) / 0.25) * baja;
+  // Agua: llena la franja alta, luego la media, se sostiene y baja (estadoAgua, el mismo ciclo de los muñequitos).
+  const { a, b } = estadoAgua(t);
   m.setPaintProperty("agua", "line-width", metros(["+", ["get", "base"], ["*", ["get", "alta"], a], ["*", ["get", "media"], b]]));
 
   // Lodo: avanza cuesta abajo con el frente claro y se desvanece antes de volver a empezar.

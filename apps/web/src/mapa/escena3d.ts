@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as MapaML } from "maplibre-gl";
 import type { Posicion } from "@cauce/contrato";
+import { crearMunequitos, type Cauce3d } from "./munequitos";
 
 export interface Foco {
   id_zona: string;
@@ -32,6 +33,8 @@ export interface Ladera {
 export interface Escena3d {
   focos: Foco[];
   laderas: Ladera[];
+  /** Cauces de las zonas de inundación (para los muñequitos que arrastra la corriente). */
+  cauces: Cauce3d[];
 }
 
 /** Reloj compartido con las capas de MapLibre: lo avanza el bucle de animación del mapa. */
@@ -48,6 +51,13 @@ export const suave = (x: number) => {
   const k = Math.min(1, Math.max(0, x));
   return k * k * (3 - 2 * k);
 };
+/** Ciclo del agua (s): llena la franja alta (0-35 %), luego la media (35-60 %), se sostiene y baja (80-100 %). */
+export const CICLO_AGUA = 10;
+export function estadoAgua(t: number) {
+  const c = (t % CICLO_AGUA) / CICLO_AGUA;
+  const baja = 1 - suave((c - 0.8) / 0.2);
+  return { a: suave(c / 0.35) * baja, b: suave((c - 0.35) / 0.25) * baja };
+}
 export function estadoDeslizamiento(t: number) {
   const c = (t % CICLO_DESLIZAMIENTO) / CICLO_DESLIZAMIENTO;
   return { avance: suave(c / 0.7), visible: suave(c / 0.06) * (1 - suave((c - 0.82) / 0.18)) };
@@ -91,7 +101,7 @@ export function capaEscena3d(id: string, escena3d: Escena3d): CustomLayerInterfa
   let renderer: THREE.WebGLRenderer;
   const escena = new THREE.Scene();
   const camara = new THREE.Camera();
-  const { focos, laderas } = escena3d;
+  const { focos, laderas, cauces } = escena3d;
 
   // Origen común: el centro de todos los elementos. Las posiciones van en metros respecto a él.
   const todos = [...focos.map((f) => f.lngLat), ...laderas.map((l) => l.centro)];
@@ -141,6 +151,10 @@ export function capaEscena3d(id: string, escena3d: Escena3d): CustomLayerInterfa
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     escena.add(m);
   }
+  // EXPERIMENTO: muñequitos huyendo del fuego, arrastrados por el agua y por el lodo.
+  const munequitos = crearMunequitos(focos.length, cauces, laderas.length);
+  escena.add(...munequitos.mallas);
+  const alturaCauce: number[][] = cauces.map((r) => r.linea.map(() => 0));
   escena.add(new THREE.HemisphereLight(0xfff4e0, 0x3a2a1a, 1.6), new THREE.DirectionalLight(0xffffff, 1.4));
 
   let baseOrigen = 0;
@@ -154,6 +168,7 @@ export function capaEscena3d(id: string, escena3d: Escena3d): CustomLayerInterfa
     baseOrigen = altura(origen);
     focos.forEach((f, i) => (alturaFoco[i] = altura(f.lngLat) - baseOrigen));
     for (const l of laderas) if (l.ruta) l.alturas = l.ruta.map((p) => altura(p) - baseOrigen);
+    cauces.forEach((r, i) => (alturaCauce[i] = r.linea.map((p) => altura(p) - baseOrigen)));
   };
 
   const auxiliar = new THREE.Object3D();
@@ -175,6 +190,7 @@ export function capaEscena3d(id: string, escena3d: Escena3d): CustomLayerInterfa
       matNucleo.dispose();
       rocas.geometry.dispose();
       matRoca.dispose();
+      munequitos.liberar();
     },
     render(_gl, args: CustomRenderMethodInput) {
       if (matExterior.userData.oscuro !== apariencia.oscuro) {
@@ -231,6 +247,25 @@ export function capaEscena3d(id: string, escena3d: Escena3d): CustomLayerInterfa
         auxiliar.quaternion.identity();
       });
       rocas.instanceMatrix.needsUpdate = true;
+
+      munequitos.actualizar({
+        t,
+        local,
+        seVe,
+        focos,
+        alturaFoco,
+        agua: estadoAgua(t),
+        alturaCauce,
+        laderas,
+        deslizamiento: { avance, visible },
+        enLadera: (i, f) => {
+          const l = laderas[i]!;
+          if (!l.ruta) return null;
+          const p = enRuta(l, f);
+          const [x, z] = local(p.lon, p.lat);
+          return { x, z, alt: p.alt, dx: p.dir[0] * mEste, dz: -p.dir[1] * M_LAT, semiancho: semiancho(l, f) };
+        },
+      });
 
       const o = MercatorCoordinate.fromLngLat(origen, baseOrigen);
       const s = o.meterInMercatorCoordinateUnits();
