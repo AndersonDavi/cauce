@@ -84,7 +84,7 @@ describe("quién puede redactar", () => {
 
   it("responde 404 si la zona o el hogar no existen", async () => {
     await redactar(sinQvac, { tipo: "zona", id: "ZX-99" }).expect(404);
-    await redactar(sinQvac, { tipo: "ficha_familia", id: "HOG-99999" }).expect(404);
+    await redactar(sinQvac, { tipo: "mensaje", id: "HOG-99999" }).expect(404);
     await redactar(sinQvac, { tipo: "mensaje", id: "NADA" }).expect(404);
   });
 });
@@ -101,11 +101,16 @@ describe("sin QVAC configurado", () => {
     expect(cifrasDe(r.body.texto)).toContain(criticos);
   });
 
-  it("la ficha de una familia no trae identificadores, dirección ni teléfono", async () => {
-    const r = await redactar(sinQvac, { tipo: "ficha_familia", id: HOGAR_QUE_ACEPTA }, "campo").expect(200);
+  it("ya no redacta fichas de familia: los datos de un hogar no se le pasan al modelo", async () => {
+    const r = await redactar(sinQvac, { tipo: "ficha_familia", id: HOGAR_QUE_ACEPTA }, "campo").expect(400);
+    expect(r.body.error).toMatch(/zona o mensaje/);
+  });
+
+  it("el mensaje a un hogar no trae nada de las personas que lo forman", async () => {
+    const r = await redactar(sinQvac, { tipo: "mensaje", id: HOGAR_QUE_ACEPTA, canal: "whatsapp" }, "campo").expect(200);
     expect(r.body.fuente).toBe("plantilla");
-    expect(r.body.texto).toMatch(/Hogar de \d+ persona/);
-    expect(r.body.texto).not.toMatch(/HOG-|INM-|\*\*\*/);
+    expect(r.body.texto).toMatch(/el riesgo de su vivienda es (bajo|medio|alto|crítico)/);
+    expect(r.body.texto).not.toMatch(/HOG-|INM-|\*\*\*|\d+ personas?|menores|adultos mayores|discapacidad|SISBÉN|arriendo/i);
   });
 
   it("un SMS cabe en 160 caracteres en todas las zonas", async () => {
@@ -150,19 +155,21 @@ describe("con QVAC", () => {
     const ficha: { inmueble: Inmueble; hogares: Hogar[] } = (await conQvac.como("campo").get("/api/v1/inmuebles/INM-00001").expect(200)).body;
     const hogar = ficha.hogares.find((h) => h.id_hogar === HOGAR_QUE_ACEPTA)!;
 
-    await redactar(conQvac, { tipo: "ficha_familia", id: HOGAR_QUE_ACEPTA }, "campo").expect(200);
+    await redactar(conQvac, { tipo: "mensaje", id: HOGAR_QUE_ACEPTA, canal: "llamada" }, "campo").expect(200);
     await redactar(conQvac, { tipo: "mensaje", id: HOGAR_QUE_ACEPTA, canal: "sms" }).expect(200);
     expect(qvac.peticiones).toHaveLength(2);
     const enviado = JSON.stringify(qvac.peticiones.map((p) => p.cuerpo));
-    for (const privado of [hogar.id_hogar, ficha.inmueble.id_inmueble, ficha.inmueble.direccion_aprox, hogar.telefono_enmascarado]) {
+    for (const privado of [hogar.id_hogar, ficha.inmueble.id_inmueble, ficha.inmueble.direccion_aprox, hogar.telefono_enmascarado, hogar.tenencia, `SISBÉN`, hogar.canal_contacto_preferido]) {
       expect(privado).toBeTruthy();
       expect(enviado).not.toContain(privado);
     }
+    // Ni cuántas personas son.
+    expect(enviado).not.toMatch(/\d+ personas?\b|menores de 5|adultos? mayor/);
   });
 
   it("si el modelo escribe una cifra que no estaba en los datos, sale la plantilla", async () => {
     qvac.texto = "En esta zona viven 987.654 personas y debe atenderse primero.";
-    const r = await redactar(conQvac, { tipo: "ficha_familia", id: "HOG-00003" }, "campo").expect(200);
+    const r = await redactar(conQvac, { tipo: "zona", id: "ZD-01" }, "campo").expect(200);
     expect(r.body.fuente).toBe("plantilla");
     expect(r.body.texto).not.toContain("987");
   });

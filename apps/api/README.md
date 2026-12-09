@@ -53,7 +53,7 @@ El token va en `Authorization: Bearer <token>` y dura 8 horas.
 | Lluvia | `GET /lluvia/estaciones`, `GET /lluvia` (`id_estacion`, `desde` y `hasta` opcionales) |
 | Alertas | `GET /alertas` (también sin sesión: no trae datos de personas) |
 | Notificaciones | `GET /notificaciones`, `POST /notificaciones`, `POST /notificaciones/:id/aprobar`, `POST /notificaciones/:id/descartar` |
-| IA | `POST /ia/redactar` (`tipo`: `zona`, `ficha_familia` o `mensaje`; `id`; `canal` opcional), `POST /ia/preguntar` (`pregunta`, `historial` y `vista`) |
+| IA | `POST /ia/redactar` (`tipo`: `zona` o `mensaje`; `id`; `canal` opcional), `POST /ia/preguntar` (`pregunta`, `historial` y `vista`) |
 
 Quién puede usar cada ruta no se decide aquí: lo dice `RUTAS` en `@cauce/contrato`. Un guardia global lo lee; una ruta
 que no está en el contrato queda solo para funcionarios, salvo que se marque con `@Publica()`.

@@ -4,7 +4,7 @@ import { DatosService } from "../data/datos.service.js";
 import { ModeloService } from "../model/modelo.service.js";
 import { hechosDeHogar, hechosDeZona } from "./hechos.js";
 import { EsquemaRedactar, MAXIMO_EN_CACHE, type Encargo, type PeticionRedactar, type Redaccion } from "./ia.tipos.js";
-import { encargoDeFicha, encargoDeMensaje, encargoDeZona } from "./plantillas.js";
+import { encargoDeMensaje, encargoDeZona } from "./plantillas.js";
 import { QvacCliente } from "./qvac.cliente.js";
 import { revisar } from "./revision.js";
 
@@ -27,7 +27,7 @@ export class IaService {
 
   async redactar(cuerpo: unknown): Promise<Redaccion> {
     const leida = EsquemaRedactar.safeParse(cuerpo);
-    if (!leida.success) throw new ErrorApi(400, "Hay que enviar tipo (zona, ficha_familia o mensaje), id y, si es un mensaje, un canal válido (telegram, correo, sms, whatsapp o llamada)");
+    if (!leida.success) throw new ErrorApi(400, "Hay que enviar tipo (zona o mensaje), id y, si es un mensaje, un canal válido (telegram, correo, sms, whatsapp o llamada)");
     const encargo = await this.encargoDe(leida.data);
     if (!this.qvac.configurado) return { texto: encargo.plantilla, fuente: "plantilla" };
 
@@ -50,12 +50,6 @@ export class IaService {
 
   private async encargoDe({ tipo, id, canal }: PeticionRedactar): Promise<Encargo> {
     const calculo = await this.modelo.calculo();
-
-    if (tipo === "ficha_familia") {
-      const hogar = hechosDeHogar(calculo, id);
-      if (!hogar) throw new ErrorApi(404, `No existe el hogar ${id}`);
-      return encargoDeFicha(hogar);
-    }
 
     const zona = hechosDeZona(calculo, await this.datos.eventos(), id);
     if (tipo === "zona") {

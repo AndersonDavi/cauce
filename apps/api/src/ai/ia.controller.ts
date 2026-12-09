@@ -23,8 +23,8 @@ export class IaController {
       type: "object",
       required: ["tipo", "id"],
       properties: {
-        tipo: { type: "string", enum: ["zona", "ficha_familia", "mensaje"] },
-        id: { type: "string", description: "zona: id_zona. ficha_familia: id_hogar. mensaje: id_zona (a la zona) o id_hogar (solo si acepta notificaciones)" },
+        tipo: { type: "string", enum: ["zona", "mensaje"] },
+        id: { type: "string", description: "zona: id_zona. mensaje: id_zona (a la zona) o id_hogar (solo si acepta notificaciones)" },
         canal: { type: "string", enum: [...CANALES], description: "Solo para mensaje: define el largo máximo (un SMS, 160 caracteres)" },
       },
     },

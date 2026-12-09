@@ -2,7 +2,7 @@
 // Los dos textos se arman con los mismos hechos, así que dicen lo mismo con o sin modelo.
 
 import type { CanalNotificacion, NivelRiesgo, TipoAmenaza } from "@cauce/contrato";
-import { LARGO_FICHA, LARGO_MENSAJE, LARGO_POR_CANAL, LARGO_ZONA, type Encargo, type HechosHogar, type HechosZona } from "./ia.tipos.js";
+import { LARGO_MENSAJE, LARGO_POR_CANAL, LARGO_ZONA, type Encargo, type HechosZona } from "./ia.tipos.js";
 
 const AMENAZA: Record<TipoAmenaza, string> = { inundacion: "inundación", deslizamiento: "deslizamiento", incendio_forestal: "incendio forestal" };
 const NIVEL: Record<NivelRiesgo, string> = { bajo: "bajo", medio: "medio", alto: "alto", critico: "crítico" };
@@ -59,39 +59,6 @@ export function encargoDeZona(h: HechosZona): Encargo {
     lineas,
     frases: 5,
     maximo: LARGO_ZONA,
-    plantilla,
-  };
-}
-
-export function encargoDeFicha(h: HechosHogar): Encargo {
-  const composicion = `${plural(h.num_personas, "persona", "personas")}: ${plural(h.menores_5, "menor de 5 años", "menores de 5 años")}, ${plural(h.adultos_mayores, "adulto mayor", "adultos mayores")} y ${plural(h.personas_discapacidad, "persona con discapacidad", "personas con discapacidad")}`;
-  const contacto = h.acepta_notificaciones ? `Prefiere que la contacten por ${h.canal_contacto_preferido} y acepta notificaciones` : "No acepta notificaciones: el contacto es solo por visita";
-
-  const lineas = [
-    `Zona: ${h.nombre_zona}, amenaza de ${AMENAZA[h.tipo_amenaza]}, barrio ${h.barrio}`,
-    `Riesgo de la vivienda: nivel ${NIVEL[h.nivel]}, puntaje ${num(h.puntaje)} de 100, puesto ${num(h.posicion)} entre ${num(h.inmuebles)} inmuebles`,
-    ...(h.razones.length ? [`Por qué: ${h.razones.join("; ")}`] : []),
-    `Hogar de ${composicion}`,
-    `Tenencia: ${h.tenencia}. SISBÉN: ${h.grupo_sisben}`,
-    contacto,
-    h.medida ? `Medida que asigna el modelo: ${h.medida}` : "El modelo no asigna medida a esta vivienda",
-  ];
-
-  const plantilla = [
-    `Hogar de ${composicion}, en el barrio ${h.barrio} (${h.nombre_zona}, amenaza de ${AMENAZA[h.tipo_amenaza]}).`,
-    `La vivienda está en riesgo ${NIVEL[h.nivel]}, con ${num(h.puntaje)} puntos de 100 y el puesto ${num(h.posicion)} entre ${num(h.inmuebles)} inmuebles.`,
-    ...(h.razones.length ? [`Razones: ${h.razones.join("; ")}.`] : []),
-    `Tenencia: ${h.tenencia}; SISBÉN: ${h.grupo_sisben}.`,
-    `${contacto}.`,
-    h.medida ? `Medida que asigna el modelo: ${h.medida.toLowerCase()}.` : "El modelo no asigna medida a esta vivienda.",
-  ].join(" ");
-
-  return {
-    audiencia: "el funcionario de campo que va a visitar a esta familia",
-    instruccion: "Escribe una ficha de 3 a 5 frases para preparar la visita: en qué riesgo está la vivienda y por qué, quiénes viven allí y a quién hay que prestar atención, cómo contactarlos y qué medida se propone.",
-    lineas,
-    frases: 5,
-    maximo: LARGO_FICHA,
     plantilla,
   };
 }

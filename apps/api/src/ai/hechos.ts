@@ -1,4 +1,4 @@
-// Hechos para redactar: agregados de una zona y lo que se puede contar de un hogar. Funciones puras sobre un cálculo
+// Hechos para redactar: agregados de una zona y lo mínimo de un hogar para escribirle un mensaje. Funciones puras sobre un cálculo
 // ya hecho por el motor; aquí no se calcula riesgo, solo se cuenta y se ordena.
 
 import type { EventoHistorico, NivelRiesgo, PropiedadesZona } from "@cauce/contrato";
@@ -26,9 +26,6 @@ const NOMBRE_VARIABLE: Record<string, string> = {
   num_personas: "el número de personas por inmueble",
   estrato: "el estrato",
 };
-
-/** Variables de la ficha que se cuentan aparte con los datos del propio hogar. */
-const VARIABLES_DEL_HOGAR = new Set(["dependientes", "grupo_sisben", "tenencia", "num_personas", "estrato"]);
 
 const enRiesgo = (nivel: NivelRiesgo | undefined) => nivel === "critico" || nivel === "alto";
 
@@ -111,29 +108,10 @@ export function hechosDeHogar(calculo: Calculo, id_hogar: string): HechosHogar |
   const inmueble = hogar && calculo.inmuebles.find((i) => i.id_inmueble === hogar.id_inmueble);
   const resultado = inmueble && calculo.porId.get(inmueble.id_inmueble);
   if (!hogar || !inmueble || !resultado) return null;
-  const zona = zonasDe(calculo).get(inmueble.id_zona);
-  const medida = asignarMedida(inmueble, resultado)?.medida;
   return {
-    nombre_zona: zona?.nombre_zona ?? inmueble.id_zona,
+    nombre_zona: zonasDe(calculo).get(inmueble.id_zona)?.nombre_zona ?? inmueble.id_zona,
     tipo_amenaza: inmueble.tipo_amenaza,
-    barrio: inmueble.barrio,
     nivel: resultado.nivel,
-    puntaje: resultado.puntaje,
-    posicion: resultado.posicion,
-    inmuebles: calculo.resultados.length,
-    razones: resultado.contribuciones
-      .filter((c) => c.factor !== "exposicion" && !VARIABLES_DEL_HOGAR.has(c.variable) && c.aporte > 0)
-      .sort((a, b) => b.aporte - a.aporte)
-      .slice(0, 4)
-      .map((c) => c.etiqueta),
-    medida: medida ? ETIQUETA_MEDIDA[medida] : null,
-    num_personas: hogar.num_personas,
-    menores_5: hogar.menores_5,
-    adultos_mayores: hogar.adultos_mayores,
-    personas_discapacidad: hogar.personas_discapacidad,
-    tenencia: hogar.tenencia,
-    grupo_sisben: hogar.grupo_sisben,
-    canal_contacto_preferido: hogar.canal_contacto_preferido,
     acepta_notificaciones: hogar.acepta_notificaciones,
   };
 }
