@@ -1,17 +1,24 @@
-import { type DynamicModule, Global, Module } from "@nestjs/common";
+import { type DynamicModule, Global, Inject, Module, type OnApplicationShutdown } from "@nestjs/common";
 import { ALMACEN, type Almacen } from "../almacen/almacen.js";
 import { AlmacenMemoria } from "../almacen/almacen.memoria.js";
+import { AlmacenPostgres } from "../almacen/postgres/almacen.postgres.js";
 import { CONFIG, type Config } from "../config.js";
 
-function crearAlmacen(config: Config): Almacen {
-  if (config.almacen === "postgres") throw new Error("El almacén en Postgres todavía no está disponible: usa ALMACEN=memoria");
-  return new AlmacenMemoria();
+/** Con Postgres espera a que la base responda y deja el esquema creado antes de que arranque el resto. */
+async function crearAlmacen(config: Config): Promise<Almacen> {
+  if (config.almacen !== "postgres") return new AlmacenMemoria();
+  if (!config.urlBaseDatos) throw new Error("ALMACEN=postgres necesita DATABASE_URL");
+  const almacen = new AlmacenPostgres(config.urlBaseDatos);
+  await almacen.iniciar();
+  return almacen;
 }
 
 /** Lo que usan todos los módulos: la configuración y el almacén. */
 @Global()
 @Module({})
-export class NucleoModule {
+export class NucleoModule implements OnApplicationShutdown {
+  constructor(@Inject(ALMACEN) private readonly almacen: Almacen) {}
+
   static con(config: Config): DynamicModule {
     return {
       module: NucleoModule,
@@ -21,5 +28,10 @@ export class NucleoModule {
       ],
       exports: [CONFIG, ALMACEN],
     };
+  }
+
+  /** Al apagar, cuando ya no entran peticiones, se cierran las conexiones con la base. */
+  async onApplicationShutdown(): Promise<void> {
+    if (this.almacen instanceof AlmacenPostgres) await this.almacen.cerrar();
   }
 }
