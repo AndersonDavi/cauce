@@ -353,8 +353,12 @@ export function Mapa(props: MapaProps) {
       m.on("mouseenter", capa, () => (m.getCanvas().style.cursor = "pointer"));
       m.on("mouseleave", capa, () => (m.getCanvas().style.cursor = ""));
     }
-    // El panel se pliega: el mapa cambia de tamaño sin que cambie la ventana.
-    const ro = new ResizeObserver(() => m.resize());
+    // El panel se pliega: el mapa cambia de tamaño sin que cambie la ventana. Redimensionar deja el lienzo en blanco
+    // hasta el siguiente cuadro (parpadea mientras el panel se anima): se vuelve a pintar en el mismo cuadro.
+    const ro = new ResizeObserver(() => {
+      m.resize();
+      if (m.isStyleLoaded()) m.redraw();
+    });
     ro.observe(contenedor.current);
     mapa.current = m;
     // Solo en desarrollo: acceso desde la consola para depurar la cámara y las capas.
