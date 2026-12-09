@@ -32,6 +32,7 @@ npm run dev          # front en http://127.0.0.1:5173 con datos de ejemplo (VITE
 npm test             # tests del motor
 npm run typecheck
 npm run mock         # regenera los datos de ejemplo desde data/sample
+npm run resultados   # regenera data/resultados/resultados.csv con el motor
 ```
 
 Con `VITE_API=real` (ver `apps/web/.env.example`) el front llama a la API en `/api/v1`. Las instrucciones del back se
@@ -39,6 +40,9 @@ agregan cuando exista.
 
 ## Documentación
 
+- [Archivo de resultados](data/resultados/resultados.csv): `id_inmueble`, `puntaje`, `nivel` y `posicion` de los 910
+  inmuebles, con los parámetros por defecto. Es igual a `GET /api/v1/resultados.csv` y al botón "Descargar CSV" de la
+  lista de prioridad (este usa los pesos que haya en pantalla).
 - [Datos y limpieza](docs/datos.md)
 - [Modelo de riesgo](docs/modelo.md)
 - [Contrato front-back](docs/contrato.md)
