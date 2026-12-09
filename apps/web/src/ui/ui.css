@@ -64,13 +64,19 @@
   display: flex;
   max-width: 100%;
 }
-/* Lleno: las opciones se reparten el ancho y, si no caben, el texto termina en "…" en vez de salirse. */
+/* Lleno: las opciones se reparten el ancho; si no caben, se desplazan de lado (nunca se corta el texto). */
+.ui-segmentado--lleno {
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.ui-segmentado--lleno::-webkit-scrollbar {
+  display: none;
+}
 .ui-segmentado--lleno .ui-segmentado__opcion {
-  flex: 1;
-  min-width: 0;
-  padding: 0 var(--esp-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: 1 0 auto;
+  min-width: max-content;
+  padding: 0 var(--esp-3);
   white-space: nowrap;
 }
 .ui-segmentado__indicador {
@@ -525,20 +531,6 @@
 @media (max-width: 900px) {
   .ui-segmentado__opcion {
     height: 40px;
-  }
-  .ui-segmentado--lleno {
-    overflow-x: auto;
-    scrollbar-width: none;
-    overscroll-behavior-x: contain;
-  }
-  .ui-segmentado--lleno::-webkit-scrollbar {
-    display: none;
-  }
-  .ui-segmentado--lleno .ui-segmentado__opcion {
-    flex: 1 0 auto;
-    min-width: max-content;
-    padding: 0 var(--esp-3);
-    overflow: visible;
   }
 }
 
@@ -1014,4 +1006,74 @@
   .ui-usuario__boton {
     padding: 4px;
   }
+}
+
+/* Foto de perfil */
+.ui-foto {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-4);
+}
+.ui-foto__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+.ui-foto__ayuda {
+  flex-basis: 100%;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+
+/* Aviso en línea */
+.ui-aviso {
+  margin: 0;
+  padding: var(--esp-2) var(--esp-3);
+  border-radius: var(--radio-m);
+  font-size: var(--texto-s);
+}
+.ui-aviso--ok {
+  background: color-mix(in srgb, var(--senal-ok) 14%, transparent);
+  color: var(--senal-ok);
+}
+.ui-aviso--error {
+  background: color-mix(in srgb, var(--senal-alerta) 14%, transparent);
+  color: var(--senal-alerta);
+}
+.ui-aviso--info {
+  background: var(--relleno);
+  color: var(--texto);
+}
+
+/* Insignia de IA local */
+.ui-insignia-ia {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, #7c5cff 45%, transparent);
+  border-radius: var(--radio-pill);
+  background: color-mix(in srgb, #7c5cff 12%, transparent);
+  color: #7c5cff;
+  font: inherit;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+[data-tema="oscuro"] .ui-insignia-ia {
+  color: #b3a1ff;
+}
+button.ui-insignia-ia {
+  cursor: pointer;
+}
+button.ui-insignia-ia:hover {
+  background: color-mix(in srgb, #7c5cff 20%, transparent);
+}
+.ui-insignia-ia--plantilla,
+[data-tema="oscuro"] .ui-insignia-ia--plantilla {
+  border-color: var(--borde);
+  background: var(--relleno);
+  color: var(--apagado);
 }

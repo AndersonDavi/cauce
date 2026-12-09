@@ -1,6 +1,7 @@
 // Avatar (foto o iniciales) y menú de usuario de la barra superior.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Boton, Esqueleto } from "./componentes";
 import { IconoSalir } from "./iconos";
 
 /** "María Pérez" → "MP". */
@@ -93,6 +94,50 @@ export function MenuUsuario({ nombre, correo, foto, rol, onPerfil, onSalir, extr
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Foto de perfil con sus acciones: subir o cambiar (abre el selector de archivos) y quitar. Mientras se procesa, un
+ * esqueleto redondo. La validación y el recorte los hace quien recibe el archivo.
+ */
+export function CampoFoto({ nombre, foto, onArchivo, onQuitar, cargando, aceptar = ".jpg,.jpeg,.png,.webp", ayuda = "JPG, PNG o WebP. Se recorta en cuadrado.", tamano = 88 }: {
+  nombre: string;
+  foto: string | null;
+  onArchivo: (f: File) => void;
+  onQuitar?: () => void;
+  cargando?: boolean;
+  aceptar?: string;
+  ayuda?: string;
+  tamano?: number;
+}) {
+  const archivo = useRef<HTMLInputElement>(null);
+  return (
+    <div className="ui-foto">
+      {cargando ? <Esqueleto ancho={tamano} alto={tamano} style={{ borderRadius: "50%" }} /> : <Avatar nombre={nombre} foto={foto} tamano={tamano} />}
+      <div className="ui-foto__acciones">
+        <input
+          ref={archivo}
+          type="file"
+          accept={aceptar}
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) onArchivo(f);
+            e.target.value = "";
+          }}
+        />
+        <Boton variante="secundario" disabled={cargando} onClick={() => archivo.current?.click()}>
+          {foto ? "Cambiar foto" : "Subir foto"}
+        </Boton>
+        {foto && onQuitar && (
+          <Boton variante="fantasma" disabled={cargando} onClick={onQuitar}>
+            Quitar
+          </Boton>
+        )}
+        {ayuda && <span className="ui-foto__ayuda">{ayuda}</span>}
+      </div>
     </div>
   );
 }

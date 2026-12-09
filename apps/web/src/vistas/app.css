@@ -1001,20 +1001,6 @@
   margin: 0;
   font-size: var(--texto-l);
 }
-.perfil__foto {
-  display: flex;
-  align-items: center;
-  gap: var(--esp-4);
-}
-.perfil__foto-acciones {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--esp-2);
-}
-.perfil__foto-acciones .perfil__nota {
-  flex-basis: 100%;
-}
 .perfil__form {
   display: flex;
   flex-direction: column;
@@ -1037,20 +1023,6 @@
 .perfil__acciones {
   display: flex;
   justify-content: flex-end;
-}
-.perfil__aviso {
-  margin: 0;
-  padding: var(--esp-2) var(--esp-3);
-  border-radius: var(--radio-m);
-  font-size: var(--texto-s);
-}
-.perfil__aviso--ok {
-  background: color-mix(in srgb, var(--senal-ok) 14%, transparent);
-  color: var(--senal-ok);
-}
-.perfil__aviso--error {
-  background: color-mix(in srgb, var(--senal-alerta) 14%, transparent);
-  color: var(--senal-alerta);
 }
 @media (max-width: 900px) {
   .perfil {

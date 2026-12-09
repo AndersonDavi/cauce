@@ -671,3 +671,50 @@ export function Pasos({ pasos, etiqueta }: { pasos: Paso[]; etiqueta: string }) 
     </ol>
   );
 }
+
+// ---------- Aviso ----------
+
+/** Mensaje en línea tras una acción: guardado (ok), error o información. Los errores se anuncian al lector de pantalla. */
+export function Aviso({ tipo = "info", children }: { tipo?: "ok" | "error" | "info"; children: ReactNode }) {
+  return (
+    <p className={clases("ui-aviso", `ui-aviso--${tipo}`, "ui-aparecer")} role={tipo === "error" ? "alert" : "status"}>
+      {children}
+    </p>
+  );
+}
+
+// ---------- Insignia de IA ----------
+
+/**
+ * De dónde salió un texto: redactado por la IA local (QVAC, en el equipo de la entidad) o por la plantilla de respaldo.
+ * Las cifras nunca las pone la IA: salen del motor.
+ */
+export function InsigniaIA({ fuente, modelo, equipo, onClick }: { fuente: "qvac" | "plantilla"; modelo?: string; equipo?: string; onClick?: () => void }) {
+  const texto = fuente === "qvac" ? ["IA local · QVAC", modelo, equipo].filter(Boolean).join(" · ") : "Plantilla";
+  const titulo = fuente === "qvac" ? "Redactado por un modelo que corre en el equipo de la entidad; ningún dato sale a la nube." : "QVAC no respondió: texto de plantilla con las mismas cifras.";
+  const contenido = (
+    <>
+      {fuente === "qvac" ? (
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <rect x="5" y="5" width="14" height="14" rx="2" />
+          <path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4" />
+        </svg>
+      ) : (
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3" />
+        </svg>
+      )}
+      {texto}
+    </>
+  );
+  const clase = clases("ui-insignia-ia", fuente === "plantilla" && "ui-insignia-ia--plantilla");
+  return onClick ? (
+    <button type="button" className={clase} title={titulo} onClick={onClick}>
+      {contenido}
+    </button>
+  ) : (
+    <span className={clase} title={titulo}>
+      {contenido}
+    </span>
+  );
+}

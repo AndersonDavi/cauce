@@ -1,8 +1,8 @@
 // Mi perfil: foto, nombre, correo y contraseña de quien inició sesión. El rol lo asigna el administrador.
 // En real va a /auth/yo; con los datos de ejemplo se guarda en este navegador (api/perfil.ts).
 
-import { useRef, useState, type FormEvent } from "react";
-import { Avatar, Boton, CampoTexto, Chip, Esqueleto, Tarjeta } from "../ui";
+import { useState, type FormEvent } from "react";
+import { Aviso, Boton, CampoFoto, CampoTexto, Chip, Esqueleto, Tarjeta } from "../ui";
 import {
   actualizarPerfil,
   cambiarClave,
@@ -27,14 +27,6 @@ const enfocarPrimero = (ids: string[]) => {
   el?.focus({ preventScroll: true });
 };
 
-function Aviso({ texto, tipo }: { texto: string; tipo: "ok" | "error" }) {
-  return (
-    <p className={`perfil__aviso perfil__aviso--${tipo} ui-aparecer`} role={tipo === "error" ? "alert" : "status"}>
-      {texto}
-    </p>
-  );
-}
-
 function Datos() {
   const { perfil, setPerfil } = useCauce();
   const [nombre, setNombre] = useState(perfil!.nombre);
@@ -43,7 +35,6 @@ function Datos() {
   const [estado, setEstado] = useState<{ texto: string; tipo: "ok" | "error" } | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [subiendoFoto, setSubiendoFoto] = useState(false);
-  const archivo = useRef<HTMLInputElement>(null);
   const cambio = nombre.trim() !== perfil!.nombre || correo.trim().toLowerCase() !== perfil!.correo;
 
   const guardar = async (e: FormEvent) => {
@@ -66,8 +57,7 @@ function Datos() {
     }
   };
 
-  const elegirFoto = async (f: File | undefined) => {
-    if (!f) return;
+  const elegirFoto = async (f: File) => {
     setSubiendoFoto(true);
     setEstado(null);
     try {
@@ -77,28 +67,20 @@ function Datos() {
       setEstado({ texto: x instanceof Error ? x.message : String(x), tipo: "error" });
     } finally {
       setSubiendoFoto(false);
-      if (archivo.current) archivo.current.value = "";
     }
   };
 
   return (
     <Tarjeta className="perfil__tarjeta">
       <h2>Datos personales</h2>
-      <div className="perfil__foto">
-        {subiendoFoto ? <Esqueleto ancho={88} alto={88} style={{ borderRadius: "50%" }} /> : <Avatar nombre={perfil!.nombre} foto={perfil!.foto_url} tamano={88} />}
-        <div className="perfil__foto-acciones">
-          <input ref={archivo} id="perfil-foto" type="file" accept={TIPOS_FOTO} hidden onChange={(e) => void elegirFoto(e.target.files?.[0])} />
-          <Boton variante="secundario" disabled={subiendoFoto} onClick={() => archivo.current?.click()}>
-            {perfil!.foto_url ? "Cambiar foto" : "Subir foto"}
-          </Boton>
-          {perfil!.foto_url && (
-            <Boton variante="fantasma" disabled={subiendoFoto} onClick={() => void quitarFoto().then(setPerfil)}>
-              Quitar
-            </Boton>
-          )}
-          <span className="perfil__nota">JPG, PNG o WebP. Se recorta en cuadrado.</span>
-        </div>
-      </div>
+      <CampoFoto
+        nombre={perfil!.nombre}
+        foto={perfil!.foto_url}
+        cargando={subiendoFoto}
+        aceptar={TIPOS_FOTO}
+        onArchivo={(f) => void elegirFoto(f)}
+        onQuitar={() => void quitarFoto().then(setPerfil)}
+      />
       <form onSubmit={guardar} noValidate className="perfil__form">
         <CampoTexto id="perfil-nombre" etiqueta="Nombre completo" obligatorio valor={nombre} onCambio={setNombre} autoComplete="name" error={errores.nombre} />
         <CampoTexto id="perfil-correo" etiqueta="Correo" tipo="email" obligatorio valor={correo} onCambio={setCorreo} autoComplete="email" error={errores.correo} />
@@ -109,7 +91,7 @@ function Datos() {
             <span className="perfil__nota">Lo asigna el administrador de datos.</span>
           </span>
         </div>
-        {estado && <Aviso {...estado} />}
+        {estado && <Aviso tipo={estado.tipo}>{estado.texto}</Aviso>}
         <div className="perfil__acciones">
           <Boton variante="primario" type="submit" disabled={guardando || !cambio}>
             {guardando ? "Guardando…" : "Guardar cambios"}
@@ -164,7 +146,7 @@ function Clave() {
         {pideActual && <CampoTexto id="clave-actual" etiqueta="Contraseña actual" tipo="password" obligatorio valor={actual} onCambio={setActual} autoComplete="current-password" error={errores.actual} />}
         <CampoTexto id="clave-nueva" etiqueta="Nueva contraseña" tipo="password" obligatorio valor={nueva} onCambio={setNueva} autoComplete="new-password" error={errores.nueva} />
         <CampoTexto id="clave-confirmacion" etiqueta="Repite la nueva contraseña" tipo="password" obligatorio valor={confirmacion} onCambio={setConfirmacion} autoComplete="new-password" error={errores.confirmacion} />
-        {estado && <Aviso {...estado} />}
+        {estado && <Aviso tipo={estado.tipo}>{estado.texto}</Aviso>}
         <div className="perfil__acciones">
           <Boton variante="primario" type="submit" disabled={guardando}>
             {guardando ? "Guardando…" : "Cambiar contraseña"}

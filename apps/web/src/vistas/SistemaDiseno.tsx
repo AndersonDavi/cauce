@@ -1,10 +1,13 @@
 // Catálogo vivo del design system (src/ui): cada componente con sus variantes, para revisarlos y corregirlos.
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ETIQUETA_MEDIDA } from "@cauce/motor";
 import {
+  Avatar,
+  Aviso,
   Barra,
   Boton,
+  CampoFoto,
   CampoTexto,
   Chip,
   ChipNivel,
@@ -19,14 +22,30 @@ import {
   ETIQUETA_FACTOR,
   ETIQUETA_NIVEL,
   Flujo,
+  IconoAmenaza,
+  IconoCargar,
+  IconoLuna,
+  IconoMapa,
+  IconoMas,
+  IconoPanel,
+  IconoPerfil,
+  IconoPublico,
+  IconoSalir,
+  IconoSistema,
+  IconoSol,
+  InsigniaIA,
   Leyenda,
   Marca,
+  MenuUsuario,
   millones,
   numero,
   NumeroAnimado,
   Segmentado,
+  Pasos,
   Selector,
   Tarjeta,
+  ZonaArchivo,
+  type Paso,
 } from "../ui";
 import "./sistema.css";
 
@@ -52,6 +71,59 @@ function Muestra({ color, nombre, valor }: { color: string; nombre: string; valo
   );
 }
 
+/** Foto de ejemplo (dibujada aquí, sin archivos externos) para el avatar con foto. */
+const FOTO_EJEMPLO =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b8def"/><stop offset="1" stop-color="#2f9e6b"/></linearGradient></defs><rect width="96" height="96" fill="url(#g)"/><circle cx="48" cy="38" r="17" fill="#f3d9c4"/><path d="M14 96c4-22 18-32 34-32s30 10 34 32z" fill="#f7f7f7"/></svg>',
+  );
+
+/** Barrios del reto para probar el buscador del desplegable (más de 7 opciones). */
+const BARRIOS = ["San Isidro", "La Esperanza", "Villa del Sol", "El Carmen", "El Centro", "Santa Inés", "San Rafael", "Los Almendros", "Brisas del Sur", "Villa Paraíso", "El Porvenir", "Puerto Nuevo", "Las Garzas", "Alto Bonito", "Loma Verde", "Los Pinos", "La Colina"];
+
+const PASOS_EJEMPLO: Omit<Paso, "hecho">[] = [
+  { id: "leer", titulo: "Leyendo inmuebles.csv", detalle: "filas leídas", cifra: 915 },
+  { id: "dup", titulo: "Filas repetidas", detalle: "Corregido · se conserva la más completa", cifra: 5 },
+  { id: "coord", titulo: "Coordenadas invertidas", detalle: "Corregido · latitud y longitud intercambiadas", cifra: 3 },
+  { id: "guardar", titulo: "Guardando carga-002", detalle: "inmuebles válidos", cifra: 910 },
+];
+
+/** Reproduce los pasos uno tras otro, como el proceso de limpieza de una carga. */
+function PasosEjemplo() {
+  const [hechos, setHechos] = useState(PASOS_EJEMPLO.length);
+  useEffect(() => {
+    if (hechos >= PASOS_EJEMPLO.length) return;
+    const t = setTimeout(() => setHechos((n) => n + 1), 600);
+    return () => clearTimeout(t);
+  }, [hechos]);
+  const pasos = PASOS_EJEMPLO.slice(0, Math.min(PASOS_EJEMPLO.length, hechos + 1)).map((p, i) => ({ ...p, hecho: i < hechos }));
+  return (
+    <>
+      <div style={{ maxWidth: 520 }}>
+        <Pasos pasos={pasos} etiqueta="Pasos de ejemplo" />
+      </div>
+      <div className="sd__fila">
+        <Boton tamano="s" onClick={() => setHechos(0)}>
+          Reproducir
+        </Boton>
+      </div>
+    </>
+  );
+}
+
+const ICONOS: [string, ReactNode][] = [
+  ["IconoMapa", <IconoMapa />],
+  ["IconoPublico", <IconoPublico />],
+  ["IconoCargar", <IconoCargar />],
+  ["IconoSistema", <IconoSistema />],
+  ["IconoPanel", <IconoPanel />],
+  ["IconoPerfil", <IconoPerfil />],
+  ["IconoMas", <IconoMas />],
+  ["IconoSol", <IconoSol />],
+  ["IconoLuna", <IconoLuna />],
+  ["IconoSalir", <IconoSalir />],
+];
+
 const TOKENS = ["fondo", "superficie", "elevada", "texto", "apagado", "tenue", "borde", "tinta", "sobre-tinta"];
 
 export function SistemaDiseno() {
@@ -61,6 +133,12 @@ export function SistemaDiseno() {
   const [errores, setErrores] = useState(false);
   const [presupuesto, setPresupuesto] = useState(10_000_000_000);
   const [cifra, setCifra] = useState(59);
+  const [conjunto, setConjunto] = useState("inmuebles");
+  const [amenaza, setAmenaza] = useState("");
+  const [barrio, setBarrio] = useState("");
+  const [archivo, setArchivo] = useState<File | null>(null);
+  const [errorArchivo, setErrorArchivo] = useState<string | undefined>();
+  const [foto, setFoto] = useState<string | null>(FOTO_EJEMPLO);
 
   return (
     <div className="sd">
@@ -149,6 +227,16 @@ export function SistemaDiseno() {
             ]}
           />
         </div>
+        <div style={{ maxWidth: 280 }}>
+          <Segmentado
+            lleno
+            etiqueta="Ejemplo con muchas opciones"
+            valor={conjunto}
+            onCambio={setConjunto}
+            opciones={["inmuebles", "hogares", "zonas", "eventos", "costos"].map((v) => ({ valor: v, etiqueta: v[0]!.toUpperCase() + v.slice(1) }))}
+          />
+        </div>
+        <p className="sd__nota">Lleno: las opciones se reparten el ancho. Si no caben, se desplazan de lado (sin cortar el texto) y la elegida queda a la vista.</p>
       </Seccion>
 
       <Seccion titulo="Formularios" nombre="<CampoTexto> <Selector> <Deslizador>">
@@ -166,6 +254,91 @@ export function SistemaDiseno() {
           </div>
         </div>
         <p className="sd__nota">Obligatorio = asterisco. Al enviar, cada campo inválido se pone en rojo con su mensaje debajo.</p>
+      </Seccion>
+
+      <Seccion titulo="Desplegables" nombre="<Selector>">
+        <div className="sd__formulario">
+          <Selector
+            etiqueta="Amenaza"
+            valor={amenaza}
+            onCambio={setAmenaza}
+            opciones={(["inundacion", "deslizamiento", "incendio_forestal"] as const).map((a) => ({ valor: a, etiqueta: ETIQUETA_AMENAZA[a], icono: <IconoAmenaza tipo={a} tamano={16} /> }))}
+          />
+          <Selector etiqueta="Barrio" valor={barrio} onCambio={setBarrio} todas="Todos" opciones={BARRIOS.map((b) => ({ valor: b, etiqueta: b }))} />
+        </div>
+        <p className="sd__nota">
+          La lista sale por encima de todo y se ajusta a los bordes de la pantalla (abre hacia arriba si abajo no cabe). Con más de 7 opciones trae buscador, que
+          ignora tildes y mayúsculas. Las opciones pueden llevar ícono.
+        </p>
+      </Seccion>
+
+      <Seccion titulo="Archivo" nombre="<ZonaArchivo>">
+        <div style={{ maxWidth: 420 }}>
+          <ZonaArchivo
+            id="sd-archivo"
+            etiqueta="Archivo de inmuebles"
+            obligatorio
+            aceptar=".csv"
+            ayuda="CSV"
+            archivo={archivo}
+            onArchivo={(f) => {
+              setArchivo(f);
+              setErrorArchivo(undefined);
+            }}
+            onRechazo={(f) => {
+              setArchivo(null);
+              setErrorArchivo(`«${f.name}» no es un CSV.`);
+            }}
+            error={errorArchivo}
+          />
+        </div>
+        <p className="sd__nota">Se arrastra o se elige. Al pasar un archivo encima cambia el ícono; si el tipo no sirve, se rechaza con el error debajo.</p>
+      </Seccion>
+
+      <Seccion titulo="Proceso por pasos" nombre="<Pasos>">
+        <PasosEjemplo />
+        <p className="sd__nota">Cada paso aparece cuando termina el anterior, con su cifra contando desde cero. Se usa en la limpieza de una carga.</p>
+      </Seccion>
+
+      <Seccion titulo="Usuario" nombre="<Avatar> <CampoFoto> <MenuUsuario>">
+        <div className="sd__fila">
+          <Avatar nombre="María Pérez" foto={null} tamano={24} />
+          <Avatar nombre="María Pérez" foto={null} />
+          <Avatar nombre="María Pérez" foto={null} tamano={44} />
+          <Avatar nombre="María Pérez" foto={FOTO_EJEMPLO} tamano={44} />
+          <Avatar nombre="Usuario de prueba" foto={null} tamano={64} />
+        </div>
+        <CampoFoto
+          nombre="María Pérez"
+          foto={foto}
+          onArchivo={(f) => {
+            const lector = new FileReader();
+            lector.onload = () => setFoto(lector.result as string);
+            lector.readAsDataURL(f);
+          }}
+          onQuitar={() => setFoto(null)}
+        />
+        <div className="sd__fila">
+          <MenuUsuario nombre="María Pérez" correo="maria.perez@ejemplo.gov.co" foto={foto} rol="Planeación" onPerfil={() => undefined} onSalir={() => undefined} />
+        </div>
+        <p className="sd__nota">Sin foto, las iniciales sobre el color de tinta del tema. En celular el menú muestra solo la foto y abre con nombre, correo y rol.</p>
+      </Seccion>
+
+      <Seccion titulo="Avisos e IA local" nombre="<Aviso> <InsigniaIA>">
+        <div className="sd__formulario">
+          <Aviso tipo="ok">Datos guardados.</Aviso>
+          <Aviso tipo="error">La contraseña actual no es correcta.</Aviso>
+          <Aviso>Con los datos de ejemplo el perfil se guarda solo en este navegador.</Aviso>
+        </div>
+        <div className="sd__fila">
+          <InsigniaIA fuente="qvac" modelo="Qwen3 4B" equipo="Mac mini" />
+          <InsigniaIA fuente="qvac" modelo="Qwen3 4B" onClick={() => undefined} />
+          <InsigniaIA fuente="plantilla" />
+        </div>
+        <p className="sd__nota">
+          La insignia dice de dónde salió un texto: redactado por la IA local (QVAC, en el equipo de la entidad) o por la plantilla de respaldo. Las cifras nunca
+          las pone la IA: salen del motor.
+        </p>
       </Seccion>
 
       <Seccion titulo="Cifras e indicadores" nombre="<Cifra> <NumeroAnimado>">
@@ -198,7 +371,30 @@ export function SistemaDiseno() {
         <div className="sd__fila sd__fila--arriba">
           <Tarjeta style={{ maxWidth: 280 }}>Tarjeta: superficie elevada con borde fino. Para agrupar indicadores o hallazgos.</Tarjeta>
           <Leyenda titulo="Riesgo" filas={(["critico", "alto", "medio", "bajo"] as const).map((n) => ({ color: COLOR_NIVEL[n], etiqueta: ETIQUETA_NIVEL[n] }))} />
-          <Leyenda titulo="Amenaza" filas={[{ color: COLOR_AMENAZA.inundacion, etiqueta: "Inundación", forma: "area" }, { color: COLOR_AMENAZA.inundacion, etiqueta: "Cauce", forma: "linea" }]} />
+          <Leyenda
+            titulo="Amenaza"
+            filas={[
+              ...(["inundacion", "deslizamiento", "incendio_forestal"] as const).map((a) => ({ color: COLOR_AMENAZA[a], etiqueta: ETIQUETA_AMENAZA[a], icono: <IconoAmenaza tipo={a} tamano={16} /> })),
+              { color: COLOR_AMENAZA.inundacion, etiqueta: "Cauce", forma: "linea" as const },
+            ]}
+          />
+        </div>
+      </Seccion>
+
+      <Seccion titulo="Íconos" nombre="iconos.tsx · <IconoAmenaza>">
+        <div className="sd__iconos">
+          {ICONOS.map(([nombre, icono]) => (
+            <div key={nombre} className="sd__icono">
+              {icono}
+              <code>{nombre}</code>
+            </div>
+          ))}
+          {(["inundacion", "deslizamiento", "incendio_forestal"] as const).map((a) => (
+            <div key={a} className="sd__icono">
+              <IconoAmenaza tipo={a} tamano={22} />
+              <code>{ETIQUETA_AMENAZA[a]}</code>
+            </div>
+          ))}
         </div>
       </Seccion>
 
