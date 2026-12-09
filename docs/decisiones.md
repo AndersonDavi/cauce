@@ -17,7 +17,9 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
   extrusiones no siguen el relieve exagerado y quedaban enterradas). El río se desborda desde el cauce hasta la franja
   alta y luego la media. El lodo baja en abanico desde lo más alto de la zona alta, en la dirección que da el relieve,
   y se detiene en el borde de la zona media: la zona ya incluye hasta dónde llega el material. Llamas y rocas son una
-  capa de three.js con mallas instanciadas. La animación se pausa al mover el mapa y con la cámara lejos.
+  capa de three.js con mallas instanciadas. El lodo está precortado en tramos que se encienden con la pintura (sin
+  geometría nueva por cuadro). La animación sigue al arrastrar y se detiene sin zonas de amenaza en pantalla o con la
+  cámara lejos.
 - **Tres vistas del mapa: plano, 3D y satélite.** El 3D usa relieve real exagerado ×2,2, cielo y los edificios de OSM
   en gris para dar contexto urbano.
 - **Nombre provisional "Cauce".** Se decide el nombre final más adelante; la marca y el fondo de flujo están en `src/ui`.

@@ -45,6 +45,8 @@ export interface DatosAmenazas3d {
   escena: Escena3d;
   /** Intentos de calcular las rutas de las laderas (se espera a que llegue el relieve). */
   intentosRutas: number;
+  /** Caja [oeste, sur, este, norte] de cada zona: sin ninguna en pantalla no se anima nada. */
+  cajas: { id_zona: string; caja: [number, number, number, number] }[];
 }
 
 const FOCOS_POR_ZONA = 7;
@@ -99,7 +101,21 @@ export function datosAmenazas3d(zonas: ZonasGeoJSON, inmuebles: Inmueble[]): Dat
       }
     }
   }
-  return { rios, brasas, escena, intentosRutas: 0 };
+  const porZona = new Map<string, [number, number, number, number]>();
+  for (const f of zonas.features) {
+    const g = f.geometry;
+    const puntos: Posicion[] = g.type === "Polygon" ? g.coordinates[0]! : g.type === "LineString" ? g.coordinates : [];
+    const c = porZona.get(f.properties.id_zona) ?? [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [x, y] of puntos) {
+      c[0] = Math.min(c[0], x);
+      c[1] = Math.min(c[1], y);
+      c[2] = Math.max(c[2], x);
+      c[3] = Math.max(c[3], y);
+    }
+    porZona.set(f.properties.id_zona, c);
+  }
+  const cajas = [...porZona].map(([id_zona, caja]) => ({ id_zona, caja }));
+  return { rios, brasas, escena, intentosRutas: 0, cajas };
 }
 
 /** Ancho en metros → ancho en píxeles que sigue al zoom (teselas de 512 px; latitud de Barranquilla). */
@@ -111,7 +127,7 @@ function metros(expr: ExpressionSpecification | number): ExpressionSpecification
 export function montarAmenazas3d(m: MapaML, d: DatosAmenazas3d, antesDe?: string) {
   if (m.getSource("rios")) return;
   m.addSource("rios", { type: "geojson", data: d.rios as never });
-  m.addSource("lodo", { type: "geojson", data: lodo(d.escena.laderas, 0) as never });
+  m.addSource("lodo", { type: "geojson", data: tramosLodo(d.escena.laderas) as never });
   m.addSource("brasas", { type: "geojson", data: d.brasas as never });
   const oculto = { visibility: "none" as const, "line-cap": "round" as const, "line-join": "round" as const };
   m.addLayer(
@@ -130,7 +146,8 @@ export function montarAmenazas3d(m: MapaML, d: DatosAmenazas3d, antesDe?: string
       type: "fill",
       source: "lodo",
       layout: { visibility: "none" },
-      paint: { "fill-color": ["match", ["get", "parte"], "frente", "#e8b878", "#9a6232"], "fill-opacity": 0.85 },
+      // Sin antialias: con él se ven rayitas entre tramos.
+      paint: { "fill-color": "#9a6232", "fill-opacity": 0, "fill-antialias": false },
     },
     antesDe,
   );
@@ -179,14 +196,18 @@ function abanico(l: Ladera, a: number, b: number): Poligono {
   return { type: "Polygon", coordinates: [[...anillo, anillo[0]!]] };
 }
 
-/** Lodo hasta la fracción `avance` de cada ruta: cuerpo café y un frente claro. */
-function lodo(laderas: Ladera[], avance: number): FeatureCollection<Poligono, { id_zona: string; parte: string }> {
-  const features: FeatureCollection<Poligono, { id_zona: string; parte: string }>["features"] = [];
-  if (avance < 0.02) return { type: "FeatureCollection", features };
+/** Tramos en que se corta cada abanico: el avance los "enciende" con la pintura, sin generar geometría por cuadro. */
+const TRAMOS_LODO = 40;
+
+/** Abanico de cada ladera cortado en tramos; `desde` es la fracción de la ruta donde empieza cada uno. */
+function tramosLodo(laderas: Ladera[]): FeatureCollection<Poligono, { id_zona: string; desde: number }> {
+  const features: FeatureCollection<Poligono, { id_zona: string; desde: number }>["features"] = [];
   for (const l of laderas) {
     if (!l.ruta) continue;
-    features.push({ type: "Feature", geometry: abanico(l, 0, avance), properties: { id_zona: l.id_zona, parte: "cuerpo" } });
-    features.push({ type: "Feature", geometry: abanico(l, Math.max(0, avance - 0.05), avance), properties: { id_zona: l.id_zona, parte: "frente" } });
+    for (let i = 0; i < TRAMOS_LODO; i++) {
+      const desde = i / TRAMOS_LODO;
+      features.push({ type: "Feature", geometry: abanico(l, desde, (i + 1) / TRAMOS_LODO), properties: { id_zona: l.id_zona, desde } });
+    }
   }
   return { type: "FeatureCollection", features };
 }
@@ -199,6 +220,7 @@ function lodo(laderas: Ladera[], avance: number): FeatureCollection<Poligono, { 
 function calcularRutas(m: MapaML, d: DatosAmenazas3d) {
   if (!m.getTerrain()) return;
   d.intentosRutas++;
+  let cambio = false;
   for (const l of d.escena.laderas) {
     const k = mEste(l.centro[1]);
     const borde = Array.from({ length: 16 }, (_, i) => {
@@ -225,11 +247,20 @@ function calcularRutas(m: MapaML, d: DatosAmenazas3d) {
     if (anterior && anterior[0] === desde[0] && anterior[1] === desde[1]) continue;
     l.ruta = Array.from({ length: 12 }, (_, i) => [desde[0] + ((fin[0] - desde[0]) * i) / 11, desde[1] + ((fin[1] - desde[1]) * i) / 11] as Posicion);
     l.alturas = [];
+    cambio = true;
   }
+  if (cambio) (m.getSource("lodo") as GeoJSONSource | undefined)?.setData(tramosLodo(d.escena.laderas) as never);
 }
 
 const CICLO_AGUA = 10;
 let ultimaRuta = 0;
+
+/** ¿Hay alguna zona de amenaza (de las que pasan los filtros) en pantalla? Si no, no vale la pena animar. */
+export function hayAmenazasEnVista(m: MapaML, d: DatosAmenazas3d, zonas: Set<string> | null) {
+  const v = m.getBounds();
+  const [o, s, e, n] = [v.getWest(), v.getSouth(), v.getEast(), v.getNorth()];
+  return d.cajas.some(({ id_zona, caja }) => (!zonas || zonas.has(id_zona)) && caja[0] < e && caja[2] > o && caja[1] < n && caja[3] > s);
+}
 
 /** Dibuja el instante `t` (segundos). */
 export function cuadroAmenazas3d(m: MapaML, d: DatosAmenazas3d, t: number) {
@@ -250,7 +281,7 @@ export function cuadroAmenazas3d(m: MapaML, d: DatosAmenazas3d, t: number) {
 
   // Lodo: avanza cuesta abajo con el frente claro y se desvanece antes de volver a empezar.
   const { avance, visible } = estadoDeslizamiento(t);
-  (m.getSource("lodo") as GeoJSONSource | undefined)?.setData(lodo(d.escena.laderas, avance) as never);
-  m.setPaintProperty("lodo", "fill-opacity", 0.85 * visible);
+  m.setPaintProperty("lodo", "fill-opacity", ["case", ["<", ["get", "desde"], avance], 0.85 * visible, 0]);
+  m.setPaintProperty("lodo", "fill-color", ["case", [">=", ["get", "desde"], avance - 0.05], "#e8b878", "#9a6232"]);
   m.setPaintProperty("brasas", "circle-opacity", 0.32 + 0.12 * Math.sin(t * 2.2) + 0.06 * Math.sin(t * 5.3));
 }

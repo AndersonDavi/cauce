@@ -11,7 +11,7 @@ import type { Feature, FeatureCollection, Inmueble, NivelRiesgo, Punto as PuntoG
 import { COLOR_AMENAZA, COLOR_NIVEL } from "../ui";
 import type { Tema } from "../estado/cauce";
 import { etiquetasZonas, huellas } from "./geometrias";
-import { CAPAS_AMENAZAS_3D, cuadroAmenazas3d, datosAmenazas3d, montarAmenazas3d, type DatosAmenazas3d } from "./amenazas3d";
+import { CAPAS_AMENAZAS_3D, cuadroAmenazas3d, datosAmenazas3d, hayAmenazasEnVista, montarAmenazas3d, type DatosAmenazas3d } from "./amenazas3d";
 import { filtroEscena } from "./escena3d";
 
 export type ModoMapa = "plano" | "3d" | "satelite";
@@ -397,8 +397,9 @@ export function Mapa(props: MapaProps) {
     let previo = 0;
     const inicio = performance.now();
     const bucle = (ahora: number) => {
-      // ~24 cuadros por segundo; en pausa mientras se mueve el mapa, para que arrastrar y hacer zoom vayan fluidos.
-      if (ahora - previo >= 42 && m.getZoom() >= 12.5 && !m.isMoving()) {
+      // ~24 cuadros por segundo, también mientras se arrastra. Sin zonas de amenaza en pantalla no se anima: así el mapa
+      // no se redibuja sin necesidad (lo caro es redibujar el 3D, no actualizar los efectos).
+      if (ahora - previo >= 42 && m.getZoom() >= 12.5 && hayAmenazasEnVista(m, amenazas3d, filtroEscena.zonas)) {
         previo = ahora;
         cuadroAmenazas3d(m, amenazas3d, (ahora - inicio) / 1000);
       }
