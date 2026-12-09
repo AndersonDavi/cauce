@@ -1,26 +1,32 @@
-// "Amenazas en acción" para la vista 3D. Sin física: animación vistosa sobre las zonas del sample.
-// Los efectos son bajos y se apartan de los inmuebles, que siempre quedan por encima (cajas de 6 m o más).
-// - Inundación: el agua sube primero en la franja de amenaza alta (junto al cauce) y luego en la media, y baja.
-// - Deslizamiento: una masa de tierra se desliza fuera de la zona alta y vuelve a empezar.
-// - Incendio: llamitas en three.js (ver llamas3d.ts) y un resplandor en el suelo que late, dentro de la zona alta.
+// "Simular amenazas" en la vista 3D. Animación ilustrativa, sin física, sobre las zonas del sample.
+// - Inundación: el río se desborda desde el cauce, primero hasta la franja de amenaza alta y luego la media, y baja.
+//   Es una línea pegada al terreno (no una extrusión): sigue el relieve y los edificios quedan por encima.
+// - Deslizamiento: con el relieve se busca lo alto y lo bajo de la ladera; una lengua de lodo pegada al suelo baja
+//   por ahí y unas rocas (three.js) ruedan en su frente.
+// - Incendio: focos de varias llamas (three.js) con un resplandor en el suelo que late.
 
-import type { Map as MapaML } from "maplibre-gl";
-import { capaLlamas } from "./llamas3d";
-import type { FeatureCollection, Inmueble, Poligono, Posicion, Punto, ZonasGeoJSON } from "@cauce/contrato";
+import type { ExpressionSpecification, GeoJSONSource, Map as MapaML } from "maplibre-gl";
+import type { FeatureCollection, Inmueble, Linea, Posicion, Punto, ZonasGeoJSON } from "@cauce/contrato";
+import { capaEscena3d, estadoDeslizamiento, reloj, suave, type Escena3d, type Ladera } from "./escena3d";
 
-type Coleccion<P> = FeatureCollection<Poligono, P>;
+const M_LAT = 110_540;
+const mEste = (lat: number) => 111_320 * Math.cos((lat * Math.PI) / 180);
 
-function dentro([x, y]: Posicion, anillo: Posicion[]): boolean {
-  let adentro = false;
-  for (let i = 0, j = anillo.length - 1; i < anillo.length; j = i++) {
-    const [xi, yi] = anillo[i]!;
-    const [xj, yj] = anillo[j]!;
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) adentro = !adentro;
+/** Distancia (m) de un punto a una polilínea, en coordenadas locales. */
+function distanciaALinea(p: Posicion, linea: Posicion[]) {
+  const k = mEste(p[1]);
+  let min = Infinity;
+  for (let i = 0; i < linea.length - 1; i++) {
+    const [ax, ay] = [(linea[i]![0] - p[0]) * k, (linea[i]![1] - p[1]) * M_LAT];
+    const [bx, by] = [(linea[i + 1]![0] - p[0]) * k, (linea[i + 1]![1] - p[1]) * M_LAT];
+    const [dx, dy] = [bx - ax, by - ay];
+    const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+    min = Math.min(min, Math.hypot(ax + dx * t, ay + dy * t));
   }
-  return adentro;
+  return min;
 }
 
-/** Generador pseudoaleatorio con semilla: las llamas caen siempre en el mismo lugar. */
+/** Generador pseudoaleatorio con semilla: los focos caen siempre en el mismo lugar. */
 function azar(semilla: number) {
   let s = semilla;
   return () => {
@@ -29,109 +35,200 @@ function azar(semilla: number) {
   };
 }
 
+/** Ancho base del río y lo que gana al llenar la franja alta y luego la media (m, de orilla a orilla). */
+type PropsRio = { base: number; alta: number; media: number };
+
 export interface DatosAmenazas3d {
-  agua: Coleccion<{ nivel: "alta" | "media" }>;
-  tierra: Coleccion<{ id_zona: string }>;
-  /** Centro de cada llama, para el resplandor en el suelo. */
+  rios: FeatureCollection<Linea, PropsRio>;
   brasas: FeatureCollection<Punto, { fase: number }>;
+  escena: Escena3d;
+  /** Intentos de calcular las rutas de las laderas (se espera a que llegue el relieve). */
+  intentosRutas: number;
 }
 
-/** Distancia mínima (m) entre una llama y un inmueble. */
-const SEPARACION_LLAMAS = 16;
+const FOCOS_POR_ZONA = 7;
 
 export function datosAmenazas3d(zonas: ZonasGeoJSON, inmuebles: Inmueble[]): DatosAmenazas3d {
-  const agua: DatosAmenazas3d["agua"] = { type: "FeatureCollection", features: [] };
-  const tierra: DatosAmenazas3d["tierra"] = { type: "FeatureCollection", features: [] };
+  const rios: DatosAmenazas3d["rios"] = { type: "FeatureCollection", features: [] };
   const brasas: DatosAmenazas3d["brasas"] = { type: "FeatureCollection", features: [] };
+  const escena: Escena3d = { focos: [], laderas: [] };
   const r = azar(7);
+  const poligono = (id: string, nivel: string) => {
+    const f = zonas.features.find((z) => z.properties.id_zona === id && z.properties.elemento === "zona" && z.properties.nivel_amenaza === nivel);
+    return f?.geometry.type === "Polygon" ? f.geometry.coordinates[0]! : null;
+  };
 
   for (const f of zonas.features) {
     const p = f.properties;
-    if (p.elemento !== "zona" || f.geometry.type !== "Polygon") continue;
-    const geom = f.geometry;
-    if (p.tipo_amenaza === "inundacion") agua.features.push({ type: "Feature", geometry: geom, properties: { nivel: p.nivel_amenaza } });
-    if (p.tipo_amenaza === "deslizamiento" && p.nivel_amenaza === "alta") tierra.features.push({ type: "Feature", geometry: geom, properties: { id_zona: p.id_zona } });
-    if (p.tipo_amenaza === "incendio_forestal" && p.nivel_amenaza === "alta") {
-      const anillo = geom.coordinates[0]!;
-      const xs = anillo.map((c) => c[0]);
-      const ys = anillo.map((c) => c[1]);
-      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-      let puestas = 0;
-      for (let intento = 0; intento < 900 && puestas < 60; intento++) {
-        const c: Posicion = [x0 + r() * (x1 - x0), y0 + r() * (y1 - y0)];
-        if (!dentro(c, anillo)) continue;
-        const cerca = inmuebles.some((i) => {
-          const dx = (i.longitud - c[0]) * 111_320 * Math.cos((c[1] * Math.PI) / 180);
-          const dy = (i.latitud - c[1]) * 110_540;
-          return dx * dx + dy * dy < SEPARACION_LLAMAS * SEPARACION_LLAMAS;
-        });
-        if (cerca) continue;
-        puestas++;
+    // Río: el ancho de cada franja es la distancia más lejana del borde de su polígono al cauce.
+    if (p.elemento === "cauce" && f.geometry.type === "LineString") {
+      const linea = f.geometry.coordinates;
+      const ancho = (anillo: Posicion[] | null) => (anillo ? 2 * Math.max(...anillo.map((v) => distanciaALinea(v, linea))) : 0);
+      const base = 10;
+      const alta = Math.max(base, ancho(poligono(p.id_zona, "alta")));
+      const media = Math.max(alta, ancho(poligono(p.id_zona, "media")));
+      rios.features.push({ type: "Feature", geometry: f.geometry, properties: { base, alta: alta - base, media: media - alta } });
+    }
+    if (p.elemento !== "zona" || p.nivel_amenaza !== "alta" || f.geometry.type !== "Polygon") continue;
+    const anillo = f.geometry.coordinates[0]!;
+    const centro: Posicion = [anillo.reduce((s, v) => s + v[0], 0) / anillo.length, anillo.reduce((s, v) => s + v[1], 0) / anillo.length];
+    const k = mEste(centro[1]);
+    const radio = anillo.reduce((s, v) => s + Math.hypot((v[0] - centro[0]) * k, (v[1] - centro[1]) * M_LAT), 0) / anillo.length;
+
+    if (p.tipo_amenaza === "deslizamiento") escena.laderas.push({ centro, radio, ruta: null, alturas: [] });
+
+    // Focos de fuego: pocos, separados entre sí y lejos de los inmuebles.
+    if (p.tipo_amenaza === "incendio_forestal") {
+      const puestos: Posicion[] = [];
+      for (let intento = 0; intento < 600 && puestos.length < FOCOS_POR_ZONA; intento++) {
+        const a = r() * Math.PI * 2;
+        const d = Math.sqrt(r()) * radio * 0.85;
+        const c: Posicion = [centro[0] + (Math.cos(a) * d) / k, centro[1] + (Math.sin(a) * d) / M_LAT];
+        const lejos = (q: Posicion, min: number) => Math.hypot((q[0] - c[0]) * k, (q[1] - c[1]) * M_LAT) >= min;
+        if (!puestos.every((q) => lejos(q, radio * 0.45))) continue;
+        if (!inmuebles.every((i) => lejos([i.longitud, i.latitud], 18))) continue;
+        puestos.push(c);
         const fase = r() * Math.PI * 2;
+        escena.focos.push({ lngLat: c, fase });
         brasas.features.push({ type: "Feature", geometry: { type: "Point", coordinates: c }, properties: { fase } });
       }
     }
   }
-  return { agua, tierra, brasas };
+  return { rios, brasas, escena, intentosRutas: 0 };
+}
+
+/** Ancho en metros → ancho en píxeles que sigue al zoom (teselas de 512 px; latitud de Barranquilla). */
+function metros(expr: ExpressionSpecification | number): ExpressionSpecification {
+  const mpp = (z: number) => (78_271.517 * Math.cos((11 * Math.PI) / 180)) / 2 ** z;
+  return ["interpolate", ["exponential", 2], ["zoom"], 10, ["/", expr, mpp(10)], 22, ["/", expr, mpp(22)]] as ExpressionSpecification;
 }
 
 export function montarAmenazas3d(m: MapaML, d: DatosAmenazas3d, antesDe?: string) {
-  if (m.getSource("agua")) return;
-  m.addSource("agua", { type: "geojson", data: d.agua as never });
-  m.addSource("tierra", { type: "geojson", data: d.tierra as never });
+  if (m.getSource("rios")) return;
+  m.addSource("rios", { type: "geojson", data: d.rios as never });
+  m.addSource("lodo", { type: "geojson", data: lodo(d.escena.laderas, 0) as never });
   m.addSource("brasas", { type: "geojson", data: d.brasas as never });
-  const oculto = { visibility: "none" as const };
+  const oculto = { visibility: "none" as const, "line-cap": "round" as const, "line-join": "round" as const };
   m.addLayer(
-    { id: "agua-alta", type: "fill-extrusion", source: "agua", filter: ["==", ["get", "nivel"], "alta"], layout: oculto, paint: { "fill-extrusion-color": "#3d7fe6", "fill-extrusion-opacity": 0.5, "fill-extrusion-height": 0 } },
+    {
+      id: "agua",
+      type: "line",
+      source: "rios",
+      layout: oculto,
+      paint: { "line-color": "#3d7fe6", "line-opacity": 0.55, "line-width": metros(["get", "base"]), "line-blur": 4 },
+    },
     antesDe,
   );
   m.addLayer(
-    { id: "agua-media", type: "fill-extrusion", source: "agua", filter: ["==", ["get", "nivel"], "media"], layout: oculto, paint: { "fill-extrusion-color": "#5b8def", "fill-extrusion-opacity": 0.32, "fill-extrusion-height": 0 } },
+    {
+      id: "lodo",
+      type: "line",
+      source: "lodo",
+      layout: oculto,
+      paint: {
+        "line-color": ["match", ["get", "parte"], "frente", "#e8b878", "#9a6232"],
+        "line-width": metros(["get", "ancho"]),
+        "line-opacity": 0.9,
+        "line-blur": 3,
+      },
+    },
     antesDe,
   );
-  m.addLayer(
-    { id: "tierra", type: "fill-extrusion", source: "tierra", layout: oculto, paint: { "fill-extrusion-color": "#8a5a24", "fill-extrusion-opacity": 0.75, "fill-extrusion-height": 1.5, "fill-extrusion-translate": [0, 0] } },
-    antesDe,
-  );
-  // Resplandor del fuego en el suelo: círculos difusos que laten (el radio sigue el zoom para cubrir ~25 m).
   m.addLayer(
     {
       id: "brasas",
       type: "circle",
       source: "brasas",
-      layout: oculto,
-      paint: {
-        "circle-color": "#ff7a1a",
-        "circle-radius": ["interpolate", ["exponential", 2], ["zoom"], 13, 4, 17, 60],
-        "circle-blur": 1,
-        "circle-opacity": 0.35,
-        "circle-pitch-alignment": "map",
-      },
+      layout: { visibility: "none" },
+      paint: { "circle-color": "#ff7a1a", "circle-radius": metros(30), "circle-blur": 1, "circle-opacity": 0.4, "circle-pitch-alignment": "map" },
     },
     antesDe,
   );
-  m.addLayer(capaLlamas("llamas", d.brasas), antesDe);
+  m.addLayer(capaEscena3d("escena-3d", d.escena), antesDe);
 }
 
-export const CAPAS_AMENAZAS_3D = ["agua-alta", "agua-media", "tierra", "brasas", "llamas"];
+export const CAPAS_AMENAZAS_3D = ["agua", "lodo", "brasas", "escena-3d"];
 
-const suave = (x: number) => {
-  const k = Math.min(1, Math.max(0, x));
-  return k * k * (3 - 2 * k);
-};
+/** Punto de la ruta en la fracción f (0-1). */
+function puntoEn(ruta: Posicion[], f: number): Posicion {
+  const x = Math.min(0.9999, Math.max(0, f)) * (ruta.length - 1);
+  const i = Math.floor(x);
+  const k = x - i;
+  return [ruta[i]![0] + (ruta[i + 1]![0] - ruta[i]![0]) * k, ruta[i]![1] + (ruta[i + 1]![1] - ruta[i]![1]) * k];
+}
 
-/** Dibuja el instante `t` (segundos). Ciclo de 9 s para el agua y de 6 s para la tierra. */
-export function cuadroAmenazas3d(m: MapaML, t: number) {
-  if (!m.getLayer("agua-alta")) return;
-  const ciclo = (t % 9) / 9;
-  // Sube la alta (0-35 %), luego la media (25-55 %), se sostiene y baja (75-100 %).
-  const baja = 1 - suave((ciclo - 0.75) / 0.25);
-  m.setPaintProperty("agua-alta", "fill-extrusion-height", 1.6 * suave(ciclo / 0.35) * baja);
-  m.setPaintProperty("agua-media", "fill-extrusion-height", 0.8 * suave((ciclo - 0.25) / 0.3) * baja);
+/** Tramo de la ruta entre las fracciones a y b. */
+function tramo(ruta: Posicion[], a: number, b: number): Posicion[] {
+  const n = ruta.length - 1;
+  const medios = ruta.filter((_, i) => i / n > a && i / n < b);
+  return [puntoEn(ruta, a), ...medios, puntoEn(ruta, b)];
+}
 
-  // La tierra aparece suave (0-15 %), se desliza y se desvanece (60-100 %): el reinicio ocurre ya invisible.
-  const caida = (t % 6) / 6;
-  m.setPaintProperty("tierra", "fill-extrusion-translate", [28 * suave(caida), 22 * suave(caida)]);
-  m.setPaintProperty("tierra", "fill-extrusion-opacity", 0.8 * suave(caida / 0.15) * (1 - suave((caida - 0.6) / 0.4)));
-  m.setPaintProperty("brasas", "circle-opacity", 0.28 + 0.12 * Math.sin(t * 2.2) + 0.06 * Math.sin(t * 5.3));
+/** Lengua de lodo hasta la fracción `avance` de cada ruta: cuerpo oscuro y un frente claro. */
+function lodo(laderas: Ladera[], avance: number): FeatureCollection<Linea, { ancho: number; parte: string }> {
+  const features: FeatureCollection<Linea, { ancho: number; parte: string }>["features"] = [];
+  if (avance < 0.02) return { type: "FeatureCollection", features };
+  for (const l of laderas) {
+    if (!l.ruta) continue;
+    const ancho = l.radio * 0.6;
+    features.push({ type: "Feature", geometry: { type: "LineString", coordinates: tramo(l.ruta, 0, avance) }, properties: { ancho, parte: "cuerpo" } });
+    features.push({ type: "Feature", geometry: { type: "LineString", coordinates: tramo(l.ruta, Math.max(0, avance - 0.04), avance) }, properties: { ancho: ancho * 0.9, parte: "frente" } });
+  }
+  return { type: "FeatureCollection", features };
+}
+
+/**
+ * Ruta de cada ladera: del punto más alto al más bajo de su borde, y un poco más allá (el lodo se sale de la zona).
+ * Se recalcula cada pocos segundos: el relieve llega primero en teselas gruesas y luego en finas, y con las gruesas
+ * lo alto y lo bajo pueden salir al revés. Si la ladera es plana, baja hacia el sur.
+ */
+function calcularRutas(m: MapaML, d: DatosAmenazas3d) {
+  if (!m.getTerrain()) return;
+  d.intentosRutas++;
+  for (const l of d.escena.laderas) {
+    const k = mEste(l.centro[1]);
+    const borde = Array.from({ length: 16 }, (_, i) => {
+      const a = (i / 16) * Math.PI * 2;
+      const p: Posicion = [l.centro[0] + (Math.cos(a) * l.radio) / k, l.centro[1] + (Math.sin(a) * l.radio) / M_LAT];
+      return { p, h: m.queryTerrainElevation(p) ?? 0 };
+    });
+    const alto = borde.reduce((a, b) => (b.h > a.h ? b : a));
+    const bajo = borde.reduce((a, b) => (b.h < a.h ? b : a));
+    const plana = alto.h - bajo.h < 0.5;
+    if (plana && (l.ruta || d.intentosRutas < 6)) continue;
+    const desde = plana ? ([l.centro[0], l.centro[1] + l.radio / M_LAT] as Posicion) : alto.p;
+    const hasta = plana ? ([l.centro[0], l.centro[1] - l.radio / M_LAT] as Posicion) : bajo.p;
+    const fin: Posicion = [hasta[0] + (hasta[0] - desde[0]) * 0.6, hasta[1] + (hasta[1] - desde[1]) * 0.6];
+    const anterior = l.ruta?.[0];
+    if (anterior && anterior[0] === desde[0] && anterior[1] === desde[1]) continue;
+    l.ruta = Array.from({ length: 12 }, (_, i) => [desde[0] + ((fin[0] - desde[0]) * i) / 11, desde[1] + ((fin[1] - desde[1]) * i) / 11] as Posicion);
+    l.alturas = [];
+  }
+}
+
+const CICLO_AGUA = 10;
+let ultimaRuta = 0;
+
+/** Dibuja el instante `t` (segundos). */
+export function cuadroAmenazas3d(m: MapaML, d: DatosAmenazas3d, t: number) {
+  if (!m.getLayer("agua")) return;
+  reloj.t = t;
+  const ahora = performance.now();
+  if (ahora - ultimaRuta > 3000) {
+    ultimaRuta = ahora;
+    calcularRutas(m, d);
+  }
+
+  // Agua: llena la franja alta (0-35 %), luego la media (35-60 %), se sostiene y baja (80-100 %).
+  const c = (t % CICLO_AGUA) / CICLO_AGUA;
+  const baja = 1 - suave((c - 0.8) / 0.2);
+  const a = suave(c / 0.35) * baja;
+  const b = suave((c - 0.35) / 0.25) * baja;
+  m.setPaintProperty("agua", "line-width", metros(["+", ["get", "base"], ["*", ["get", "alta"], a], ["*", ["get", "media"], b]]));
+
+  // Lodo: avanza cuesta abajo con el frente claro y se desvanece antes de volver a empezar.
+  const { avance, visible } = estadoDeslizamiento(t);
+  (m.getSource("lodo") as GeoJSONSource | undefined)?.setData(lodo(d.escena.laderas, avance) as never);
+  m.setPaintProperty("lodo", "line-opacity", 0.9 * visible);
+  m.setPaintProperty("brasas", "circle-opacity", 0.32 + 0.12 * Math.sin(t * 2.2) + 0.06 * Math.sin(t * 5.3));
 }

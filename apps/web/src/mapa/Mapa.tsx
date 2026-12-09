@@ -361,12 +361,12 @@ export function Mapa(props: MapaProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.modo, props.soloZonas, props.animar]);
 
-  // Amenazas en acción: bucle a ~30 cuadros por segundo solo mientras se ven (3D y activadas).
+  // Simular amenazas: bucle solo en 3D, activado y con la cámara cerca (de lejos no se ven).
   useEffect(() => {
     const m = mapa.current;
     if (!m || props.modo !== "3d" || !props.animar) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const quieto = () => cuadroAmenazas3d(m, 3.2);
+      const quieto = () => cuadroAmenazas3d(m, amenazas3d, 3.2);
       quieto();
       m.once("idle", quieto);
       return;
@@ -375,9 +375,10 @@ export function Mapa(props: MapaProps) {
     let previo = 0;
     const inicio = performance.now();
     const bucle = (ahora: number) => {
-      if (ahora - previo >= 33) {
+      // ~24 cuadros por segundo; en pausa mientras se mueve el mapa, para que arrastrar y hacer zoom vayan fluidos.
+      if (ahora - previo >= 42 && m.getZoom() >= 12.5 && !m.isMoving()) {
         previo = ahora;
-        cuadroAmenazas3d(m, (ahora - inicio) / 1000);
+        cuadroAmenazas3d(m, amenazas3d, (ahora - inicio) / 1000);
       }
       cuadro = requestAnimationFrame(bucle);
     };
