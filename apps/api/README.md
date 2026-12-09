@@ -47,6 +47,8 @@ El token va en `Authorization: Bearer <token>` y dura 8 horas.
 | Cargas | `POST /cargas` (multipart: `archivo`, `conjunto`, `modo`), `GET /cargas`, `GET /cargas/:id`, `GET /cargas/diferencia` |
 | Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` |
 | Modelo | `GET` y `PUT /modelo/parametros`, `GET /resultados`, `GET /resultados.csv`, `GET /indicadores` |
+| Planes | `POST /planes/simular`, `POST /planes`, `GET /planes`, `GET /planes/:id`, `POST /planes/:id/aprobar` |
+| Auditoría | `GET /auditoria` |
 | Pública | `GET /publico/zonas`, `GET /publico/zonas.geojson` (sin sesión, solo agregados por zona) |
 | Lluvia | `GET /lluvia/estaciones`, `GET /lluvia` (`id_estacion`, `desde` y `hasta` opcionales) |
 | IA | `POST /ia/redactar` (`tipo`: `zona`, `ficha_familia` o `mensaje`; `id`; `canal` opcional), `POST /ia/preguntar` (`pregunta`, `historial` y `vista`) |
@@ -66,6 +68,8 @@ src/cleaning/            lectura de CSV, XLSX y GeoJSON; la limpieza es la compa
 src/auth/                ingreso, perfil y guardia de roles
 src/uploads/             cargas por conjunto, versiones y reporte de calidad
 src/model/               puntajes, niveles e indicadores con @cauce/motor
+src/plans/               planes por zona con @cauce/motor: simular, guardar como borrador y aprobar
+src/audit/               quién hizo qué: cargas, cambios de pesos y planes
 src/data/                zonas, inmuebles, eventos y costos vigentes
 src/public/              vista pública agregada
 src/rain/                estaciones y lluvia horaria del sample
@@ -84,6 +88,17 @@ test/                    tests con Vitest y supertest (test/ayudas.ts arma una A
 - El cálculo no se reimplementa: sale de `@cauce/motor`. Se recalcula solo cuando cambia una versión o los pesos.
 - La limpieza es la de `apps/web/src/carga` (la misma del modo mock). Encima, el servidor enmascara cualquier teléfono
   completo y descarta geometrías de zona mal formadas (`src/cleaning/resguardo.ts`).
+
+## Planes y auditoría
+
+- `POST /planes/simular` calcula el plan sin guardarlo. Todo el cuerpo es opcional: sin `presupuesto_cop` se usan los
+  $10.000 M por defecto; sin `modelo`, los pesos guardados; sin `efectos`, los del motor. Con otros pesos, los
+  resultados se reponderan con los mismos factores, sin cambiar los guardados.
+- `POST /planes` hace lo mismo y lo guarda como borrador (`plan-001`, `plan-002`…). `POST /planes/:id/aprobar` lo
+  aprueba tal como quedó: no se recalcula, y un plan aprobado no se vuelve a aprobar.
+- Con el sample y los pesos por defecto, el plan parte de 109 inmuebles críticos; con presupuesto de sobra bajan todos.
+- La auditoría registra cada carga (la inicial, a nombre de `sistema`), cada cambio de pesos y cada plan guardado o
+  aprobado, con quién y cuándo. El detalle nunca lleva datos de hogares.
 
 ## Almacén
 
