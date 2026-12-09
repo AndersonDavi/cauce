@@ -11,10 +11,11 @@
     "packages/*"
   ],
   "scripts": {
-    "typecheck": "tsc -b packages/contrato packages/motor && tsc -p apps/web --noEmit",
+    "typecheck": "tsc -b packages/contrato packages/motor && tsc -p apps/web --noEmit && tsc -p apps/api --noEmit",
     "test": "vitest run",
     "mock": "tsx apps/web/scripts/generar-mock.ts",
     "dev": "npm run dev -w @cauce/web",
+    "dev:api": "npm run dev -w @cauce/api",
     "build": "npm run build -w @cauce/web"
   },
   "devDependencies": {

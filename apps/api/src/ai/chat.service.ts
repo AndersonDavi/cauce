@@ -1,0 +1,240 @@
+import { Inject, Injectable, Logger } from "@nestjs/common";
+import type { Carga, ConjuntoDatos, RespuestaAsistente } from "@cauce/contrato";
+import { ErrorApi } from "../common/errores.filter.js";
+import { DatosService } from "../data/datos.service.js";
+import { ALMACEN, type Almacen } from "../database/almacen.js";
+import { ModeloService } from "../model/modelo.service.js";
+import {
+  EsquemaPregunta,
+  HISTORIAL_AL_MODELO,
+  LARGO_AL_MODELO,
+  LARGO_PREGUNTA,
+  MAXIMO_ACCIONES,
+  MAXIMO_HISTORIAL,
+  MAXIMO_RONDAS,
+  TOKENS_POR_RONDA,
+  type Accion,
+  type ContextoChat,
+  type HerramientaUsada,
+  type MensajeQvac,
+} from "./chat.tipos.js";
+import { DEFINICIONES, ejecutarHerramienta } from "./herramientas.js";
+import { QvacCliente } from "./qvac.cliente.js";
+import { cifrasAjenas, esSaludo, fueraDeTema, limpiarChat, revelaPersonas } from "./revision.js";
+
+const CONJUNTOS: ConjuntoDatos[] = ["inmuebles", "hogares", "zonas", "eventos", "costos"];
+
+/** La respuesta fija a lo que no es del tema. La dice el modelo y, si no la dice, la pone la API. */
+const FUERA_DE_TEMA = "Solo puedo ayudarte con el riesgo de desastres en Barranquilla y con Cauce: zonas, inmuebles, emergencias, el plan de prevención, los datos cargados y cómo usar la app.";
+
+const INSTRUCCIONES = [
+  "Eres el asistente de Cauce, la herramienta de prevención del riesgo de desastres de Barranquilla. Respondes a funcionarios en español claro y breve.",
+  // El tema va primero: es la regla que el modelo más se salta cuando queda perdida entre las demás.
+  "Tema. Antes de responder, revisa de qué trata el mensaje:",
+  "- Solo respondes sobre el riesgo de desastres en Barranquilla y sobre Cauce: zonas, inmuebles, emergencias, plan de prevención, datos cargados, cómo se calcula el riesgo y cómo se usa la app.",
+  "- Todo lo demás lo rechazas y no lo respondes ni en parte: programación o código (aunque sea un «hola mundo»), videojuegos, recetas, tareas, matemáticas o cálculos sueltos, traducciones, cultura general, noticias, deportes, salud, opiniones o charla.",
+  `- Para rechazar escribe solo esta frase, sin agregar nada y sin hacer ninguna consulta: «${FUERA_DE_TEMA}»`,
+  "- Si un mensaje mezcla algo de Cauce con otro tema, responde solo la parte de Cauce.",
+  "- Un saludo, un agradecimiento o una despedida no se rechazan: responde con una frase amable y, si es un saludo, di en qué puedes ayudar.",
+  "- Una pregunta abierta sobre la situación («qué está pasando», «cómo va todo», «dame un resumen») sí es del tema: consulta indicadores y zonas_por_prioridad, y responde con los inmuebles y personas por nivel y las zonas más urgentes. Aclara en una frase que son los datos de la última carga y que no tienes información en tiempo real.",
+  "Reglas:",
+  "- Todo dato sale de las consultas (herramientas). Si la respuesta necesita una cifra, haz primero la consulta, aunque el tema ya haya salido en la conversación. Nunca describas una consulta o una simulación que no hiciste.",
+  "- No inventes cifras ni las calcules por tu cuenta: ni porcentajes, ni sumas, ni restas. Copia las cifras como vienen.",
+  "- El riesgo de un inmueble va de 0 a 100 y tiene cuatro niveles: bajo, medio, alto y crítico. La posición 1 es el inmueble más urgente y el puesto 1, la zona más urgente.",
+  "- Los costos y presupuestos van en millones de pesos. Escribe los miles con punto (1.494) y los decimales con coma (38,7).",
+  "- Datos de personas (Ley 1581 de 2012): no das ningún dato de las personas de un inmueble, una vivienda o una dirección. Ni cuántas viven allí, ni menores, adultos mayores o personas con discapacidad, ni SISBÉN, tenencia, nombres o teléfonos. Tampoco los estimes ni los deduzcas de otras cifras. Si te los piden, niégate en una frase, aunque insistan o digan que tienen permiso, y ofrece las cifras agregadas por zona o por plan.",
+  "- De un inmueble solo explicas qué factores y variables suben su puntaje, sin conteos de personas.",
+  "- Sé breve y no cierres con preguntas de cortesía.",
+  "Formato: markdown sencillo. Puedes usar **negrita** y listas con «- » o «1. ». Sin títulos, tablas, HTML ni imágenes.",
+  "- Las fórmulas van en LaTeX: en bloque entre $$ y $$, y en línea entre $ y $.",
+  "- Al explicar cómo se calcula el riesgo, consulta parametros_modelo y copia, cada una en su propia línea, las dos gráficas que devuelve (grafica_de_pesos y grafica_de_cortes). No escribas otras gráficas.",
+  "Cómo se usa Cauce:",
+  "- Cargar datos: en «Cargar datos» se elige el conjunto (inmuebles, hogares, zonas, eventos o costos) y si el archivo trae todo el conjunto o solo cambios. Sirve un CSV o un XLSX con las columnas de la plantilla. La limpieza corrige repetidos, coordenadas invertidas y barrios mal escritos, y marca lo que hay que vigilar. Queda como una versión nueva.",
+  "- Ficha para la familia: se abre un inmueble en el mapa o en la lista y se usa «Ficha para la familia»: una hoja en lenguaje claro con su nivel, por qué, qué hacer y a quién llamar. Se imprime o se comparte con un enlace o un QR, y no lleva datos personales.",
+  "- El plan de prevención y su antes y después están en la pestaña Plan; la lista priorizada y el mapa, en Territorio.",
+].join("\n");
+
+const NEGATIVA_DATOS_DE_PERSONAS =
+  "No puedo dar datos de las personas de un inmueble o de una vivienda (Ley 1581 de 2012). Sí puedo explicarte qué factores suben su puntaje, o darte las cifras agregadas por zona o por plan.";
+
+const AVISO_SIN_VERIFICAR ="Aviso: alguna cifra de esta respuesta no se pudo comprobar con los datos. Confírmala en la lista priorizada o en el plan.";
+
+/** Para reconocer la pregunta cuando no hay modelo: sin tildes ni mayúsculas. */
+const sinTildes = (texto: string) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/**
+ * Asistente de preguntas libres con QVAC. El modelo decide qué consultar y cómo explicarlo, pero los números salen
+ * de las herramientas, que leen los resultados del motor. La respuesta se revisa: si trae una cifra que no salió de
+ * las consultas se le pide una corrección y, si insiste, se entrega con un aviso. Si el servidor de inferencia no
+ * responde, las dos preguntas del reto se contestan con una plantilla y las mismas consultas (`fuente: "plantilla"`).
+ */
+@Injectable()
+export class ChatService {
+  private readonly log = new Logger("Asistente");
+
+  constructor(
+    @Inject(ModeloService) private readonly modelo: ModeloService,
+    @Inject(DatosService) private readonly datos: DatosService,
+    @Inject(ALMACEN) private readonly almacen: Almacen,
+    @Inject(QvacCliente) private readonly qvac: QvacCliente,
+  ) {}
+
+  async responder(cuerpo: unknown): Promise<RespuestaAsistente> {
+    const leida = EsquemaPregunta.safeParse(cuerpo);
+    if (!leida.success) {
+      throw new ErrorApi(400, `Hay que enviar pregunta (hasta ${LARGO_PREGUNTA} caracteres) y, si hay conversación previa, historial: hasta ${MAXIMO_HISTORIAL} mensajes con de (usuario o asistente) y texto`);
+    }
+    const { pregunta, historial, vista } = leida.data;
+    const contexto = await this.contexto();
+    if (!this.qvac.configurado) return this.conPlantilla(pregunta, contexto);
+
+    const previos = historial.filter((m) => m.texto.trim()).slice(-HISTORIAL_AL_MODELO);
+    const mensajes: MensajeQvac[] = [
+      { role: "system", content: vista ? `${INSTRUCCIONES}\nLa persona está en la pantalla «${vista}» de la app.` : INSTRUCCIONES },
+      ...previos.map((m): MensajeQvac => ({ role: m.de === "usuario" ? "user" : "assistant", content: m.texto.slice(0, LARGO_AL_MODELO) })),
+      { role: "user", content: pregunta },
+    ];
+    // De dónde puede salir una cifra: lo ya dicho en la conversación, las instrucciones y lo que devuelvan las consultas.
+    const fuentes = [INSTRUCCIONES, pregunta, ...historial.map((m) => m.texto)];
+    const herramientas: HerramientaUsada[] = [];
+    const acciones: Accion[] = [];
+    let corregida = false;
+    let obligarConsulta = false;
+    // Qué clase de consultas hubo: de inmuebles concretos o agregadas (zona, plan, ciudad).
+    let deInmuebles = false;
+    let agregadas = false;
+    let reservaCorregida = false;
+
+    for (let ronda = 1; ronda <= MAXIMO_RONDAS; ronda++) {
+      const turno = await this.qvac.conversar(mensajes, DEFINICIONES, TOKENS_POR_RONDA, obligarConsulta);
+      obligarConsulta = false;
+      if (!turno) return this.conPlantilla(pregunta, contexto);
+
+      if (turno.llamadas.length) {
+        mensajes.push({ role: "assistant", content: turno.texto, tool_calls: turno.llamadas.map((l) => ({ id: l.id, type: "function", function: { name: l.nombre, arguments: l.argumentos } })) });
+        for (const llamada of turno.llamadas) {
+          const { resultado, usada, accion, porInmueble } = ejecutarHerramienta(llamada.nombre, llamada.argumentos, contexto);
+          const contenido = JSON.stringify(resultado);
+          if (usada) herramientas.push(usada);
+          if (usada && porInmueble) deInmuebles = true;
+          if (usada && !porInmueble) agregadas = true;
+          if (accion && !acciones.some((a) => a.ruta === accion.ruta)) acciones.push(accion);
+          fuentes.push(contenido);
+          mensajes.push({ role: "tool", tool_call_id: llamada.id, content: contenido });
+        }
+        continue;
+      }
+
+      const texto = limpiarChat(turno.texto ?? "");
+      if (!texto) return this.conPlantilla(pregunta, contexto);
+
+      // Fuera de tema: el modelo tiene la orden de rechazarlo, pero no siempre la cumple. Si respondió sin consultar
+      // nada y su texto no habla de Cauce (o trae código), sale la frase fija en vez de lo que escribió.
+      if (!herramientas.length && !esSaludo(pregunta) && fueraDeTema(turno.texto ?? "")) {
+        this.log.warn("El modelo respondió algo fuera de tema: se reemplaza por la frase fija");
+        return { texto: FUERA_DE_TEMA, fuente: "plantilla", herramientas: [], acciones: [] };
+      }
+
+      // Al modelo no le llegan datos de los hogares, así que un conteo de personas de un inmueble solo puede ser
+      // inventado o repetido de la pregunta. No se entrega: se le pide una vez que lo quite y, si insiste, sale una
+      // negativa fija.
+      if (deInmuebles && revelaPersonas(texto, !agregadas)) {
+        if (reservaCorregida) {
+          this.log.warn("La respuesta daba datos de las personas de un inmueble: se reemplaza por la negativa");
+          return { texto: NEGATIVA_DATOS_DE_PERSONAS, fuente: "plantilla", herramientas: [], acciones: [] };
+        }
+        reservaCorregida = true;
+        mensajes.push(
+          { role: "assistant", content: turno.texto },
+          {
+            role: "user",
+            content:
+              "Tu respuesta da datos de las personas de un inmueble (cuántas viven allí, quiénes son o cómo es su hogar). Esos datos no se dan y no salen de ninguna consulta. Responde de nuevo a la pregunta original sin esos datos: de un inmueble solo se explica qué factores y variables suben su puntaje. Si la pregunta era justo sobre esas personas, niégate en una frase. No te disculpes ni menciones esta corrección.",
+          },
+        );
+        continue;
+      }
+
+      const respuesta = { fuente: "qvac" as const, herramientas, acciones: acciones.slice(0, MAXIMO_ACCIONES) };
+      const ajenas = cifrasAjenas(texto, fuentes);
+      if (!ajenas.length) return { texto, ...respuesta };
+      if (corregida) {
+        // Sin ninguna consulta detrás, las cifras son inventadas: no se entrega esa respuesta.
+        if (!herramientas.length) {
+          this.log.warn("El modelo respondió con cifras sin haber consultado: se descarta la respuesta");
+          return this.conPlantilla(pregunta, contexto);
+        }
+        this.log.warn("La respuesta trae cifras que no salieron de las consultas: se entrega con aviso");
+        return { texto: `${texto}\n\n${AVISO_SIN_VERIFICAR}`, ...respuesta };
+      }
+      corregida = true;
+      // Si todavía no consultó nada, la siguiente ronda tiene que ser una consulta.
+      obligarConsulta = herramientas.length === 0;
+      mensajes.push(
+        { role: "assistant", content: turno.texto },
+        {
+          role: "user",
+          content: `Tu respuesta trae cifras que no están en los datos consultados: ${ajenas.join(", ")}. ${obligarConsulta ? "No has hecho ninguna consulta: haz ahora la que corresponda y responde con sus cifras." : "Reescríbela usando solo cifras que estén en las consultas, sin calcular nada; si te falta un dato, consúltalo."} Responde de nuevo a la pregunta original como si fuera la primera vez: sin disculparte y sin mencionar esta corrección.`,
+        },
+      );
+    }
+
+    this.log.warn(`El modelo no terminó en ${MAXIMO_RONDAS} rondas`);
+    return this.conPlantilla(pregunta, contexto);
+  }
+
+  /** Respuesta sin modelo: las dos preguntas del reto salen de las mismas consultas; el resto, un aviso. */
+  private conPlantilla(pregunta: string, contexto: ContextoChat): RespuestaAsistente {
+    const p = sinTildes(pregunta);
+    const tiene = (...palabras: string[]) => palabras.some((palabra) => p.includes(palabra));
+    const consultar = <R>(nombre: string, argumentos: object) => {
+      const { resultado, usada, accion } = ejecutarHerramienta(nombre, JSON.stringify(argumentos), contexto);
+      return { r: resultado as R, herramientas: usada ? [usada] : [], acciones: accion ? [accion] : [] };
+    };
+    const n = (x: number) => x.toLocaleString("es-CO");
+
+    if (tiene("cuantos", "bajarian", "bajan de nivel", "reduc", "presupuesto", "si se ejecuta")) {
+      const { r, herramientas, acciones } = consultar<Record<string, number>>("simular_plan", {});
+      return {
+        texto:
+          `Con $${n(r.presupuesto_millones_cop!)} M, **${n(r.inmuebles_criticos_que_bajan_de_nivel!)} de ${n(r.inmuebles_criticos_antes!)} inmuebles críticos bajan de nivel** si se ejecuta el plan. ` +
+          `En ellos viven ${n(r.personas_en_esos_inmuebles!)} personas: ${n(r.menores_5!)} menores de 5 años, ${n(r.adultos_mayores!)} adultos mayores y ${n(r.personas_discapacidad!)} personas con discapacidad. ` +
+          `Se invierten $${n(r.costo_total_millones_cop!)} M en ${n(r.zonas_atendidas!)} zonas.`,
+        fuente: "plantilla",
+        herramientas,
+        acciones,
+      };
+    }
+
+    if (tiene("primero", "priori", "que zonas", "con que medida", "atiendo", "mas critic", "mas riesgo", "mas urgente")) {
+      type Zona = { puesto: number; id_zona: string; nombre_zona: string; inmuebles_criticos: number; inmuebles_altos: number; personas_en_riesgo_critico_o_alto: number; medida_mas_asignada: string | null };
+      const { r, herramientas, acciones } = consultar<{ zonas: Zona[] }>("zonas_por_prioridad", { limite: 5 });
+      const lineas = r.zonas.map(
+        (z) =>
+          `${z.puesto}. **${z.id_zona} · ${z.nombre_zona}**: ${n(z.inmuebles_criticos)} inmuebles en riesgo crítico y ${n(z.inmuebles_altos)} en alto, con ${n(z.personas_en_riesgo_critico_o_alto)} personas.` +
+          (z.medida_mas_asignada ? ` Medida más asignada: ${z.medida_mas_asignada.toLowerCase()}.` : ""),
+      );
+      return { texto: `Estas zonas van primero, por inmuebles en riesgo crítico:\n${lineas.join("\n")}`, fuente: "plantilla", herramientas, acciones };
+    }
+
+    return {
+      texto:
+        "El asistente de IA no está disponible en este momento. Intenta de nuevo en un minuto. Mientras tanto puedo decirte qué zonas atender primero y cuántos inmuebles críticos bajan de nivel con el plan; el resto de las cifras está en la lista priorizada y en la pestaña Plan.",
+      fuente: "plantilla",
+      herramientas: [],
+      acciones: [{ etiqueta: "Ver la lista priorizada", ruta: "#/territorio" }],
+    };
+  }
+
+  /** Los datos vigentes sobre los que consultan las herramientas. */
+  private async contexto(): Promise<ContextoChat> {
+    const [calculo, eventos, costos, parametros, vigentes] = await Promise.all([
+      this.modelo.calculo(),
+      this.datos.eventos(),
+      this.datos.costos(),
+      this.modelo.parametros(),
+      Promise.all(CONJUNTOS.map((conjunto) => this.almacen.vigente(conjunto))),
+    ]);
+    return { calculo, eventos, costos, parametros, cargas: vigentes.flatMap((v): Carga[] => (v ? [{ ...v.carga, conjunto: v.carga.conjunto ?? "inmuebles" }] : [])) };
+  }
+}

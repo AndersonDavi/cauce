@@ -107,7 +107,7 @@ export const RUTAS = {
   registrarVisita: ruta<Omit<Visita, "id_visita" | "fecha">, Visita>("POST", "/visitas", ["campo"]),
 
   // IA (QVAC): redacta a partir de datos ya calculados
-  redactar: ruta<{ tipo: "zona" | "ficha_familia" | "mensaje"; id: string; canal?: string }, { texto: string; fuente: "qvac" | "plantilla" }>("POST", "/ia/redactar", ["planeacion", "campo"]),
+  redactar: ruta<{ tipo: "zona" | "mensaje"; id: string; canal?: string }, { texto: string; fuente: "qvac" | "plantilla" }>("POST", "/ia/redactar", ["planeacion", "campo"]),
   // Asistente: responde con herramientas del motor (indicadores, simular plan, zonas, última carga); la IA no pone cifras.
   preguntar: ruta<{ pregunta: string; historial: MensajeAsistente[]; vista?: string }, RespuestaAsistente>("POST", "/ia/preguntar", FUNCIONARIOS),
 
