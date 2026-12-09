@@ -36,6 +36,8 @@ import { Plan } from "./vistas/Plan";
 import { Login } from "./vistas/Login";
 import { SistemaDiseno } from "./vistas/SistemaDiseno";
 import { Cargas } from "./vistas/Cargas";
+import { FichaPublica } from "./ficha/FichaPublica";
+import { useCodigoFicha } from "./ficha/estado";
 import "./vistas/app.css";
 
 type Pestana = "prioridad" | "plan" | "datos";
@@ -211,7 +213,10 @@ function Territorio({ publico }: { publico: boolean }) {
 export function App() {
   const c = useCauce();
   const [ruta, ir] = useRuta();
+  const codigoFicha = useCodigoFicha();
 
+  // La ficha para la familia es pública: se abre sin cuenta y sin el marco de la app.
+  if (codigoFicha) return <FichaPublica codigo={codigoFicha} />;
   if (!c.sesion) return <Login />;
 
   const soloPublico = c.sesion.rol === "publico";

@@ -4,6 +4,16 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
 
 ## 2026-12-09
 
+- **Ficha para la familia: pública, con código y QR, y sin datos personales.** Se abre en `#/ficha/<codigo>` sin
+  cuenta y sin el marco de la app, y se puede imprimir en una hoja. Por la Ley 1581 solo lleva la vivienda y su riesgo
+  (dirección aproximada, barrio, nivel, razones, qué hacer, medida del plan): nada de nombres, teléfonos, composición del
+  hogar ni SISBÉN. Por eso las razones salen solo de la amenaza y la vulnerabilidad física, nunca de la social (que se
+  calcula con los hogares), y lo que se imputó no se afirma. Los contactos son solo las líneas nacionales 123, 119 y 144;
+  el punto de encuentro queda vacío hasta tener el dato y la hoja manda a preguntar en la Junta de Acción Comunal. El QR
+  se dibuja en el navegador (`qrcode-generator`, SVG en línea, negro sobre blanco) para no mandar el enlace a un servicio
+  externo. En mock el código sale del id del inmueble (8 caracteres en base 36) para que el enlace siga sirviendo en el
+  mismo navegador; ese código se puede deducir del id, así que el servidor real debe generarlos al azar y sin relación
+  con el id, porque quien tiene el código ve la dirección y el riesgo de esa vivienda.
 - **Cargar datos: cada carga es una versión.** Se sube el archivo de inmuebles, se limpia y queda un reporte de qué se
   corrigió (filas inválidas o repetidas, coordenadas invertidas, barrios mal escritos, vacíos imputados con la moda de la
   zona) y qué se marcó para vigilar (construcciones nuevas, predios sin visita). La versión vigente no cambia hasta que

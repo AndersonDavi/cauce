@@ -12,4 +12,7 @@ export * from "./usuario";
 export * from "./mascota";
 export * from "./animaciones-chat";
 export * from "./formula";
+export * from "./graficas-chat";
 export * from "./asistente";
+export * from "./qr";
+export * from "./dialogo";

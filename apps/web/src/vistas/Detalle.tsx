@@ -2,7 +2,9 @@
 
 import type { Contribucion, Factor } from "@cauce/contrato";
 import { Barra, Boton, ChipNivel, COLOR_AMENAZA, COLOR_FACTOR, ETIQUETA_AMENAZA, ETIQUETA_FACTOR, IconoAmenaza, numero, unDecimal } from "../ui";
+import { useState } from "react";
 import { useCauce } from "../estado/cauce";
+import { ModalFicha } from "../ficha/ModalFicha";
 
 const FACTORES: Factor[] = ["amenaza", "fisica", "social"];
 
@@ -18,6 +20,7 @@ const MARCA: Record<string, string> = {
 
 export function Detalle() {
   const { seleccion, seleccionar, inmueblePorId, resultadoPorId, datos, parametros } = useCauce();
+  const [verFicha, setVerFicha] = useState(false);
   if (!seleccion) return null;
   const inm = inmueblePorId.get(seleccion);
   const r = resultadoPorId.get(seleccion);
@@ -47,6 +50,10 @@ export function Detalle() {
         <span className="detalle__numero">{unDecimal(r.puntaje)}</span>
         <ChipNivel nivel={r.nivel} />
       </div>
+      <Boton variante="secundario" bloque onClick={() => setVerFicha(true)}>
+        Ficha para la familia
+      </Boton>
+      {verFicha && <ModalFicha id_inmueble={inm.id_inmueble} onCerrar={() => setVerFicha(false)} />}
       <p className="detalle__formula">
         100 × A {unDecimal(r.A * 100)} % × ({parametros.pesos.wf} · Vf {unDecimal(r.Vf * 100)} % + {parametros.pesos.ws} · Vs {unDecimal(r.Vs * 100)} %) × E {r.E}
       </p>
