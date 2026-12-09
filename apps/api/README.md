@@ -48,7 +48,7 @@ El token va en `Authorization: Bearer <token>` y dura 8 horas.
 | Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` |
 | Modelo | `GET` y `PUT /modelo/parametros`, `GET /resultados`, `GET /resultados.csv`, `GET /indicadores` |
 | Pública | `GET /publico/zonas`, `GET /publico/zonas.geojson` (sin sesión, solo agregados por zona) |
-| IA | `POST /ia/redactar` (`tipo`: `zona`, `ficha_familia` o `mensaje`; `id`; `canal` opcional), `POST /ia/chat` (`mensajes`: la conversación) |
+| IA | `POST /ia/redactar` (`tipo`: `zona`, `ficha_familia` o `mensaje`; `id`; `canal` opcional), `POST /ia/preguntar` (`pregunta`, `historial` y `vista`) |
 
 Quién puede usar cada ruta no se decide aquí: lo dice `RUTAS` en `@cauce/contrato`. Un guardia global lo lee; una ruta
 que no está en el contrato queda solo para funcionarios, salvo que se marque con `@Publica()`.
@@ -126,14 +126,22 @@ El modelo solo pone en palabras lo que ya calculó el motor. Recibe una lista co
 direcciones ni teléfonos de los hogares, y su texto se revisa antes de mostrarlo: si trae una cifra que no estaba en
 los datos o se pasa del largo, sale la plantilla (`fuente: "plantilla"`). Lo mismo si el servidor está ocupado.
 
-El asistente (`/ia/chat`) responde preguntas libres con llamadas a herramientas: el modelo decide qué consultar
-(zonas por prioridad, detalle de una zona, indicadores, inmuebles más urgentes, explicación de un inmueble, simulación
-del plan y emergencias) y la API ejecuta esas consultas sobre los resultados del motor. Las herramientas solo leen, y
-no devuelven direcciones, coordenadas ni hogares. Si la respuesta trae una cifra que no salió de las consultas se le
-pide al modelo que la corrija; si insiste, sale con `cifras_verificadas: false`. Cada pregunta admite hasta 5 rondas
-con el modelo. Sin QVAC responde 503.
+El asistente (`/ia/preguntar`, el chat del front) responde preguntas libres con llamadas a herramientas: el modelo
+decide qué consultar (zonas por prioridad, detalle de una zona, indicadores, inmuebles más urgentes, explicación de un
+inmueble, simulación del plan, emergencias, parámetros del modelo y última carga) y la API ejecuta esas consultas sobre
+los resultados del motor. Las herramientas solo leen, y no devuelven direcciones, coordenadas ni hogares. La respuesta
+trae el texto en el markdown sencillo que pinta el chat (`docs/contrato.md`), las `herramientas` usadas y `acciones`
+con atajos de la app.
+
+- Si la respuesta trae una cifra que no salió de las consultas, se le pide al modelo que la corrija. Si no había
+  consultado nada, la siguiente ronda tiene que ser una consulta; si insiste sin consultar, la respuesta se descarta.
+  Si consultó pero agregó una cifra propia, sale con un aviso al final.
+- Sin QVAC, o si el servidor de inferencia está ocupado, responde con `fuente: "plantilla"`: las dos preguntas del
+  reto (qué zonas atender primero y cuántos críticos bajan con el plan) salen de las mismas consultas; el resto, un
+  aviso de que el asistente no está disponible.
+- Cada pregunta admite hasta 5 rondas con el modelo y al modelo le llegan los últimos 10 mensajes del historial.
 
 ```bash
-curl -X POST http://127.0.0.1:8787/api/v1/ia/chat -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
-  -d '{"mensajes":[{"rol":"usuario","texto":"¿Cuántos inmuebles críticos bajarían de nivel si se ejecuta el plan?"}]}'
+curl -X POST http://127.0.0.1:8787/api/v1/ia/preguntar -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"pregunta":"¿Cuántos inmuebles críticos bajarían de nivel si se ejecuta el plan?","historial":[]}'
 ```

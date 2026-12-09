@@ -49,8 +49,9 @@ export class QvacCliente {
   }
 
   /** Una ronda de conversación con herramientas: el modelo responde con texto, con consultas o con las dos cosas. */
-  async conversar(mensajes: MensajeQvac[], herramientas: object[], maxTokens: number): Promise<TurnoQvac | null> {
-    const opcion = await this.pedir({ max_tokens: maxTokens, messages: mensajes, tools: herramientas, tool_choice: "auto" }, this.tiempos.intentosChat ?? this.tiempos.intentos);
+  async conversar(mensajes: MensajeQvac[], herramientas: object[], maxTokens: number, obligarConsulta = false): Promise<TurnoQvac | null> {
+    const peticion = { max_tokens: maxTokens, messages: mensajes, tools: herramientas, tool_choice: obligarConsulta ? "required" : "auto" };
+    const opcion = await this.pedir(peticion, this.tiempos.intentosChat ?? this.tiempos.intentos);
     if (!opcion) return null;
     const texto = opcion.message?.content;
     const llamadas = (opcion.message?.tool_calls ?? []).flatMap((llamada, i) => {

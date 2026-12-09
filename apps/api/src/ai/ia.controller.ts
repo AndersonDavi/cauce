@@ -1,11 +1,11 @@
 import { Body, Controller, HttpCode, Inject, Post } from "@nestjs/common";
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { ChatService } from "./chat.service.js";
-import { LARGO_MENSAJE_CHAT, MAXIMO_MENSAJES } from "./chat.tipos.js";
+import { LARGO_PREGUNTA, MAXIMO_HISTORIAL } from "./chat.tipos.js";
 import { IaService } from "./ia.service.js";
 import { CANALES } from "./ia.tipos.js";
 
-// Quién puede usarlas lo decide el contrato (RUTAS.redactar y RUTAS.chat): planeación y campo.
+// Quién puede usarlas lo decide el contrato: redactar, planeación y campo; preguntar, todos los funcionarios.
 @ApiTags("IA")
 @ApiBearerAuth()
 @Controller()
@@ -33,25 +33,27 @@ export class IaController {
     return this.ia.redactar(cuerpo);
   }
 
-  @Post("ia/chat")
+  @Post("ia/preguntar")
   @HttpCode(200)
-  @ApiOperation({ summary: "Asistente de preguntas libres: el modelo consulta los resultados del motor con herramientas y responde con esas cifras" })
+  @ApiOperation({ summary: "Asistente: el modelo consulta los resultados del motor con herramientas y responde con esas cifras; sin QVAC responde con plantilla" })
   @ApiBody({
     schema: {
       type: "object",
-      required: ["mensajes"],
+      required: ["pregunta"],
       properties: {
-        mensajes: {
+        pregunta: { type: "string", maxLength: LARGO_PREGUNTA },
+        historial: {
           type: "array",
-          maxItems: MAXIMO_MENSAJES,
-          description: "La conversación completa (el servidor no la guarda). El último mensaje debe ser del usuario",
-          items: { type: "object", required: ["rol", "texto"], properties: { rol: { type: "string", enum: ["usuario", "asistente"] }, texto: { type: "string", maxLength: LARGO_MENSAJE_CHAT } } },
+          maxItems: MAXIMO_HISTORIAL,
+          description: "Los mensajes anteriores de la conversación (el servidor no la guarda)",
+          items: { type: "object", required: ["de", "texto"], properties: { de: { type: "string", enum: ["usuario", "asistente"] }, texto: { type: "string" } } },
         },
+        vista: { type: "string", description: "Pantalla de la app desde la que se pregunta" },
       },
-      example: { mensajes: [{ rol: "usuario", texto: "¿Qué zonas atiendo primero y por qué?" }] },
+      example: { pregunta: "¿Qué zonas atiendo primero, con qué medida y por qué?", historial: [], vista: "territorio" },
     },
   })
-  chat(@Body() cuerpo: unknown) {
+  preguntar(@Body() cuerpo: unknown) {
     return this.asistente.responder(cuerpo);
   }
 }

@@ -24,22 +24,34 @@ function limpiar(crudo: string): string {
     .trim();
 }
 
-/** Limpieza para el chat: quita negritas y títulos, pero deja los saltos de línea y las listas con guion. */
+/**
+ * Limpieza para el chat. El front pinta un markdown sencillo (docs/contrato.md): negrita, listas con `- ` o `1. `,
+ * fórmulas en LaTeX y las gráficas `[[…]]`. Aquí se quita lo que no pinta: títulos, viñetas con asterisco y código.
+ */
 export function limpiarChat(crudo: string): string {
   return crudo
-    .replace(/\*\*|__|`/g, "")
+    .replace(/`/g, "")
     .replace(/^\s*#+\s+/gm, "")
     .replace(/^\s*[*•]\s+/gm, "- ")
+    // Una gráfica va sola en su línea, sin negrita alrededor.
+    .replace(/^[ \t*]*(\[\[[^\]\n]+\]\])[ \t*]*$/gm, "$1")
+    // Cursiva con un solo asterisco: el chat no la pinta.
+    .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1$2")
     .replace(/[ \t]+/g, " ")
     .replace(/ ?\n ?/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 
+/** Para comparar cifras: sin la numeración de las listas ("1. ") y con los valores de una gráfica separados. */
+function sinFormato(texto: string): string {
+  return texto.replace(/^\s*\d+[.)]\s/gm, "").replace(/\[\[[^\]]*\]\]/g, (grafica) => grafica.replaceAll(",", " "));
+}
+
 /** Cifras de `texto` que no aparecen en ninguna de las `fuentes`. */
 export function cifrasAjenas(texto: string, fuentes: string[]): number[] {
-  const permitidas = new Set(fuentes.flatMap(cifrasDe));
-  return [...new Set(cifrasDe(texto).filter((cifra) => !permitidas.has(cifra)))];
+  const permitidas = new Set(fuentes.flatMap((fuente) => cifrasDe(sinFormato(fuente))));
+  return [...new Set(cifrasDe(sinFormato(texto)).filter((cifra) => !permitidas.has(cifra)))];
 }
 
 /** El texto listo para mostrar, o el motivo por el que no se puede usar (para el log: nunca incluye el texto). */

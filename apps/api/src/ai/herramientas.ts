@@ -7,7 +7,7 @@ import { NIVELES, type Factor, type Inmueble, type ResultadoInmueble } from "@ca
 import { ETIQUETA_MEDIDA, PARAMETROS_PLAN_POR_DEFECTO, asignarMedida, calcularIndicadores, generarPlan } from "@cauce/motor";
 import { pasaFiltros } from "../model/filtros.js";
 import { TIPOS_AMENAZA } from "../model/modelo.tipos.js";
-import type { ContextoChat, Herramienta } from "./chat.tipos.js";
+import type { Accion, ContextoChat, Fallo, Herramienta, HerramientaUsada } from "./chat.tipos.js";
 import { hechosDeZona } from "./hechos.js";
 
 const ZONAS_POR_DEFECTO = 5;
@@ -16,6 +16,17 @@ const MAXIMO_INMUEBLES = 15;
 const ZONAS_DEL_PLAN = 8;
 
 const millones = (cop: number) => Math.round(cop / 1_000_000);
+const num = (n: number) => n.toLocaleString("es-CO");
+/** Fecha de una carga como se lee en Barranquilla: "9 de diciembre de 2026, 3:13 p. m.". */
+const fechaLarga = (iso: string) => new Date(iso).toLocaleString("es-CO", { dateStyle: "long", timeStyle: "short", timeZone: "America/Bogota" });
+
+/** Atajos de la app (rutas del front) que se ofrecen después de una consulta. */
+const IR = {
+  prioridad: { etiqueta: "Ver la lista priorizada", ruta: "#/territorio" },
+  plan: { etiqueta: "Ver el plan", ruta: "#/territorio?pestana=plan" },
+  modelo: { etiqueta: "Ver los datos del modelo", ruta: "#/territorio?pestana=datos" },
+  cargas: { etiqueta: "Ir a Cargar datos", ruta: "#/cargas" },
+} as const satisfies Record<string, Accion>;
 const dosDecimales = (n: number) => Math.round(n * 100) / 100;
 const idsDeZona = (c: ContextoChat) => [...new Set(c.calculo.zonas.features.map((f) => f.properties.id_zona))];
 const nombreDeZona = (c: ContextoChat, id_zona: string) => c.calculo.zonas.features.find((f) => f.properties.id_zona === id_zona)?.properties.nombre_zona ?? id_zona;
@@ -53,12 +64,12 @@ const FACTORES = [
   ["exposicion", "exposicion"],
 ] as const satisfies readonly (readonly [Factor, string])[];
 
-const herramienta = <A>(h: Herramienta<A>): Herramienta => h as Herramienta;
+const herramienta = <A, R>(h: Herramienta<A, R>): Herramienta => h as unknown as Herramienta;
+const fallo = (error: string, mas: Record<string, unknown> = {}): Fallo => ({ error, ...mas });
 
 export const HERRAMIENTAS: Herramienta[] = [
   herramienta({
     nombre: "zonas_por_prioridad",
-    titulo: "Zonas por prioridad",
     descripcion:
       "Zonas de amenaza ordenadas por prioridad: primero la que tiene más inmuebles en riesgo crítico. De cada una: puesto, inmuebles por nivel, personas en inmuebles de riesgo crítico o alto y la medida que el modelo asigna a más inmuebles. Sirve para saber qué zonas atender primero.",
     argumentos: z.object({ tipo_amenaza: amenaza.optional(), limite: z.number().int().min(1).max(20).optional() }),
@@ -85,41 +96,44 @@ export const HERRAMIENTAS: Herramienta[] = [
         })),
       };
     },
+    resumir: (r) => `${num(r.zonas.length)} de ${num(r.zonas_que_cumplen)} zonas`,
+    accion: IR.prioridad,
   }),
 
   herramienta({
     nombre: "detalle_zona",
-    titulo: "Detalle de una zona",
     descripcion:
       "Todo lo que se sabe de una zona: inmuebles por nivel de riesgo, su puesto entre las zonas, personas y población vulnerable en inmuebles de riesgo crítico o alto, variables que más pesan en el riesgo, medida que más asigna el modelo y emergencias registradas.",
     argumentos: z.object({ id_zona: texto }),
     esquema: { type: "object", properties: { id_zona: propiedadZona }, required: ["id_zona"] },
     ejecutar: ({ id_zona }, c) => {
       const zona = hechosDeZona(c.calculo, c.eventos, id_zona.toUpperCase());
-      if (!zona) return { error: `No existe la zona ${id_zona}`, zonas_que_existen: idsDeZona(c) };
+      if (!zona) return fallo(`No existe la zona ${id_zona}`, { zonas_que_existen: idsDeZona(c) });
       const { razones, medida, por_nivel, zonas, ...resto } = zona;
       return { ...resto, zonas_en_total: zonas, inmuebles_por_nivel: por_nivel, lo_que_mas_pesa_en_el_riesgo: razones, medida_mas_asignada: medida };
     },
+    resumir: (r) => `${r.id_zona}: ${num(r.inmuebles_por_nivel.critico)} críticos de ${num(r.inmuebles)} inmuebles`,
+    accion: IR.prioridad,
   }),
 
   herramienta({
     nombre: "indicadores",
-    titulo: "Indicadores por nivel de riesgo",
     descripcion:
       "Cuántos inmuebles y cuántas personas (con menores de 5 años, adultos mayores y personas con discapacidad) hay en cada nivel de riesgo. Sin filtros, de toda la ciudad; con filtros, de una zona, un tipo de amenaza, una localidad o un barrio.",
     argumentos: z.object({ id_zona: texto.optional(), tipo_amenaza: amenaza.optional(), localidad: texto.optional(), barrio: texto.optional() }),
     esquema: { type: "object", properties: { id_zona: propiedadZona, tipo_amenaza: propiedadAmenaza, localidad: { type: "string" }, barrio: { type: "string" } } },
     ejecutar: (filtros, c) => {
       const inmuebles = c.calculo.inmuebles.filter((i) => pasaFiltros(i, undefined, { ...filtros, id_zona: filtros.id_zona?.toUpperCase() }));
-      if (!inmuebles.length) return { error: "Ningún inmueble cumple esos filtros", zonas_que_existen: idsDeZona(c) };
+      if (!inmuebles.length) return fallo("Ningún inmueble cumple esos filtros", { zonas_que_existen: idsDeZona(c) });
       const ids = new Set(inmuebles.map((i) => i.id_inmueble));
       return { inmuebles: inmuebles.length, por_nivel: calcularIndicadores({ inmuebles }, c.calculo.resultados.filter((r) => ids.has(r.id_inmueble))) };
     },
+    resumir: (r) => `${num(r.inmuebles)} inmuebles, ${num(r.por_nivel.critico.inmuebles)} críticos`,
+    accion: IR.prioridad,
   }),
 
   herramienta({
     nombre: "inmuebles_prioritarios",
-    titulo: "Inmuebles más urgentes",
     descripcion:
       "Los inmuebles más urgentes (posición 1 = el más urgente de la ciudad), con puntaje, nivel, barrio, personas, las razones principales y la medida asignada. Se puede filtrar por zona, tipo de amenaza, barrio o nivel de riesgo.",
     argumentos: z.object({ id_zona: texto.optional(), tipo_amenaza: amenaza.optional(), barrio: texto.optional(), nivel: z.enum(NIVELES).optional(), limite: z.number().int().min(1).max(50).optional() }),
@@ -138,11 +152,12 @@ export const HERRAMIENTAS: Herramienta[] = [
         inmuebles: cumplen.slice(0, Math.min(limite ?? INMUEBLES_POR_DEFECTO, MAXIMO_INMUEBLES)).map((r) => ({ ...filaDeInmueble(porId.get(r.id_inmueble)!, r), razones: razonesDe(r, 3) })),
       };
     },
+    resumir: (r) => `${num(r.inmuebles.length)} de ${num(r.inmuebles_que_cumplen)} inmuebles`,
+    accion: IR.prioridad,
   }),
 
   herramienta({
     nombre: "explicar_inmueble",
-    titulo: "Por qué un inmueble tiene ese riesgo",
     descripcion:
       "Explica el puntaje de un inmueble: nivel, posición, los cuatro factores del modelo (amenaza, vulnerabilidad física, vulnerabilidad social y exposición, de 0 a 1), las variables que más aportan y la medida asignada con su regla.",
     argumentos: z.object({ id_inmueble: texto }),
@@ -151,7 +166,7 @@ export const HERRAMIENTAS: Herramienta[] = [
       const id = id_inmueble.toUpperCase();
       const inmueble = c.calculo.inmuebles.find((i) => i.id_inmueble === id);
       const resultado = c.calculo.porId.get(id);
-      if (!inmueble || !resultado) return { error: `No existe el inmueble ${id_inmueble}` };
+      if (!inmueble || !resultado) return fallo(`No existe el inmueble ${id_inmueble}`);
       return {
         ...filaDeInmueble(inmueble, resultado),
         inmuebles_en_total: c.calculo.resultados.length,
@@ -175,11 +190,12 @@ export const HERRAMIENTAS: Herramienta[] = [
         personas_discapacidad: inmueble.personas_discapacidad,
       };
     },
+    resumir: (r) => `${r.id_inmueble}: riesgo ${r.nivel}, ${num(r.puntaje)} puntos`,
+    accion: IR.prioridad,
   }),
 
   herramienta({
     nombre: "simular_plan",
-    titulo: "Simulación del plan de prevención",
     descripcion:
       "Simula el plan de prevención con un presupuesto: cuántos inmuebles críticos hay antes y después, cuántos inmuebles y personas bajan de nivel, cuánto cuesta y qué zonas se atienden primero con qué medida. Sirve para responder cuántos inmuebles críticos bajarían de nivel si se ejecuta el plan.",
     argumentos: z.object({ presupuesto_millones_cop: z.number().positive().max(10_000_000).optional() }),
@@ -217,11 +233,12 @@ export const HERRAMIENTAS: Herramienta[] = [
         })),
       };
     },
+    resumir: (r) => `presupuesto $${num(r.presupuesto_millones_cop)} M, ${num(r.inmuebles_criticos_que_bajan_de_nivel)} críticos bajan`,
+    accion: IR.plan,
   }),
 
   herramienta({
     nombre: "emergencias",
-    titulo: "Emergencias registradas",
     descripcion: "Emergencias históricas por zona: cuántas hubo, viviendas afectadas y destruidas, personas afectadas y el año de la más reciente. Con id_zona, solo esa zona.",
     argumentos: z.object({ id_zona: texto.optional() }),
     esquema: { type: "object", properties: { id_zona: propiedadZona } },
@@ -241,23 +258,68 @@ export const HERRAMIENTAS: Herramienta[] = [
       const zonas = [...porZona.values()].sort((a, b) => b.emergencias - a.emergencias);
       return { emergencias_en_total: zonas.reduce((s, z) => s + z.emergencias, 0), zonas };
     },
+    resumir: (r) => `${num(r.emergencias_en_total)} emergencias en ${num(r.zonas.length)} zonas`,
+  }),
+
+  herramienta({
+    nombre: "parametros_modelo",
+    descripcion: "Cómo se calcula el riesgo: la fórmula del puntaje, qué mide cada factor, los pesos de la vulnerabilidad física y social, y los cortes de cada nivel. Sirve para explicar el modelo o por qué un puntaje cae en un nivel.",
+    argumentos: z.object({}),
+    esquema: { type: "object", properties: {} },
+    ejecutar: (_argumentos, c) => ({
+      formula_latex: "R = 100 \\times A \\times (w_f V_f + w_s V_s) \\times E",
+      factores: {
+        A: "amenaza del sitio: nivel de la zona ajustado por la distancia al cauce, la pendiente o la vegetación, y por las emergencias pasadas",
+        V_f: "vulnerabilidad física: material, estado estructural, ocupación, alcantarillado, eventos previos y visitas técnicas",
+        V_s: "vulnerabilidad social: menores, adultos mayores, discapacidad, SISBÉN, tenencia y número de personas",
+        E: "exposición: si el inmueble está habitado",
+      },
+      pesos: { w_f: c.parametros.pesos.wf, w_s: c.parametros.pesos.ws },
+      cortes_de_nivel: { medio_desde: c.parametros.cortes.medio, alto_desde: c.parametros.cortes.alto, critico_desde: c.parametros.cortes.critico },
+      grafica_de_pesos: `[[pesos:${c.parametros.pesos.wf},${c.parametros.pesos.ws}]]`,
+      grafica_de_cortes: `[[escala:${c.parametros.cortes.medio},${c.parametros.cortes.alto},${c.parametros.cortes.critico}]]`,
+    }),
+    resumir: () => "pesos y cortes",
+    accion: IR.modelo,
+  }),
+
+  herramienta({
+    nombre: "ultima_carga",
+    descripcion: "La versión vigente de cada conjunto de datos (inmuebles, hogares, zonas, eventos y costos): identificador de la carga, cuándo se cargó y cuántos registros trae.",
+    argumentos: z.object({}),
+    esquema: { type: "object", properties: {} },
+    ejecutar: (_argumentos, c) => ({
+      conjuntos: c.cargas.map((carga) => ({ conjunto: carga.conjunto ?? "inmuebles", id_carga: carga.id_carga, fecha: fechaLarga(carga.fecha), registros: carga.registros ?? carga.inmuebles })),
+    }),
+    resumir: (r) => `${num(r.conjuntos.length)} conjuntos`,
+    accion: IR.cargas,
   }),
 ];
 
 /** Las herramientas con la forma que espera el servidor de inferencia. */
 export const DEFINICIONES = HERRAMIENTAS.map((h) => ({ type: "function" as const, function: { name: h.nombre, description: h.descripcion, parameters: h.esquema } }));
 
+/** Lo que resulta de una consulta: el dato para el modelo y, si salió bien, cómo se le muestra a quien pregunta. */
+export interface Consulta {
+  resultado: unknown;
+  usada: HerramientaUsada | null;
+  accion: Accion | null;
+}
+
 /** Ejecuta una consulta pedida por el modelo. Nunca lanza: un error vuelve al modelo como dato para que corrija. */
-export function ejecutarHerramienta(nombre: string, argumentos: string, contexto: ContextoChat): { titulo: string | null; resultado: unknown } {
+export function ejecutarHerramienta(nombre: string, argumentos: string, contexto: ContextoChat): Consulta {
+  const fallo = (error: string, mas: Record<string, unknown> = {}): Consulta => ({ resultado: { error, ...mas }, usada: null, accion: null });
   const elegida = HERRAMIENTAS.find((h) => h.nombre === nombre);
-  if (!elegida) return { titulo: null, resultado: { error: `No existe la consulta ${nombre}`, consultas_que_existen: HERRAMIENTAS.map((h) => h.nombre) } };
+  if (!elegida) return fallo(`No existe la consulta ${nombre}`, { consultas_que_existen: HERRAMIENTAS.map((h) => h.nombre) });
   let crudos: unknown;
   try {
     crudos = argumentos.trim() ? JSON.parse(argumentos) : {};
   } catch {
-    return { titulo: null, resultado: { error: "Los argumentos no son JSON válido" } };
+    return fallo("Los argumentos no son JSON válido");
   }
   const leidos = elegida.argumentos.safeParse(crudos ?? {});
-  if (!leidos.success) return { titulo: null, resultado: { error: `Argumentos no válidos: ${leidos.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}` } };
-  return { titulo: elegida.titulo, resultado: elegida.ejecutar(leidos.data, contexto) };
+  if (!leidos.success) return fallo(`Argumentos no válidos: ${leidos.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+  const resultado = elegida.ejecutar(leidos.data, contexto);
+  if (typeof resultado === "object" && resultado !== null && "error" in resultado) return { resultado, usada: null, accion: null };
+  return { resultado, usada: { nombre: elegida.nombre, resumen: elegida.resumir(resultado) }, accion: elegida.accion ?? null };
 }
