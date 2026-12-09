@@ -21,7 +21,7 @@ services:
     environment:
       ALMACEN: ${ALMACEN:-memoria}
       DATABASE_URL: postgres://cauce:${POSTGRES_PASSWORD:-}@db:5432/cauce
-      # QVAC corre fuera de Docker, en el mismo equipo. Sin QVAC_URL, la API redacta con plantillas.
+      # Servidor de inferencia de QVAC (el del reto o uno propio fuera de Docker). Sin QVAC_URL, plantillas.
       QVAC_URL: ${QVAC_URL:-}
       QVAC_API_KEY: ${QVAC_API_KEY:-}
       QVAC_MODELO: ${QVAC_MODELO:-}

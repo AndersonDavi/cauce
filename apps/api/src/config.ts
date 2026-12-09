@@ -10,6 +10,16 @@ export interface Config {
   urlBaseDatos: string | null;
   /** Carpeta con el sample del reto, para la carga inicial. */
   carpetaSample: string;
+  /** Servidor de QVAC para redactar. null = no hay servidor configurado y se usan plantillas. */
+  qvac: ConfigQvac | null;
+}
+
+export interface ConfigQvac {
+  /** Base del servidor (`qvac serve --openai`), sin `/v1`. */
+  url: string;
+  /** Token Bearer del servidor. Nunca se escribe en logs ni en respuestas. */
+  clave: string | null;
+  modelo: string | null;
 }
 
 export const CONFIG = Symbol("CONFIG");
@@ -23,5 +33,8 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env): Config {
     almacen,
     urlBaseDatos: env.DATABASE_URL ?? null,
     carpetaSample: env.CARPETA_SAMPLE || fileURLToPath(new URL("../../../data/sample", import.meta.url)),
+    qvac: env.QVAC_URL
+      ? { url: env.QVAC_URL.replace(/\/+$/, ""), clave: env.QVAC_API_KEY || null, modelo: env.QVAC_MODELO || null }
+      : null,
   };
 }

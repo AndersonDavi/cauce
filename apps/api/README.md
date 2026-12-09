@@ -37,3 +37,8 @@ test/                tests con Vitest y supertest
 ## Variables de entorno
 
 Secretos solo por variables de entorno (`.env`, nunca en el repo). `.env.example` lista los nombres.
+`npm run dev:api` carga `apps/api/.env` si existe.
+
+La redacción usa un servidor de inferencia de QVAC por HTTP (API compatible con OpenAI): el que presta la organización
+del reto o uno propio con `qvac serve --openai`. Variables: `QVAC_URL`, `QVAC_API_KEY` (token Bearer) y `QVAC_MODELO`.
+Sin `QVAC_URL`, la API responde con plantillas.
