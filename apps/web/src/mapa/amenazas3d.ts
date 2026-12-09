@@ -49,7 +49,7 @@ export interface DatosAmenazas3d {
   cajas: { id_zona: string; caja: [number, number, number, number] }[];
 }
 
-const FOCOS_POR_ZONA = 7;
+const FOCOS_POR_ZONA = 14;
 
 export function datosAmenazas3d(zonas: ZonasGeoJSON, inmuebles: Inmueble[]): DatosAmenazas3d {
   const rios: DatosAmenazas3d["rios"] = { type: "FeatureCollection", features: [] };
@@ -87,13 +87,13 @@ export function datosAmenazas3d(zonas: ZonasGeoJSON, inmuebles: Inmueble[]): Dat
     // Focos de fuego: pocos, separados entre sí y lejos de los inmuebles.
     if (p.tipo_amenaza === "incendio_forestal") {
       const puestos: Posicion[] = [];
-      for (let intento = 0; intento < 600 && puestos.length < FOCOS_POR_ZONA; intento++) {
+      for (let intento = 0; intento < 1500 && puestos.length < FOCOS_POR_ZONA; intento++) {
         const a = r() * Math.PI * 2;
         const d = Math.sqrt(r()) * radio * 0.85;
         const c: Posicion = [centro[0] + (Math.cos(a) * d) / k, centro[1] + (Math.sin(a) * d) / M_LAT];
         const lejos = (q: Posicion, min: number) => Math.hypot((q[0] - c[0]) * k, (q[1] - c[1]) * M_LAT) >= min;
-        if (!puestos.every((q) => lejos(q, radio * 0.45))) continue;
-        if (!inmuebles.every((i) => lejos([i.longitud, i.latitud], 18))) continue;
+        if (!puestos.every((q) => lejos(q, radio * 0.28))) continue;
+        if (!inmuebles.every((i) => lejos([i.longitud, i.latitud], 15))) continue;
         puestos.push(c);
         const fase = r() * Math.PI * 2;
         escena.focos.push({ id_zona: p.id_zona, lngLat: c, fase });

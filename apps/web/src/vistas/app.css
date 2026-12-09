@@ -103,6 +103,12 @@
   /* Las reglas de espacio dependen del ancho del mapa, no de la ventana: el panel lateral le quita espacio. */
   container: mapa / inline-size;
 }
+.mapa .maplibregl-ctrl-top-right {
+  transition: transform var(--medio) ease;
+}
+.mapa:has(.detalle) .maplibregl-ctrl-top-right {
+  transform: translateX(calc(-360px - var(--esp-3)));
+}
 /* Con la ficha de un inmueble abierta, las leyendas sobran y se encimarían con ella. */
 .mapa:has(.detalle) .mapa__leyendas {
   display: none;
@@ -112,6 +118,10 @@
     left: var(--esp-3);
     right: 56px;
     width: auto;
+  }
+  /* Mapa angosto: la ficha va a lo ancho y el zoom se queda en su sitio, a su derecha. */
+  .mapa:has(.detalle) .maplibregl-ctrl-top-right {
+    transform: none;
   }
   .mapa__leyendas {
     left: var(--esp-3);
@@ -291,11 +301,12 @@
 }
 
 /* Detalle "por qué" */
-/* Debajo de la fila de controles del mapa (Plano/3D/Satélite y Simular amenazas), para no taparse con ellos. */
+/* Debajo de la fila de controles del mapa (Plano/3D/Satélite y Simular amenazas), pegada al borde derecho; mientras
+   está abierta, los botones de zoom se corren a su izquierda para no quedar debajo ni pegados. */
 .detalle {
   position: absolute;
   top: 64px;
-  right: 56px;
+  right: var(--esp-3);
   z-index: 3;
   width: 360px;
   max-height: calc(100% - 64px - var(--esp-4));

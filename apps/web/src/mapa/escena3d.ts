@@ -38,6 +38,8 @@ export interface Escena3d {
 export const reloj = { t: 0 };
 /** Zonas que pasan los filtros (null: todas). Los focos y laderas de otras zonas no se dibujan. */
 export const filtroEscena: { zonas: Set<string> | null } = { zonas: null };
+/** Tema del mapa: en claro las llamas van con mezcla normal (la aditiva sobre fondo claro se lava a gris). */
+export const apariencia = { oscuro: true };
 const seVe = (id: string) => !filtroEscena.zonas || filtroEscena.zonas.has(id);
 
 /** Ciclo del deslizamiento (s): avance de 0 a 1 y visibilidad, iguales para el lodo y las rocas. */
@@ -51,8 +53,8 @@ export function estadoDeslizamiento(t: number) {
   return { avance: suave(c / 0.7), visible: suave(c / 0.06) * (1 - suave((c - 0.82) / 0.18)) };
 }
 
-const LENGUAS_POR_FOCO = 5;
-const ROCAS_POR_LADERA = 12;
+const LENGUAS_POR_FOCO = 6;
+const ROCAS_POR_LADERA = 18;
 const M_LAT = 110_540;
 
 /** Perfil de lágrima: ancha abajo, punta arriba. Alto 1, radio máximo ~0,5. */
@@ -175,6 +177,16 @@ export function capaEscena3d(id: string, escena3d: Escena3d): CustomLayerInterfa
       matRoca.dispose();
     },
     render(_gl, args: CustomRenderMethodInput) {
+      if (matExterior.userData.oscuro !== apariencia.oscuro) {
+        const o = apariencia.oscuro;
+        matExterior.userData.oscuro = o;
+        matExterior.blending = matNucleo.blending = o ? THREE.AdditiveBlending : THREE.NormalBlending;
+        matExterior.color.set(o ? 0xff5a1f : 0xe8501a);
+        matNucleo.color.set(o ? 0xffd166 : 0xffb627);
+        matExterior.opacity = o ? 0.85 : 0.92;
+        matNucleo.opacity = o ? 0.95 : 1;
+        matExterior.needsUpdate = matNucleo.needsUpdate = true;
+      }
       consultarAlturas(performance.now());
       const t = reloj.t;
 

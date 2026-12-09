@@ -12,7 +12,7 @@ import { COLOR_AMENAZA, COLOR_NIVEL } from "../ui";
 import type { Tema } from "../estado/cauce";
 import { etiquetasZonas, huellas } from "./geometrias";
 import { CAPAS_AMENAZAS_3D, cuadroAmenazas3d, datosAmenazas3d, hayAmenazasEnVista, montarAmenazas3d, type DatosAmenazas3d } from "./amenazas3d";
-import { filtroEscena } from "./escena3d";
+import { apariencia, filtroEscena } from "./escena3d";
 
 export type ModoMapa = "plano" | "3d" | "satelite";
 
@@ -301,6 +301,7 @@ export function Mapa(props: MapaProps) {
   const mapa = useRef<MapaML | null>(null);
   const capasBase = useRef(new Map<string, string>());
   const temaMontado = useRef(props.tema);
+  apariencia.oscuro = props.tema === "oscuro";
   const ultimas = useRef(props);
   ultimas.current = props;
 
