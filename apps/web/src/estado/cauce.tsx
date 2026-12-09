@@ -123,8 +123,29 @@ export function CauceProvider({ children }: { children: ReactNode }) {
         // La carga inicial es la primera versión de cada conjunto.
         const id = d.carga.id_carga;
         const mock = MODO === "mock";
+        // El reporte de la carga inicial es el de inmuebles; los demás conjuntos llevan el suyo: su archivo y sus
+        // registros (los archivos del reto no traen nada que corregir en esos conjuntos).
+        const ARCHIVO: Record<ConjuntoDatos, string> = {
+          inmuebles: d.carga.reporte.archivo,
+          hogares: "hogares.csv",
+          zonas: "zonas_amenaza.geojson",
+          eventos: "eventos_historicos.csv",
+          costos: "costos_referencia.csv",
+        };
         const version = <C extends ConjuntoDatos>(conjunto: C, datosConjunto: unknown, registros: number) =>
-          ({ conjunto, carga: { ...d.carga, conjunto, registros }, datos: mock ? datosConjunto : null }) as VersionCarga;
+          ({
+            conjunto,
+            carga: {
+              ...d.carga,
+              conjunto,
+              registros,
+              reporte:
+                conjunto === "inmuebles"
+                  ? d.carga.reporte
+                  : { archivo: ARCHIVO[conjunto], filas_leidas: registros, filas_validas: registros, hallazgos: [] },
+            },
+            datos: mock ? datosConjunto : null,
+          }) as VersionCarga;
         const hogares = hogaresVigentesMock();
         setHistorial([
           version("inmuebles", d.inmuebles, d.inmuebles.length),

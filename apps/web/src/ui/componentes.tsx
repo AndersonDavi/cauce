@@ -31,6 +31,14 @@ export function Segmentado<T extends string>({ opciones, valor, onCambio, lleno,
     const medir = () => {
       const activo = contenedor.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
       if (activo) setIndicador({ width: activo.offsetWidth, transform: `translateX(${activo.offsetLeft - 3}px)`, left: 3, opacity: 1 });
+      // Si las opciones se desplazan de lado (celular), la elegida queda a la vista.
+      const c = contenedor.current;
+      if (activo && c && c.scrollWidth > c.clientWidth) {
+        const izq = activo.offsetLeft - 3;
+        const der = activo.offsetLeft + activo.offsetWidth + 3 - c.clientWidth;
+        if (c.scrollLeft > izq) c.scrollTo({ left: izq, behavior: "smooth" });
+        else if (c.scrollLeft < der) c.scrollTo({ left: der, behavior: "smooth" });
+      }
     };
     medir();
     const ro = new ResizeObserver(medir);

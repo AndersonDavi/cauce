@@ -536,16 +536,40 @@
     border-right: 0;
     border-top: 1px solid var(--separador);
   }
+  .barra {
+    padding: var(--esp-2) var(--esp-3);
+  }
+  .barra__usuario {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .barra__carga,
   .barra__sub {
     display: none;
   }
+  /* La ficha del inmueble sube desde abajo como una hoja a todo el ancho (el mapa es muy bajo para contenerla). */
   .detalle {
-    top: var(--esp-3);
-    right: 56px;
-    left: var(--esp-3);
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
     width: auto;
-    max-height: calc(100% - 2 * var(--esp-3) - 52px);
+    max-height: 74vh;
+    z-index: 30;
+    border-radius: var(--radio-l) var(--radio-l) 0 0;
+    padding-bottom: calc(var(--esp-4) + env(safe-area-inset-bottom));
+    box-shadow: 0 -16px 40px -12px rgba(9, 9, 11, 0.35);
+    animation: detalle-subir var(--medio) var(--curva);
+  }
+  .mapa:has(.detalle) .maplibregl-ctrl-top-right {
+    transform: none;
+  }
+  /* Con el panel abierto el mapa queda bajo: las leyendas lo taparían. */
+  .cuerpo:not(.cuerpo--plegado) .mapa__leyendas {
+    display: none;
   }
 }
 
@@ -915,7 +939,22 @@
 }
 @media (max-width: 900px) {
   .carga {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--esp-3);
+    gap: var(--esp-3);
+  }
+  .carga > *,
+  .carga__columna > * {
+    min-width: 0;
+  }
+  .carga__usar {
+    flex-wrap: wrap;
+  }
+  .carga__hallazgo {
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+  .carga__hallazgo-cabecera {
+    flex-wrap: wrap;
   }
   .carga__cifras {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -936,4 +975,15 @@
 .carga__conjuntos {
   grid-column: 1 / -1;
   max-width: 720px;
+}
+
+@keyframes detalle-subir {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .detalle {
+    animation: none;
+  }
 }

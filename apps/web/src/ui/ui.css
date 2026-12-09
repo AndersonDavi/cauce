@@ -62,9 +62,16 @@
 }
 .ui-segmentado--lleno {
   display: flex;
+  max-width: 100%;
 }
+/* Lleno: las opciones se reparten el ancho y, si no caben, el texto termina en "…" en vez de salirse. */
 .ui-segmentado--lleno .ui-segmentado__opcion {
   flex: 1;
+  min-width: 0;
+  padding: 0 var(--esp-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ui-segmentado__indicador {
   position: absolute;
@@ -450,26 +457,134 @@
 }
 
 @media (max-width: 900px) {
+  .ui-segmentado__opcion {
+    height: 40px;
+  }
+  .ui-segmentado--lleno {
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .ui-segmentado--lleno::-webkit-scrollbar {
+    display: none;
+  }
+  .ui-segmentado--lleno .ui-segmentado__opcion {
+    flex: 1 0 auto;
+    min-width: max-content;
+    padding: 0 var(--esp-3);
+    overflow: visible;
+  }
+}
+
+.ui-riel__mas,
+.ui-riel__etiqueta--corta {
+  display: none;
+}
+
+/* Pantallas pequeñas: barra inferior con tres vistas y "Más"; todo con zonas táctiles grandes. */
+@media (max-width: 900px) {
   .ui-riel {
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: stretch;
+    gap: var(--esp-1);
     width: auto;
-    height: 64px;
-    padding: 0 var(--esp-2);
+    padding: 6px var(--esp-2) calc(6px + env(safe-area-inset-bottom));
     border-right: 0;
     border-top: 1px solid var(--separador);
   }
-  .ui-riel__marca {
+  .ui-riel__marca,
+  .ui-riel__pie,
+  .ui-riel__solo-ancho {
     display: none;
   }
-  .ui-riel__items,
-  .ui-riel__pie {
-    flex-direction: row;
+  .ui-riel__items {
+    display: contents;
   }
-  .ui-riel__pie {
-    margin: 0 0 0 auto;
+  .ui-riel__item {
+    width: 100%;
+    min-width: 0;
+    min-height: 56px;
+    padding: 6px 4px;
+    gap: 4px;
+  }
+  .ui-riel__etiqueta {
+    font-size: 11.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
   }
   .ui-riel__item[aria-current="page"]::before {
     display: none;
+  }
+  /* En la barra va el nombre corto; en la hoja de "Más", el completo. */
+  .ui-riel__items .ui-riel__etiqueta:has(+ .ui-riel__etiqueta--corta) {
+    display: none;
+  }
+  .ui-riel__items .ui-riel__etiqueta--corta {
+    display: block;
+  }
+  /* Botones y archivo cómodos de tocar; el texto baja de línea en vez de cortarse. */
+  .ui-boton {
+    min-height: 44px;
+  }
+  .ui-riel__mas {
+    display: block;
+    position: relative;
+  }
+  .ui-riel__hoja {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + var(--esp-3));
+    z-index: 40;
+    width: min(260px, calc(100vw - 2 * var(--esp-3)));
+    padding: var(--esp-2);
+    border: 1px solid var(--separador);
+    border-radius: var(--radio-l);
+    background: var(--elevada);
+    box-shadow: var(--sombra-flotante, 0 18px 48px -12px rgba(9, 9, 11, 0.35));
+    transform-origin: bottom right;
+    animation: ui-hoja-abrir var(--rapido) var(--curva);
+  }
+  .ui-riel__hoja-pie {
+    display: flex;
+    flex-direction: column;
+    margin-top: var(--esp-1);
+    padding-top: var(--esp-1);
+    border-top: 1px solid var(--separador);
+  }
+  /* En la hoja todo es una fila: icono y texto, 48 px de alto. */
+  .ui-riel__fila,
+  .ui-riel__hoja-pie .ui-riel__item {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--esp-3);
+    width: 100%;
+    min-height: 48px;
+    padding: 0 var(--esp-3);
+    border: 0;
+    border-radius: var(--radio-m);
+    background: transparent;
+    color: var(--texto);
+    font: inherit;
+    cursor: pointer;
+  }
+  .ui-riel__hoja .ui-riel__etiqueta {
+    font-size: var(--texto-m, 15px);
+    font-weight: 500;
+  }
+  .ui-riel__fila:hover,
+  .ui-riel__hoja-pie .ui-riel__item:hover,
+  .ui-riel__fila[aria-current="page"] {
+    background: var(--relleno);
+  }
+}
+@keyframes ui-hoja-abrir {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
   }
 }
 
@@ -677,5 +792,12 @@
   .ui-archivo__icono--soltar,
   .ui-giro {
     animation: none;
+  }
+}
+
+/* Celular: el texto de la zona de archivo baja de línea en vez de cortarse (va al final para ganar a la regla base). */
+@media (max-width: 900px) {
+  .ui-archivo__texto strong {
+    white-space: normal;
   }
 }
