@@ -170,6 +170,15 @@ export function CauceProvider({ children }: { children: ReactNode }) {
             },
             datos: mock ? datosConjunto : null,
           }) as VersionCarga;
+        // Con la API, cada conjunto tiene sus propias cargas: el historial y la vigente salen de ahí (la vigente es la
+        // última lista de su conjunto).
+        if (d.cargas) {
+          const listas = d.cargas.filter((c) => c.estado === "lista");
+          setHistorial([...listas].reverse().map((c) => ({ conjunto: c.conjunto, carga: c, datos: null }) as VersionCarga));
+          const vigente = (conjunto: ConjuntoDatos) => listas.filter((c) => c.conjunto === conjunto).at(-1)?.id_carga ?? "";
+          setVigentes({ inmuebles: vigente("inmuebles"), hogares: vigente("hogares"), zonas: vigente("zonas"), eventos: vigente("eventos"), costos: vigente("costos") });
+          return;
+        }
         const hogares = hogaresVigentesMock();
         setHistorial([
           version("inmuebles", d.inmuebles, d.inmuebles.length),

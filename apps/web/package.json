@@ -12,6 +12,7 @@
   "dependencies": {
     "@cauce/contrato": "*",
     "@cauce/motor": "*",
+    "driver.js": "^1.14.0",
     "katex": "^0.19.1",
     "maplibre-gl": "^5.24.1",
     "qrcode-generator": "^2.0.4",

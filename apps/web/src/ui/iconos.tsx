@@ -17,6 +17,13 @@ export const IconoMapa = () => (
   </Icono>
 );
 
+export const IconoGuia = () => (
+  <Icono width="18" height="18">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17h.01" />
+  </Icono>
+);
+
 export const IconoRelieve = () => (
   <Icono width="16" height="16">
     <path d="m3 19 6-10 4 6 3-4 5 8Z" />

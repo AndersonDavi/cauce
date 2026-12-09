@@ -1821,3 +1821,78 @@ a.ui-boton--primario {
   outline: 2px solid var(--tinta);
   outline-offset: 2px;
 }
+
+/* Guía de uso (driver.js) con los tokens de la app y el modo oscuro. */
+.driver-popover.ui-guia {
+  max-width: 340px;
+  padding: var(--esp-4);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-l);
+  background: var(--elevada);
+  color: var(--texto);
+  box-shadow: 0 18px 48px -12px rgba(9, 9, 11, 0.45);
+  font-family: inherit;
+}
+.ui-guia .driver-popover-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+.ui-guia .driver-popover-description {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--apagado);
+}
+.ui-guia .driver-popover-footer {
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+  margin-top: var(--esp-3);
+}
+.ui-guia .driver-popover-progress-text {
+  font-size: 12px;
+  color: var(--apagado);
+}
+.ui-guia .driver-popover-footer button {
+  padding: 6px 12px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-pill, 999px);
+  background: var(--elevada);
+  color: var(--texto);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-shadow: none;
+}
+.ui-guia .driver-popover-footer .driver-popover-next-btn {
+  border-color: var(--tinta);
+  background: var(--tinta);
+  color: var(--sobre-tinta);
+}
+.ui-guia .driver-popover-close-btn {
+  color: var(--apagado);
+}
+.ui-guia .driver-popover-arrow-side-left.driver-popover-arrow {
+  border-left-color: var(--elevada);
+}
+.ui-guia .driver-popover-arrow-side-right.driver-popover-arrow {
+  border-right-color: var(--elevada);
+}
+.ui-guia .driver-popover-arrow-side-top.driver-popover-arrow {
+  border-top-color: var(--elevada);
+}
+.ui-guia .driver-popover-arrow-side-bottom.driver-popover-arrow {
+  border-bottom-color: var(--elevada);
+}
+.ui-guia__no-mostrar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  font-size: 12px;
+  color: var(--apagado);
+  cursor: pointer;
+}
+.ui-guia__no-mostrar input {
+  margin: 0;
+  accent-color: var(--tinta);
+}

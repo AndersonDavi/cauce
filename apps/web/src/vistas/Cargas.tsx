@@ -379,21 +379,41 @@ export function Cargas() {
     void enviar(f);
   };
 
+  // Columnas que espera la plantilla (la primera fila del CSV); las zonas son GeoJSON y no tienen columnas.
+  const columnas = useMemo(
+    () =>
+      conjunto === "zonas"
+        ? []
+        : conf
+            .plantilla()
+            .texto.replace(/^﻿/, "")
+            .split(/\r?\n/)[0]!
+            .split(/[,;]/),
+    [conjunto, conf],
+  );
+  const vigenteDe = (x: ConjuntoDatos) => c.historial.find((v) => v.conjunto === x && v.carga.id_carga === c.vigentes[x]) ?? null;
+  const actual = vigenteDe(conjunto);
+  const registrosVigentes = actual ? (actual.carga.registros ?? registrosDe(actual)) : null;
+
   return (
     <div className="carga">
-      <div className="carga__conjuntos">
-        <Segmentado<ConjuntoDatos> etiqueta="Qué datos cargas" lleno valor={conjunto} onCambio={cambiarConjunto} opciones={ORDEN.map((x) => ({ valor: x, etiqueta: CONJUNTOS[x].etiqueta }))} />
+      {/* Los cinco conjuntos, cada uno con su versión vigente: se ve de un vistazo qué hay cargado. */}
+      <div className="carga__conjuntos" role="tablist" aria-label="Qué datos cargas" data-guia="carga-conjuntos">
+        {ORDEN.map((x) => {
+          const v = vigenteDe(x);
+          return (
+            <button key={x} type="button" role="tab" aria-selected={x === conjunto} className="carga__conjunto" onClick={() => cambiarConjunto(x)}>
+              <strong>{CONJUNTOS[x].etiqueta}</strong>
+              <span>{v ? `${numero(v.carga.registros ?? registrosDe(v))} ${CONJUNTOS[x].varios}` : "Sin datos"}</span>
+              <span className="carga__conjunto-version">{v ? `${v.carga.id_carga} · vigente` : "—"}</span>
+            </button>
+          );
+        })}
       </div>
       <section className="carga__columna">
         <Tarjeta className="carga__formulario">
           <h2>Nueva carga de {conf.varios}</h2>
-          <p className="carga__sub">
-            {conf.descripcion}{" "}
-            {conjunto === "zonas"
-              ? "Las propiedades se reconocen sin importar mayúsculas ni tildes."
-              : "No importan mayúsculas, tildes ni si viene separado por coma o punto y coma."}{" "}
-            Se limpia, se deja un reporte y queda como una versión nueva; la vigente no cambia hasta que decidas usarla.
-          </p>
+          <p className="carga__sub">{conf.descripcion}</p>
           {conf.aviso && (
             <p className="carga__aviso" role="note">
               {conf.aviso}
@@ -405,8 +425,41 @@ export function Cargas() {
               void enviar(archivo);
             }}
           >
-            <div className="ui-campo">
-              <span className="ui-campo__etiqueta">Qué trae el archivo</span>
+            <div className="carga__paso" data-guia="carga-plantilla">
+              <h3>
+                <span aria-hidden>1</span> Prepara el archivo
+              </h3>
+              <p className="carga__sub">
+                {conjunto === "zonas"
+                  ? "GeoJSON en WGS84 con los polígonos de amenaza alta y media y los cauces. Las propiedades se reconocen sin importar mayúsculas ni tildes."
+                  : "Usa la plantilla: no importan mayúsculas, tildes ni si va separada por coma o punto y coma."}
+              </p>
+              {columnas.length > 0 && (
+                <details className="carga__columnas">
+                  <summary>Ver las {columnas.length} columnas que espera</summary>
+                  <div>
+                    {columnas.map((col) => (
+                      <code key={col}>{col}</code>
+                    ))}
+                  </div>
+                </details>
+              )}
+              <div className="carga__acciones">
+                <Boton variante="secundario" tamano="s" onClick={descargarPlantilla}>
+                  Descargar plantilla
+                </Boton>
+                {MODO === "mock" && (
+                  <Boton variante="fantasma" tamano="s" disabled={subiendo || !!proceso} onClick={() => void usarEjemplo()}>
+                    Probar con el archivo del reto
+                  </Boton>
+                )}
+              </div>
+            </div>
+
+            <div className="carga__paso" data-guia="carga-modo">
+              <h3>
+                <span aria-hidden>2</span> Qué trae el archivo
+              </h3>
               <Segmentado
                 etiqueta="Qué trae el archivo"
                 lleno
@@ -417,51 +470,51 @@ export function Cargas() {
                   { valor: "cambios", etiqueta: "Solo cambios" },
                 ]}
               />
-              <span className="carga__sub">{modo === "completo" ? conf.completo : conf.cambios}</span>
+              <p className="carga__sub">
+                {modo === "completo" ? conf.completo : conf.cambios}
+                {modo === "completo" && registrosVigentes !== null && registrosVigentes > 10 && (
+                  <>
+                    {" "}
+                    Hoy hay {numero(registrosVigentes)}: si subes {numero(registrosVigentes - 10)}, los 10 que falten quedan retirados.
+                  </>
+                )}
+              </p>
             </div>
-            <ZonaArchivo
-              id="archivo-carga"
-              etiqueta={`Archivo de ${conf.varios}`}
-              obligatorio
-              aceptar={aceptar}
-              ayuda={aceptar.replaceAll(".", "").toUpperCase().replace(",", " o ")}
-              archivo={archivo}
-              onArchivo={(f) => {
-                setArchivo(f);
-                setError(undefined);
-              }}
-              onRechazo={(f) => {
-                setArchivo(null);
-                setError(`«${f.name}» no es ${aceptar.replaceAll(".", "").toUpperCase().replace(",", " ni ")}. Sube el archivo de ${conf.varios}.`);
-                document.getElementById("archivo-carga")?.focus();
-              }}
-              error={error}
-            />
-            <div className="carga__acciones">
-              <Boton variante="primario" type="submit" disabled={subiendo || !!proceso}>
-                {subiendo ? "Limpiando…" : "Subir y limpiar"}
-              </Boton>
-              {MODO === "mock" && (
-                <Boton variante="fantasma" disabled={subiendo || !!proceso} onClick={() => void usarEjemplo()}>
-                  Probar con el archivo del reto
+
+            <div className="carga__paso" data-guia="carga-subir">
+              <h3>
+                <span aria-hidden>3</span> Súbelo
+              </h3>
+              <ZonaArchivo
+                id="archivo-carga"
+                etiqueta={`Archivo de ${conf.varios}`}
+                obligatorio
+                aceptar={aceptar}
+                ayuda={`${aceptar.replaceAll(".", "").toUpperCase().replace(",", " o ")} · queda como versión nueva; la vigente no cambia hasta que la uses`}
+                archivo={archivo}
+                onArchivo={(f) => {
+                  setArchivo(f);
+                  setError(undefined);
+                }}
+                onRechazo={(f) => {
+                  setArchivo(null);
+                  setError(`«${f.name}» no es ${aceptar.replaceAll(".", "").toUpperCase().replace(",", " ni ")}. Sube el archivo de ${conf.varios}.`);
+                  document.getElementById("archivo-carga")?.focus();
+                }}
+                error={error}
+              />
+              <div className="carga__acciones">
+                <Boton variante="primario" type="submit" disabled={subiendo || !!proceso}>
+                  {subiendo ? "Limpiando…" : "Subir y limpiar"}
                 </Boton>
-              )}
-              <Boton variante="fantasma" onClick={descargarPlantilla}>
-                Descargar plantilla
-              </Boton>
+              </div>
             </div>
           </form>
         </Tarjeta>
 
         <Tarjeta className="carga__historial">
-          <h2>Historial de {conf.varios}</h2>
-          <p className="carga__sub">
-            Cada archivo queda como una versión nueva: nada se reemplaza ni se pierde. El mapa, la lista y el plan usan la versión vigente de cada conjunto;
-            para volver atrás, elige una anterior y úsala.
-            {MODO === "mock"
-              ? " Con los datos de ejemplo el historial vive en esta sesión y se puede descartar lo que no esté vigente."
-              : " En el servidor las versiones no se borran: son el rastro de quién subió qué y cuándo."}
-          </p>
+          <h2>Versiones de {conf.varios}</h2>
+          <p className="carga__sub">Nada se reemplaza ni se pierde: el mapa, la lista y el plan usan la vigente. Para volver atrás, elige una anterior y úsala.</p>
           {historial.length === 0 ? (
             <>
               <Esqueleto alto={52} />
@@ -488,50 +541,53 @@ export function Cargas() {
         </Tarjeta>
       </section>
 
-      <Tarjeta className="carga__detalle">
-        {proceso ? (
-          <ProcesoCarga version={proceso} onFin={terminarProceso} />
-        ) : subiendo ? (
-          <div aria-busy className="carga__reporte">
-            <Esqueleto alto={28} ancho="40%" />
-            <Esqueleto alto={70} />
-            <Esqueleto alto={48} />
-            <Esqueleto alto={48} />
-            <Esqueleto alto={48} />
-          </div>
-        ) : version ? (
-          <>
-            <Reporte version={version} anterior={anterior} />
-            {version.carga.id_carga !== vigente && (
-              <div className="carga__usar">
-                <span>
-                  {conjunto === "costos" ? "El plan" : "El mapa, la lista y el plan"} siguen con {vigente}.
-                </span>
-                <span className="carga__botones">
-                  {MODO === "mock" && (
-                    <Boton
-                      variante="fantasma"
-                      onClick={() => {
-                        c.descartarVersion(version);
-                        setElegida(null);
-                      }}
-                    >
-                      Descartar
-                    </Boton>
-                  )}
-                  {version.carga.estado === "lista" && (
-                    <Boton variante="primario" onClick={() => c.usarVersion(version)}>
-                      Usar {version.carga.id_carga}
-                    </Boton>
-                  )}
-                </span>
-              </div>
-            )}
-          </>
-        ) : (
-          <Esqueleto alto={300} />
-        )}
-      </Tarjeta>
+      <div className="carga__lado" data-guia="carga-reporte">
+        <Tarjeta className="carga__detalle">
+          {proceso ? (
+            <ProcesoCarga version={proceso} onFin={terminarProceso} />
+          ) : subiendo ? (
+            <div aria-busy className="carga__reporte">
+              <Esqueleto alto={28} ancho="40%" />
+              <Esqueleto alto={70} />
+              <Esqueleto alto={48} />
+              <Esqueleto alto={48} />
+              <Esqueleto alto={48} />
+            </div>
+          ) : version ? (
+            <>
+              {/* Lo que hay que decidir va primero: usar esta versión o descartarla. */}
+              {version.carga.id_carga !== vigente && (
+                <div className="carga__usar">
+                  <span>
+                    <strong>{version.carga.id_carga} todavía no se usa.</strong> {conjunto === "costos" ? "El plan" : "El mapa, la lista y el plan"} siguen con {vigente}.
+                  </span>
+                  <span className="carga__botones">
+                    {MODO === "mock" && (
+                      <Boton
+                        variante="fantasma"
+                        onClick={() => {
+                          c.descartarVersion(version);
+                          setElegida(null);
+                        }}
+                      >
+                        Descartar
+                      </Boton>
+                    )}
+                    {version.carga.estado === "lista" && (
+                      <Boton variante="primario" onClick={() => c.usarVersion(version)}>
+                        Usar {version.carga.id_carga}
+                      </Boton>
+                    )}
+                  </span>
+                </div>
+              )}
+              <Reporte version={version} anterior={anterior} />
+            </>
+          ) : (
+            <Esqueleto alto={300} />
+          )}
+        </Tarjeta>
+      </div>
     </div>
   );
 }

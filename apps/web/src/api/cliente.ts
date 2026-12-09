@@ -30,6 +30,8 @@ export interface DatosApp {
   estaciones: EstacionLluvia[];
   lluvia: LecturaLluvia[];
   carga: Carga;
+  /** Con la API: todas las cargas (cada una de un conjunto). Con los datos de ejemplo no viene. */
+  cargas?: Carga[];
   /** Resultados oficiales de la carga (con los pesos por defecto). El front solo los repondera o simula. */
   resultadosBase: ResultadoInmueble[];
 }
@@ -114,9 +116,11 @@ async function cargarReal(): Promise<DatosApp> {
     json<Carga[]>(api("/cargas")),
     json<ResultadoInmueble[]>(api("/resultados")),
   ]);
-  const carga = cargas.filter((c) => c.estado === "lista").at(-1);
+  // Cada carga es de un conjunto: la de la cabecera es la de inmuebles (no la última, que puede ser de costos).
+  const listas = cargas.filter((c) => c.estado === "lista");
+  const carga = listas.filter((c) => c.conjunto === "inmuebles").at(-1) ?? listas.at(-1);
   if (!carga) throw new Error("Todavía no hay una carga de datos lista");
-  return { zonas, inmuebles: inmueblesGeo.features.map((f) => f.properties), eventos, costos, estaciones, lluvia, carga, resultadosBase };
+  return { zonas, inmuebles: inmueblesGeo.features.map((f) => f.properties), eventos, costos, estaciones, lluvia, carga, cargas, resultadosBase };
 }
 
 export const cargarDatos = (): Promise<DatosApp> => (MODO === "real" ? cargarReal() : cargarMock());
