@@ -207,8 +207,8 @@ export function App() {
         }}
         items={[
           ...(soloPublico ? [] : [{ id: "territorio", etiqueta: "Territorio", icono: <IconoMapa /> }]),
-          { id: "publico", etiqueta: "Consulta pública", icono: <IconoPublico /> },
-          ...(soloPublico ? [] : [{ id: "cargas", etiqueta: "Cargar datos", icono: <IconoCargar /> }]),
+          { id: "publico", etiqueta: "Consulta pública", corta: "Consulta", icono: <IconoPublico /> },
+          ...(soloPublico ? [] : [{ id: "cargas", etiqueta: "Cargar datos", corta: "Cargar", icono: <IconoCargar /> }]),
           { id: "sistema", etiqueta: "Design system", icono: <IconoSistema /> },
         ]}
         pie={
