@@ -1,13 +1,14 @@
 // "Simular amenazas" en la vista 3D. Animación ilustrativa, sin física, sobre las zonas del sample.
 // - Inundación: el río se desborda desde el cauce, primero hasta la franja de amenaza alta y luego la media, y baja.
 //   Es una línea pegada al terreno (no una extrusión): sigue el relieve y los edificios quedan por encima.
-// - Deslizamiento: con el relieve se busca lo alto y lo bajo de la ladera; una lengua de lodo pegada al suelo baja
-//   por ahí y unas rocas (three.js) ruedan en su frente.
+// - Deslizamiento: con el relieve se busca hacia dónde baja la ladera. Un abanico de lodo pegado al suelo arranca
+//   en lo alto de la zona alta, se abre al bajar y se detiene en el borde de la zona media (la zona ya incluye hasta
+//   dónde llega el material). Unas rocas (three.js) ruedan en su frente.
 // - Incendio: focos de varias llamas (three.js) con un resplandor en el suelo que late.
 
 import type { ExpressionSpecification, GeoJSONSource, Map as MapaML } from "maplibre-gl";
-import type { FeatureCollection, Inmueble, Linea, Posicion, Punto, ZonasGeoJSON } from "@cauce/contrato";
-import { capaEscena3d, estadoDeslizamiento, reloj, suave, type Escena3d, type Ladera } from "./escena3d";
+import type { FeatureCollection, Inmueble, Linea, Poligono, Posicion, Punto, ZonasGeoJSON } from "@cauce/contrato";
+import { capaEscena3d, estadoDeslizamiento, reloj, semiancho, suave, type Escena3d, type Ladera } from "./escena3d";
 
 const M_LAT = 110_540;
 const mEste = (lat: number) => 111_320 * Math.cos((lat * Math.PI) / 180);
@@ -75,7 +76,11 @@ export function datosAmenazas3d(zonas: ZonasGeoJSON, inmuebles: Inmueble[]): Dat
     const k = mEste(centro[1]);
     const radio = anillo.reduce((s, v) => s + Math.hypot((v[0] - centro[0]) * k, (v[1] - centro[1]) * M_LAT), 0) / anillo.length;
 
-    if (p.tipo_amenaza === "deslizamiento") escena.laderas.push({ centro, radio, ruta: null, alturas: [] });
+    if (p.tipo_amenaza === "deslizamiento") {
+      const media = poligono(p.id_zona, "media");
+      const radioMedia = media ? media.reduce((s, v) => s + Math.hypot((v[0] - centro[0]) * k, (v[1] - centro[1]) * M_LAT), 0) / media.length : radio * 1.6;
+      escena.laderas.push({ centro, radio, radioMedia, ruta: null, alturas: [] });
+    }
 
     // Focos de fuego: pocos, separados entre sí y lejos de los inmuebles.
     if (p.tipo_amenaza === "incendio_forestal") {
@@ -122,15 +127,10 @@ export function montarAmenazas3d(m: MapaML, d: DatosAmenazas3d, antesDe?: string
   m.addLayer(
     {
       id: "lodo",
-      type: "line",
+      type: "fill",
       source: "lodo",
-      layout: oculto,
-      paint: {
-        "line-color": ["match", ["get", "parte"], "frente", "#e8b878", "#9a6232"],
-        "line-width": metros(["get", "ancho"]),
-        "line-opacity": 0.9,
-        "line-blur": 3,
-      },
+      layout: { visibility: "none" },
+      paint: { "fill-color": ["match", ["get", "parte"], "frente", "#e8b878", "#9a6232"], "fill-opacity": 0.85 },
     },
     antesDe,
   );
@@ -157,22 +157,36 @@ function puntoEn(ruta: Posicion[], f: number): Posicion {
   return [ruta[i]![0] + (ruta[i + 1]![0] - ruta[i]![0]) * k, ruta[i]![1] + (ruta[i + 1]![1] - ruta[i]![1]) * k];
 }
 
-/** Tramo de la ruta entre las fracciones a y b. */
-function tramo(ruta: Posicion[], a: number, b: number): Posicion[] {
-  const n = ruta.length - 1;
-  const medios = ruta.filter((_, i) => i / n > a && i / n < b);
-  return [puntoEn(ruta, a), ...medios, puntoEn(ruta, b)];
+/** Abanico de lodo entre las fracciones a y b de la ruta: polígono con el ancho de `semiancho`. */
+function abanico(l: Ladera, a: number, b: number): Poligono {
+  const ruta = l.ruta!;
+  const k = mEste(l.centro[1]);
+  const inicio = ruta[0]!;
+  const final = ruta[ruta.length - 1]!;
+  const [dx, dy] = [(final[0] - inicio[0]) * k, (final[1] - inicio[1]) * M_LAT];
+  const largo = Math.hypot(dx, dy) || 1;
+  const [nx, ny] = [-dy / largo, dx / largo];
+  const izquierda: Posicion[] = [];
+  const derecha: Posicion[] = [];
+  for (let i = 0; i <= 10; i++) {
+    const f = a + ((b - a) * i) / 10;
+    const p = puntoEn(ruta, f);
+    const w = semiancho(l, f);
+    izquierda.push([p[0] + (nx * w) / k, p[1] + (ny * w) / M_LAT]);
+    derecha.push([p[0] - (nx * w) / k, p[1] - (ny * w) / M_LAT]);
+  }
+  const anillo = [...izquierda, ...derecha.reverse()];
+  return { type: "Polygon", coordinates: [[...anillo, anillo[0]!]] };
 }
 
-/** Lengua de lodo hasta la fracción `avance` de cada ruta: cuerpo oscuro y un frente claro. */
-function lodo(laderas: Ladera[], avance: number): FeatureCollection<Linea, { ancho: number; parte: string }> {
-  const features: FeatureCollection<Linea, { ancho: number; parte: string }>["features"] = [];
+/** Lodo hasta la fracción `avance` de cada ruta: cuerpo café y un frente claro. */
+function lodo(laderas: Ladera[], avance: number): FeatureCollection<Poligono, { parte: string }> {
+  const features: FeatureCollection<Poligono, { parte: string }>["features"] = [];
   if (avance < 0.02) return { type: "FeatureCollection", features };
   for (const l of laderas) {
     if (!l.ruta) continue;
-    const ancho = l.radio * 0.6;
-    features.push({ type: "Feature", geometry: { type: "LineString", coordinates: tramo(l.ruta, 0, avance) }, properties: { ancho, parte: "cuerpo" } });
-    features.push({ type: "Feature", geometry: { type: "LineString", coordinates: tramo(l.ruta, Math.max(0, avance - 0.04), avance) }, properties: { ancho: ancho * 0.9, parte: "frente" } });
+    features.push({ type: "Feature", geometry: abanico(l, 0, avance), properties: { parte: "cuerpo" } });
+    features.push({ type: "Feature", geometry: abanico(l, Math.max(0, avance - 0.05), avance), properties: { parte: "frente" } });
   }
   return { type: "FeatureCollection", features };
 }
@@ -198,7 +212,15 @@ function calcularRutas(m: MapaML, d: DatosAmenazas3d) {
     if (plana && (l.ruta || d.intentosRutas < 6)) continue;
     const desde = plana ? ([l.centro[0], l.centro[1] + l.radio / M_LAT] as Posicion) : alto.p;
     const hasta = plana ? ([l.centro[0], l.centro[1] - l.radio / M_LAT] as Posicion) : bajo.p;
-    const fin: Posicion = [hasta[0] + (hasta[0] - desde[0]) * 0.6, hasta[1] + (hasta[1] - desde[1]) * 0.6];
+    // Desde lo alto, cuesta abajo, hasta el borde de la zona media (raíz positiva de |desde + s·u − centro| = R).
+    const [ux0, uy0] = [(hasta[0] - desde[0]) * k, (hasta[1] - desde[1]) * M_LAT];
+    const lu = Math.hypot(ux0, uy0) || 1;
+    const [ux, uy] = [ux0 / lu, uy0 / lu];
+    const [px, py] = [(desde[0] - l.centro[0]) * k, (desde[1] - l.centro[1]) * M_LAT];
+    const R = l.radioMedia * 0.97;
+    const bq = px * ux + py * uy;
+    const sFin = -bq + Math.sqrt(Math.max(0, bq * bq - (px * px + py * py - R * R)));
+    const fin: Posicion = [desde[0] + (ux * sFin) / k, desde[1] + (uy * sFin) / M_LAT];
     const anterior = l.ruta?.[0];
     if (anterior && anterior[0] === desde[0] && anterior[1] === desde[1]) continue;
     l.ruta = Array.from({ length: 12 }, (_, i) => [desde[0] + ((fin[0] - desde[0]) * i) / 11, desde[1] + ((fin[1] - desde[1]) * i) / 11] as Posicion);
@@ -229,6 +251,6 @@ export function cuadroAmenazas3d(m: MapaML, d: DatosAmenazas3d, t: number) {
   // Lodo: avanza cuesta abajo con el frente claro y se desvanece antes de volver a empezar.
   const { avance, visible } = estadoDeslizamiento(t);
   (m.getSource("lodo") as GeoJSONSource | undefined)?.setData(lodo(d.escena.laderas, avance) as never);
-  m.setPaintProperty("lodo", "line-opacity", 0.9 * visible);
+  m.setPaintProperty("lodo", "fill-opacity", 0.85 * visible);
   m.setPaintProperty("brasas", "circle-opacity", 0.32 + 0.12 * Math.sin(t * 2.2) + 0.06 * Math.sin(t * 5.3));
 }

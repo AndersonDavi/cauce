@@ -1,6 +1,6 @@
 // Escena three.js de "Simular amenazas", como capa propia de MapLibre (comparte el contexto WebGL del mapa):
 // - Incendio: focos de varias llamas juntas (lágrima naranja con núcleo amarillo, mezcla aditiva).
-// - Deslizamiento: rocas que ruedan cuesta abajo por la ruta de la ladera.
+// - Deslizamiento: rocas que ruedan cuesta abajo, repartidas en el ancho del abanico de lodo.
 // Todo va en mallas instanciadas (tres llamadas de dibujo) y la altura del relieve se consulta cada 2 s, no por cuadro.
 
 import * as THREE from "three";
@@ -16,7 +16,12 @@ export interface Ladera {
   centro: Posicion;
   /** Radio de la zona de amenaza alta, en metros. */
   radio: number;
-  /** De lo alto a lo bajo de la ladera; se calcula con el relieve cuando está disponible. */
+  /** Radio de la zona de amenaza media (m): el lodo no pasa de ahí. */
+  radioMedia: number;
+  /**
+   * Del punto más alto del borde de la zona alta, cuesta abajo, hasta el borde de la zona media.
+   * Se calcula con el relieve cuando está disponible.
+   */
   ruta: Posicion[] | null;
   /** Altura del relieve en cada punto de la ruta. */
   alturas: number[];
@@ -54,6 +59,9 @@ function perfilLagrima(): THREE.Vector2[] {
   }
   return puntos;
 }
+
+/** Medio ancho del abanico de lodo (m) en la fracción f de la ruta: angosto arriba, se abre al bajar. */
+export const semiancho = (l: Ladera, f: number) => l.radio * (0.22 + 0.6 * f);
 
 /** Interpola la ruta en la fracción f (0-1): punto, altura y dirección. */
 function enRuta(l: Ladera, f: number) {
@@ -193,7 +201,7 @@ export function capaEscena3d(id: string, escena3d: Escena3d): CustomLayerInterfa
           const [x, z] = local(p.lon, p.lat);
           const [dx, dz] = [p.dir[0] * mEste, -p.dir[1] * M_LAT];
           const largo = Math.hypot(dx, dz) || 1;
-          const lado = r.lado * l.radio * 0.5;
+          const lado = r.lado * 2 * semiancho(l, f) * 0.85;
           const recorrido = f * l.radio * 3;
           auxiliar.position.set(x + (-dz / largo) * lado, p.alt + r.tam * 0.8, z + (dx / largo) * lado);
           eje.set(dz / largo, 0, -dx / largo);
