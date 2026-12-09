@@ -23,6 +23,12 @@ services:
       DATABASE_URL: postgres://cauce:${POSTGRES_PASSWORD:-}@db:5432/cauce
       SECRETO_SESION: ${SECRETO_SESION:-}
       CLAVE_DEMO: ${CLAVE_DEMO:-cauce-demo}
+      # Avisos reales por Telegram y correo (Brevo). Sin estas variables, esos canales quedan simulados.
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      CORREO_REMITENTE: ${CORREO_REMITENTE:-}
+      CORREO_DESTINO: ${CORREO_DESTINO:-}
       # Servidor de inferencia de QVAC (el del reto o uno propio fuera de Docker). Sin QVAC_URL, plantillas.
       QVAC_URL: ${QVAC_URL:-}
       QVAC_API_KEY: ${QVAC_API_KEY:-}
