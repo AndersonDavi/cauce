@@ -432,10 +432,29 @@
   color: var(--texto);
 }
 .ui-riel__item[aria-current="page"] {
-  background: var(--relleno-fuerte);
   color: var(--texto);
 }
-.ui-riel__item[aria-current="page"]::before {
+/* Fondo de la vista activa: se desliza entre botones (lo posiciona RielNavegacion). */
+.ui-riel {
+  position: relative;
+}
+.ui-riel__items,
+.ui-riel__pie,
+.ui-riel__marca,
+.ui-riel__mas {
+  position: relative;
+  z-index: 1;
+}
+.ui-riel__indicador {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--radio-m);
+  background: var(--relleno-fuerte);
+  pointer-events: none;
+  transition: transform var(--medio) var(--curva), width var(--medio) var(--curva), height var(--medio) var(--curva), opacity var(--rapido);
+}
+.ui-riel__indicador::before {
   content: "";
   position: absolute;
   left: -6px;
@@ -515,7 +534,7 @@
     text-overflow: ellipsis;
     max-width: 100%;
   }
-  .ui-riel__item[aria-current="page"]::before {
+  .ui-riel__indicador::before {
     display: none;
   }
   /* En la barra va el nombre corto; en la hoja de "Más", el completo. */
@@ -793,11 +812,159 @@
   .ui-giro {
     animation: none;
   }
+  .ui-riel__indicador {
+    transition: none;
+  }
 }
 
 /* Celular: el texto de la zona de archivo baja de línea en vez de cortarse (va al final para ganar a la regla base). */
 @media (max-width: 900px) {
   .ui-archivo__texto strong {
     white-space: normal;
+  }
+}
+
+/* Avatar y menú de usuario */
+.ui-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  /* Contraste máximo con el tema: blanco en oscuro, negro en claro. */
+  background: var(--tinta);
+  color: var(--sobre-tinta);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+.ui-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ui-usuario {
+  position: relative;
+  min-width: 0;
+  margin-left: auto;
+}
+.ui-usuario__boton > .ui-usuario__texto {
+  max-width: 200px;
+}
+.ui-usuario__boton {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  min-height: 44px;
+  padding: 4px 10px 4px 4px;
+  border: 0;
+  border-radius: var(--radio-pill);
+  background: transparent;
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--rapido);
+}
+.ui-usuario__boton:hover,
+.ui-usuario__boton[aria-expanded="true"] {
+  background: var(--relleno);
+}
+.ui-usuario__texto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.ui-usuario__texto strong {
+  font-size: var(--texto-s);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-usuario__texto span {
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-usuario__rol::first-letter {
+  text-transform: uppercase;
+}
+.ui-usuario__menu {
+  position: absolute;
+  top: calc(100% + var(--esp-2));
+  right: 0;
+  z-index: 50;
+  width: min(300px, calc(100vw - 2 * var(--esp-3)));
+  padding: var(--esp-2);
+  border: 1px solid var(--separador);
+  border-radius: var(--radio-l);
+  background: var(--elevada);
+  box-shadow: 0 18px 48px -12px rgba(9, 9, 11, 0.35);
+  transform-origin: top right;
+  animation: ui-usuario-abrir var(--rapido) var(--curva);
+}
+.ui-usuario__cabecera {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-1) var(--esp-3) var(--esp-3);
+  margin-bottom: var(--esp-1);
+  border-bottom: 1px solid var(--separador);
+}
+.ui-usuario__opcion {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--esp-3);
+  border: 0;
+  border-radius: var(--radio-m);
+  background: transparent;
+  color: var(--texto);
+  font: inherit;
+  font-size: var(--texto-s);
+  cursor: pointer;
+}
+.ui-usuario__opcion:hover {
+  background: var(--relleno);
+}
+@keyframes ui-usuario-abrir {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+/* Escritorio: la cabecera del menú solo dice con qué correo se inició sesión. */
+@media (min-width: 901px) {
+  .ui-usuario__cabecera > .ui-avatar,
+  .ui-usuario__cabecera strong,
+  .ui-usuario__cabecera .ui-usuario__rol {
+    display: none;
+  }
+  .ui-usuario__cabecera .ui-usuario__correo::before {
+    content: "Sesión iniciada como";
+    display: block;
+    margin-bottom: 2px;
+  }
+  .ui-usuario__cabecera .ui-usuario__correo {
+    color: var(--texto);
+    font-size: var(--texto-s);
+  }
+  .ui-usuario__cabecera .ui-usuario__correo::before {
+    color: var(--apagado);
+    font-size: var(--texto-xs);
+  }
+}
+/* Celular: solo el avatar en la barra; nombre y correo van dentro del menú. */
+@media (max-width: 900px) {
+  .ui-usuario__boton > .ui-usuario__texto {
+    display: none;
+  }
+  .ui-usuario__boton {
+    padding: 4px;
   }
 }

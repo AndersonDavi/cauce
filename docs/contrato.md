@@ -20,6 +20,7 @@ La lista completa, con roles y tipos, está en `packages/contrato/src/rutas.ts`.
 | Grupo | Rutas | Roles |
 | --- | --- | --- |
 | Sesión | `POST /auth/login`, `GET /auth/yo` | todos |
+| Perfil propio | `PATCH /auth/yo` (nombre, correo), `PUT`/`DELETE /auth/yo/foto` (multipart `foto`), `POST /auth/yo/clave` (actual y nueva) | funcionarios |
 | Pública | `GET /publico/zonas`, `GET /publico/zonas.geojson`, `GET /alertas` | sin login (solo agregados) |
 | Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` | funcionarios |
 | Cargas | `POST /cargas`, `GET /cargas`, `GET /cargas/:id`, `GET /cargas/diferencia` | admin de datos y planeación suben; funcionarios consultan |

@@ -17,6 +17,7 @@ import {
   Leyenda,
   IconoPanel,
   Marca,
+  MenuUsuario,
   numero,
   RielNavegacion,
   Segmentado,
@@ -27,6 +28,7 @@ import { MODO } from "./api/cliente";
 import { Mapa, type ModoMapa } from "./mapa/Mapa";
 import { Prioridad } from "./vistas/Prioridad";
 import { Detalle } from "./vistas/Detalle";
+import { Perfil } from "./vistas/Perfil";
 import { Datos } from "./vistas/Datos";
 import { Publico } from "./vistas/Publico";
 import { Plan } from "./vistas/Plan";
@@ -37,11 +39,14 @@ import "./vistas/app.css";
 
 type Pestana = "prioridad" | "plan" | "datos";
 
+const ROL: Record<string, string> = { planeacion: "Planeación", campo: "Funcionario de campo", admin_datos: "Administrador de datos" };
+
 const TITULO: Record<Ruta, string> = {
   territorio: "Territorio",
   publico: "Consulta pública",
   cargas: "Cargar datos",
   sistema: "Design system",
+  perfil: "Mi perfil",
 };
 
 function Cargando() {
@@ -194,7 +199,7 @@ export function App() {
   if (!c.sesion) return <Login />;
 
   const soloPublico = c.sesion.rol === "publico";
-  const vista: Ruta = soloPublico && ruta !== "sistema" ? "publico" : ruta;
+  const vista: Ruta = soloPublico && ruta !== "sistema" && ruta !== "perfil" ? "publico" : ruta;
 
   return (
     <div className="app">
@@ -231,11 +236,24 @@ export function App() {
               {c.datos.carga.id_carga} · {numero(c.datos.carga.inmuebles)} inmuebles{MODO === "mock" ? " · datos de ejemplo" : ""}
             </span>
           )}
-          <span className="barra__usuario">
-            {c.sesion.usuario || "Usuario de prueba"} · {c.sesion.rol === "publico" ? "consulta pública" : c.sesion.rol.replace("_", " ")}
-          </span>
+          <MenuUsuario
+            nombre={soloPublico ? "Consulta pública" : (c.perfil?.nombre ?? (c.sesion.usuario || "Usuario de prueba"))}
+            correo={c.perfil?.correo}
+            foto={c.perfil?.foto_url ?? null}
+            rol={soloPublico ? "sin cuenta" : (ROL[c.sesion.rol] ?? c.sesion.rol)}
+            onPerfil={soloPublico ? undefined : () => ir("perfil")}
+            onSalir={c.cerrarSesion}
+          />
         </header>
-        {vista === "sistema" ? <SistemaDiseno /> : vista === "cargas" ? <Cargas /> : <Territorio publico={vista === "publico"} />}
+        {vista === "sistema" ? (
+          <SistemaDiseno />
+        ) : vista === "perfil" ? (
+          <Perfil />
+        ) : vista === "cargas" ? (
+          <Cargas />
+        ) : (
+          <Territorio publico={vista === "publico"} />
+        )}
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 // Riel de navegación: cambia de vista completa. En pantallas angostas pasa a barra inferior con las primeras vistas
 // y un botón "Más" que abre una hoja con el resto (y las acciones del pie: tema, salir).
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { IconoMas } from "./iconos";
 
 export interface ItemNavegacion {
@@ -27,6 +27,35 @@ export function RielNavegacion({ marca, items, activo, onIr, pie }: {
   const hoja = useRef<HTMLDivElement>(null);
   const resto = items.slice(EN_BARRA);
   const restoActivo = resto.some((it) => it.id === activo);
+
+  // Indicador de la vista activa: un fondo (con la raya a la izquierda en escritorio) que se desliza de un botón a
+  // otro, como el de las pestañas, en vez de aparecer de golpe.
+  const nav = useRef<HTMLElement>(null);
+  const [indicador, setIndicador] = useState<CSSProperties>({ opacity: 0 });
+  const primeraVez = useRef(true);
+  useLayoutEffect(() => {
+    const medir = () => {
+      const n = nav.current;
+      const b = [...(n?.querySelectorAll<HTMLElement>('.ui-riel__items .ui-riel__item[aria-current="page"], .ui-riel__mas > .ui-riel__item[aria-current="page"]') ?? [])].find(
+        (x) => x.offsetParent !== null,
+      );
+      if (!n || !b) return setIndicador({ opacity: 0 });
+      const rn = n.getBoundingClientRect();
+      const rb = b.getBoundingClientRect();
+      setIndicador({
+        width: rb.width,
+        height: rb.height,
+        transform: `translate(${rb.left - rn.left}px, ${rb.top - rn.top}px)`,
+        opacity: 1,
+        transition: primeraVez.current ? "none" : undefined,
+      });
+      primeraVez.current = false;
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    if (nav.current) ro.observe(nav.current);
+    return () => ro.disconnect();
+  }, [activo, items.length]);
 
   useEffect(() => {
     if (!mas) return;
@@ -60,7 +89,8 @@ export function RielNavegacion({ marca, items, activo, onIr, pie }: {
   );
 
   return (
-    <nav className="ui-riel" aria-label="Vistas">
+    <nav className="ui-riel" aria-label="Vistas" ref={nav}>
+      <span className="ui-riel__indicador" style={indicador} aria-hidden />
       <div className="ui-riel__marca">{marca}</div>
       <ul className="ui-riel__items">
         {items.map((it, i) => (
