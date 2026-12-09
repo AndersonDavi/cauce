@@ -18,6 +18,8 @@
 
   --senal-ok: #2e9e5b;
   --senal-alerta: #e5484d;
+  /* Aviso: algo se corrigió o merece revisión, sin ser un error. */
+  --senal-aviso: #d98e04;
 
   --radio-s: 8px;
   --radio-m: 12px;
