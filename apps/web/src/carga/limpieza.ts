@@ -129,7 +129,7 @@ export function areaTerritorio(zonas: ZonasGeoJSON, margenGrados = 0.25) {
   let [oeste, sur, este, norte] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const f of zonas.features) {
     const g = f.geometry;
-    const puntos: Posicion[] = g.type === "Polygon" ? g.coordinates.flat() : g.type === "LineString" ? g.coordinates : g.type === "MultiPolygon" ? g.coordinates.flat(2) : [];
+    const puntos: Posicion[] = g.type === "Polygon" ? g.coordinates.flat() : g.type === "LineString" ? g.coordinates : [];
     for (const [x, y] of puntos) {
       oeste = Math.min(oeste, x);
       este = Math.max(este, x);
