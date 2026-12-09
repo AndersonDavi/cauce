@@ -20,6 +20,7 @@ import {
   IconoFiltro,
   IconoPanel,
   IconoRelieve,
+  IconoGuia,
   Marca,
   MenuUsuario,
   numero,
@@ -29,6 +30,8 @@ import {
 import { useCauce } from "./estado/cauce";
 import { useRuta, type Ruta } from "./estado/ruta";
 import { MODO } from "./api/cliente";
+import { GUIAS } from "./guias";
+import { mostrarGuia, repetirGuia } from "./ui";
 import { ALTURAS, CAPAS_POR_DEFECTO, Mapa, TODAS_LAS_CAPAS, type CapasMapa, type ModoMapa } from "./mapa/Mapa";
 import { Prioridad } from "./vistas/Prioridad";
 import { Detalle } from "./vistas/Detalle";
@@ -254,6 +257,23 @@ function Territorio({ publico }: { publico: boolean }) {
   );
 }
 
+/** Guía de uso de la pantalla: sale sola la primera vez y se repite con "Ver la guía" del menú del usuario. */
+function GuiaDeUso({ vista, usuario }: { vista: string; usuario: string }) {
+  useEffect(() => {
+    const pasos = GUIAS[vista];
+    if (!pasos) return;
+    // Espera a que la pantalla termine de armarse (datos, mapa) antes de señalar sus partes.
+    const t = window.setTimeout(() => mostrarGuia(vista, pasos, usuario), 1200);
+    const repetir = () => mostrarGuia(vista, pasos, usuario, true);
+    window.addEventListener("cauce:guia", repetir);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("cauce:guia", repetir);
+    };
+  }, [vista, usuario]);
+  return null;
+}
+
 export function App() {
   const c = useCauce();
   const [ruta, ir] = useRuta();
@@ -268,6 +288,7 @@ export function App() {
 
   return (
     <div className="app">
+      {!soloPublico && <GuiaDeUso vista={vista} usuario={c.sesion.usuario} />}
       <RielNavegacion
         marca={<Marca tamano={32} />}
         activo={vista}
@@ -309,6 +330,14 @@ export function App() {
             rol={soloPublico ? "sin cuenta" : (ROL[c.sesion.rol] ?? c.sesion.rol)}
             onPerfil={soloPublico ? undefined : () => ir("perfil")}
             onSalir={c.cerrarSesion}
+            extra={
+              !soloPublico && GUIAS[vista] ? (
+                <button type="button" role="menuitem" className="ui-usuario__opcion" onClick={repetirGuia}>
+                  <IconoGuia />
+                  Ver la guía de esta pantalla
+                </button>
+              ) : undefined
+            }
           />
         </header>
         {vista === "sistema" ? (
