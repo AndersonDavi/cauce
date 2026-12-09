@@ -1163,13 +1163,16 @@ button.ui-insignia-ia:hover {
   color: var(--texto);
   box-shadow: 0 12px 32px -10px rgba(9, 9, 11, 0.45);
   cursor: pointer;
-  transition: transform var(--rapido) var(--curva), box-shadow var(--rapido);
+  transition: transform var(--rapido) var(--curva), box-shadow var(--rapido), opacity 160ms;
 }
 .ui-asistente__boton:hover {
   transform: translateY(-2px) scale(1.03);
 }
+/* Abierto: el círculo "se vuelve" el chat (el panel brota de su esquina), así que el botón se desvanece y no queda la cara duplicada. */
 .ui-asistente__boton[aria-expanded="true"] {
-  transform: scale(0.92);
+  opacity: 0;
+  transform: scale(0.9);
+  pointer-events: none;
 }
 .ui-asistente__globo {
   position: absolute;
@@ -1186,20 +1189,38 @@ button.ui-insignia-ia:hover {
 }
 .ui-asistente {
   position: fixed;
-  right: var(--esp-4);
-  bottom: calc(var(--esp-4) + 36px + 72px);
+  /* Su esquina inferior derecha coincide con el círculo del botón, de donde brota. */
+  right: 20px;
+  bottom: 56px;
   z-index: 60;
   display: flex;
   flex-direction: column;
-  width: min(400px, calc(100vw - 2 * var(--esp-4)));
-  height: min(560px, calc(100dvh - 200px));
+  width: min(400px, calc(100vw - 40px));
+  height: min(560px, calc(100dvh - 160px));
   border: 1px solid var(--borde);
   border-radius: var(--radio-l);
   background: var(--elevada);
   box-shadow: 0 24px 64px -16px rgba(9, 9, 11, 0.5);
   overflow: hidden;
   transform-origin: bottom right;
-  animation: ui-asistente-abrir var(--medio) var(--curva);
+  animation: ui-asistente-brotar 380ms var(--curva) backwards;
+}
+.ui-asistente > * {
+  animation: ui-asistente-contenido 220ms 150ms ease-out backwards;
+}
+/* De un círculo de 60 px en la esquina (el botón) al panel completo. */
+@keyframes ui-asistente-brotar {
+  from {
+    clip-path: inset(calc(100% - 60px) 0 0 calc(100% - 60px) round 30px);
+  }
+  to {
+    clip-path: inset(0 round var(--radio-l));
+  }
+}
+@keyframes ui-asistente-contenido {
+  from {
+    opacity: 0;
+  }
 }
 @keyframes ui-asistente-abrir {
   from {
@@ -1454,10 +1475,12 @@ button.ui-insignia-ia:hover {
     height: min(78dvh, calc(100dvh - 140px));
     border-radius: var(--radio-l) var(--radio-l) 0 0;
     transform-origin: bottom center;
+    animation: ui-asistente-abrir var(--medio) var(--curva);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .ui-asistente,
+  .ui-asistente > *,
   .ui-asistente__globo {
     animation: none;
   }
