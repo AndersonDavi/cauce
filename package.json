@@ -11,9 +11,13 @@
     "packages/*"
   ],
   "scripts": {
-    "typecheck": "tsc -b packages/contrato packages/motor"
+    "typecheck": "tsc -b packages/contrato packages/motor",
+    "test": "vitest run",
+    "mock": "tsx apps/web/scripts/generar-mock.ts"
   },
   "devDependencies": {
-    "typescript": "^5.9.0"
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
   }
 }
