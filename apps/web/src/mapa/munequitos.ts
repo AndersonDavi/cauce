@@ -190,7 +190,8 @@ export function crearMunequitos(nFocos: number, cauces: Cauce3d[], nLaderas: num
         const z = za + (zb - za) * u + ((xb - xa) / largo) * lado;
         // Medio hundidos (el relieve tapa lo que queda abajo): se ven cabeza, hombros y los brazos agitándose.
         const hunde = (-2.4 + 0.5 * Math.sin(t * 2.3 + f.fase * 9)) * TAMANO;
-        dibujar(i, x, h + hunde, z, t * 0.9 + f.ang, 0.15 * Math.sin(t * 1.7 + f.ang), null, suave((nivel - 0.15) / 0.3), 0.3 * Math.sin(t * 6 + f.ang), 1, 0.35 * Math.sin(t * 9 + f.fase * 7));
+        // Giran sobre sí mismos con la corriente, con los brazos arriba.
+        dibujar(i, x, h + hunde, z, t * 2.2 + f.ang, 0.15 * Math.sin(t * 1.7 + f.ang), null, suave((nivel - 0.15) / 0.3), 0.3 * Math.sin(t * 6 + f.ang), 1, 0.35 * Math.sin(t * 9 + f.fase * 7));
       } else {
         const l = c.laderas[f.ref]!;
         const { avance, visible } = c.deslizamiento;
@@ -200,7 +201,8 @@ export function crearMunequitos(nFocos: number, cauces: Cauce3d[], nLaderas: num
         const lado = f.lado * p.semiancho * 0.8;
         // Dan tumbos: giran sobre el eje perpendicular a la bajada, como las rocas.
         eje.set(p.dz / largo, 0, -p.dx / largo);
-        giroLodo.setFromAxisAngle(eje, avance * 14 + f.ang);
+        // Los empujan las piedras: ruedan rápido y se ladean de un lado a otro.
+        giroLodo.setFromAxisAngle(eje, avance * 26 + t * 4 + f.ang).multiply(q.setFromAxisAngle(v.set(0, 0, 1), 0.6 * Math.sin(t * 5 + f.ang)));
         dibujar(i, p.x + (-p.dz / largo) * lado, p.alt + 2.5 * TAMANO, p.z + (p.dx / largo) * lado, 0, 0, giroLodo, Math.min(1, visible * 1.4), 1.1 * Math.sin(t * 11 + f.ang), 0.5, 0.6 * Math.sin(t * 13 + f.fase * 50));
       }
     });
