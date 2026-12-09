@@ -1,5 +1,5 @@
 // Insignias de amenaza: círculo en el color de la amenaza con su glifo en blanco.
-// El mismo dibujo sirve para la interfaz (React) y para el mapa (imagen rasterizada para MapLibre).
+// Se usan en leyendas, listas y filtros (en el mapa se probaron y ensuciaban el mapa de calor).
 
 import type { TipoAmenaza } from "@cauce/contrato";
 import { COLOR_AMENAZA, ETIQUETA_AMENAZA } from "./colores";
@@ -29,21 +29,5 @@ export function IconoAmenaza({ tipo, tamano = 18, titulo }: { tipo: TipoAmenaza;
       // El SVG es una constante propia, no viene de datos externos.
       dangerouslySetInnerHTML={{ __html: svg(tipo, "rgba(255,255,255,0.85)") }}
     />
-  );
-}
-
-/** Imágenes para MapLibre (2× para pantallas densas). */
-export function imagenesAmenaza(px = 44): Promise<{ nombre: string; imagen: HTMLImageElement }[]> {
-  const tipos = Object.keys(GLIFO) as TipoAmenaza[];
-  return Promise.all(
-    tipos.map(
-      (tipo) =>
-        new Promise<{ nombre: string; imagen: HTMLImageElement }>((resolver, fallar) => {
-          const img = new Image(px, px);
-          img.onload = () => resolver({ nombre: `amenaza-${tipo}`, imagen: img });
-          img.onerror = fallar;
-          img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg(tipo, "#ffffff").replace("<svg ", `<svg width="${px}" height="${px}" `))}`;
-        }),
-    ),
   );
 }

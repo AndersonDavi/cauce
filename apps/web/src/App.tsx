@@ -62,6 +62,7 @@ function Territorio({ publico }: { publico: boolean }) {
   const [pestana, setPestana] = useState<Pestana>("prioridad");
   const [modo, setModo] = useState<ModoMapa>(() => (localStorage.getItem("cauce.modoMapa") as ModoMapa | null) ?? "plano");
   const [abierto, setAbierto] = useState(() => localStorage.getItem("cauce.panel") !== "cerrado");
+  const [animar, setAnimar] = useState(() => localStorage.getItem("cauce.animar") !== "no");
   const conPlan = !publico && c.vistaMapa === "despues";
 
   const cambiarModo = (m: ModoMapa) => {
@@ -118,7 +119,7 @@ function Territorio({ publico }: { publico: boolean }) {
             onSeleccion={c.seleccionar}
             tema={c.tema}
             modo={modo}
-            cortes={c.parametros.cortes}
+            animar={animar}
             encuadre={c.filtros.id_zona || null}
             soloZonas={publico}
           />
@@ -141,6 +142,22 @@ function Territorio({ publico }: { publico: boolean }) {
               { valor: "satelite", etiqueta: "Satélite" },
             ]}
           />
+          {modo === "3d" && (
+            <Boton
+              variante={animar ? "primario" : "secundario"}
+              tamano="s"
+              aria-pressed={animar}
+              onClick={() => {
+                localStorage.setItem("cauce.animar", animar ? "no" : "si");
+                setAnimar(!animar);
+              }}
+            >
+              <IconoAmenaza tipo="inundacion" tamano={14} />
+              <IconoAmenaza tipo="deslizamiento" tamano={14} />
+              <IconoAmenaza tipo="incendio_forestal" tamano={14} />
+              Amenazas en acción
+            </Boton>
+          )}
         </div>
         <div className="mapa__leyendas">
           {!publico && <Leyenda titulo="Riesgo" filas={(["critico", "alto", "medio", "bajo"] as const).map((n) => ({ color: COLOR_NIVEL[n], etiqueta: ETIQUETA_NIVEL[n] }))} />}
