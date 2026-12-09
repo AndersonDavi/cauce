@@ -265,6 +265,11 @@
   gap: 2px;
 }
 .lista__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
   font-size: var(--texto-xs);
   color: var(--apagado);
   padding: var(--esp-2) 0;

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NIVELES } from "@cauce/contrato";
-import { ChipNivel, Esqueleto, Cifra, COLOR_NIVEL, ETIQUETA_AMENAZA, ETIQUETA_NIVEL, IconoAmenaza, numero, Punto, Tarjeta, unDecimal } from "../ui";
+import { Boton, ChipNivel, descargarArchivo, Esqueleto, Cifra, COLOR_NIVEL, ETIQUETA_AMENAZA, ETIQUETA_NIVEL, IconoAmenaza, numero, Punto, Tarjeta, unDecimal } from "../ui";
 import { useCauce } from "../estado/cauce";
 import { Filtros } from "./Filtros";
+import { resultadosCsv } from "../api/resultados";
 
 const PAGINA = 50;
 
@@ -68,6 +69,17 @@ export function Prioridad() {
       <div className="lista" role="list" aria-label="Inmuebles en orden de prioridad">
         <div className="lista__cabecera">
           <span>{numero(lista.length)} inmuebles, del más urgente al menos urgente</span>
+          {/* Entregable 2: todos los inmuebles (no solo los filtrados) con los pesos que se están usando. */}
+          <Boton
+            variante="fantasma"
+            tamano="s"
+            title={`Resultados: los ${numero(resultados.length)} inmuebles con puntaje, nivel y posición`}
+            aria-label="Descargar resultados en CSV"
+            onClick={() => descargarArchivo(resultadosCsv(resultados), "resultados.csv")}
+            data-guia="descargar-resultados"
+          >
+            Descargar CSV
+          </Boton>
         </div>
         {lista.slice(0, mostrar).map((r) => {
           const inm = inmueblePorId.get(r.id_inmueble)!;
