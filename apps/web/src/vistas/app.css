@@ -100,6 +100,28 @@
 .mapa {
   position: relative;
   min-height: 0;
+  /* Las reglas de espacio dependen del ancho del mapa, no de la ventana: el panel lateral le quita espacio. */
+  container: mapa / inline-size;
+}
+/* Con la ficha de un inmueble abierta, las leyendas sobran y se encimarían con ella. */
+.mapa:has(.detalle) .mapa__leyendas {
+  display: none;
+}
+@container mapa (max-width: 760px) {
+  .detalle {
+    left: var(--esp-3);
+    right: 56px;
+    width: auto;
+  }
+  .mapa__leyendas {
+    left: var(--esp-3);
+    bottom: var(--esp-3);
+  }
+  .mapa__leyendas .ui-leyenda {
+    padding: var(--esp-2);
+    gap: 3px;
+    font-size: 11px;
+  }
 }
 .mapa__controles {
   position: absolute;

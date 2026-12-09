@@ -331,6 +331,8 @@ export function Mapa(props: MapaProps) {
       dragRotate: false,
     });
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
+    // Créditos plegados en el botón "i": MapLibre los abre al cargar y tapan las leyendas en mapas angostos.
+    m.once("load", () => m.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"));
     m.on("style.load", () => {
       montarCapas(m, ultimas.current, ultimosDatos.current, capasBase.current, ultimasAmenazas.current);
       aplicarModo(m, ultimas.current, capasBase.current, false);
