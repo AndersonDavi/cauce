@@ -204,12 +204,11 @@
 .ui-lista__opcion[aria-selected="true"] {
   font-weight: 600;
 }
+/* La lista toma el ancho de su opción más larga (hasta 360 px); si aun así no cabe, el texto baja de línea en vez
+   de cortarse con "…". */
 .ui-lista__texto {
   flex: 1;
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .ui-lista__marca {
   flex: none;
