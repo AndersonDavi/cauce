@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import type { NivelRiesgo } from "@cauce/contrato";
 import { COLOR_NIVEL, ETIQUETA_NIVEL } from "./colores";
@@ -12,10 +12,17 @@ export interface BotonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   tamano?: "m" | "s";
   /** Ocupa todo el ancho (formularios). */
   bloque?: boolean;
+  /** React 19 pasa `ref` como una propiedad más; sirve para devolver el foco a un botón. */
+  ref?: Ref<HTMLButtonElement>;
 }
 
 export function Boton({ variante = "secundario", tamano = "m", bloque, className, type = "button", ...resto }: BotonProps) {
   return <button type={type} className={clases("ui-boton", `ui-boton--${variante}`, tamano === "s" && "ui-boton--s", bloque && "ui-boton--bloque", className)} {...resto} />;
+}
+
+/** Enlace con la forma de un botón: acciones que navegan (abrir en otra pestaña, llamar con tel:). */
+export function BotonEnlace({ variante = "secundario", tamano = "m", bloque, className, ...resto }: Pick<BotonProps, "variante" | "tamano" | "bloque"> & AnchorHTMLAttributes<HTMLAnchorElement>) {
+  return <a className={clases("ui-boton", `ui-boton--${variante}`, tamano === "s" && "ui-boton--s", bloque && "ui-boton--bloque", className)} {...resto} />;
 }
 
 // ---------- Segmentado ----------
@@ -367,9 +374,9 @@ export function Punto({ color }: { color: string }) {
   return <span className="ui-punto" style={{ background: color }} aria-hidden />;
 }
 
-export function ChipNivel({ nivel, children }: { nivel: NivelRiesgo; children?: ReactNode }) {
+export function ChipNivel({ nivel, children, grande }: { nivel: NivelRiesgo; children?: ReactNode; /** Para fichas y titulares: más alto y con el nivel como protagonista. */ grande?: boolean }) {
   return (
-    <span className="ui-chip">
+    <span className={clases("ui-chip", grande && "ui-chip--grande")}>
       <Punto color={COLOR_NIVEL[nivel]} />
       {children ?? ETIQUETA_NIVEL[nivel]}
     </span>
@@ -528,6 +535,81 @@ export function CampoTexto({ etiqueta, valor, onCambio, tipo = "text", obligator
   );
 }
 
+// ---------- Área de texto ----------
+
+/** Como CampoTexto pero de varias líneas. `ayuda` va debajo (un contador, una nota) y deja paso al error. */
+export function AreaTexto({ etiqueta, valor, onCambio, filas = 4, obligatorio, error, placeholder, ayuda, id, disabled }: {
+  etiqueta: string;
+  valor: string;
+  onCambio: (v: string) => void;
+  filas?: number;
+  obligatorio?: boolean;
+  error?: string;
+  placeholder?: string;
+  ayuda?: ReactNode;
+  id?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <label className={clases("ui-campo", error && "ui-campo--error")}>
+      <span className="ui-campo__etiqueta">
+        {etiqueta}
+        {obligatorio && <span className="ui-campo__obligatorio"> *</span>}
+      </span>
+      <textarea
+        disabled={disabled}
+        id={id}
+        className="ui-input ui-area"
+        rows={filas}
+        value={valor}
+        placeholder={placeholder}
+        onChange={(e) => onCambio(e.target.value)}
+        aria-invalid={!!error}
+        aria-required={obligatorio}
+      />
+      {ayuda && <span className="ui-campo__ayuda">{ayuda}</span>}
+      {error && <span className="ui-campo__error">{error}</span>}
+    </label>
+  );
+}
+
+// ---------- Casillas (varias opciones a la vez) ----------
+
+/** Opciones que se prenden y apagan, como etiquetas. Para elegir uno o más (canales, días…). */
+export function CampoCasillas<T extends string>({ etiqueta, opciones, valor, onCambio, obligatorio, error }: {
+  etiqueta: string;
+  opciones: { valor: T; etiqueta: ReactNode }[];
+  valor: T[];
+  onCambio: (v: T[]) => void;
+  obligatorio?: boolean;
+  error?: string;
+}) {
+  return (
+    <fieldset className={clases("ui-campo", "ui-casillas", error && "ui-campo--error")}>
+      <legend className="ui-campo__etiqueta">
+        {etiqueta}
+        {obligatorio && <span className="ui-campo__obligatorio"> *</span>}
+      </legend>
+      <div className="ui-casillas__opciones">
+        {opciones.map((o) => (
+          <label key={o.valor} className="ui-casilla">
+            <input
+              type="checkbox"
+              className="ui-casilla__input"
+              checked={valor.includes(o.valor)}
+              onChange={(e) => onCambio(e.target.checked ? [...valor, o.valor] : valor.filter((v) => v !== o.valor))}
+              aria-invalid={!!error}
+              aria-required={obligatorio}
+            />
+            <span className="ui-casilla__texto">{o.etiqueta}</span>
+          </label>
+        ))}
+      </div>
+      {error && <span className="ui-campo__error">{error}</span>}
+    </fieldset>
+  );
+}
+
 // ---------- Archivo ----------
 
 const tamanoArchivo = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB`);
@@ -669,5 +751,52 @@ export function Pasos({ pasos, etiqueta }: { pasos: Paso[]; etiqueta: string }) 
         </li>
       ))}
     </ol>
+  );
+}
+
+// ---------- Aviso ----------
+
+/** Mensaje en línea tras una acción: guardado (ok), error o información. Los errores se anuncian al lector de pantalla. */
+export function Aviso({ tipo = "info", children }: { tipo?: "ok" | "error" | "info"; children: ReactNode }) {
+  return (
+    <p className={clases("ui-aviso", `ui-aviso--${tipo}`, "ui-aparecer")} role={tipo === "error" ? "alert" : "status"}>
+      {children}
+    </p>
+  );
+}
+
+// ---------- Insignia de IA ----------
+
+/**
+ * De dónde salió un texto: redactado por la IA local (QVAC, en el equipo de la entidad) o por la plantilla de respaldo.
+ * Las cifras nunca las pone la IA: salen del motor.
+ */
+export function InsigniaIA({ fuente, modelo, equipo, onClick }: { fuente: "qvac" | "plantilla"; modelo?: string; equipo?: string; onClick?: () => void }) {
+  const texto = fuente === "qvac" ? ["IA local · QVAC", modelo, equipo].filter(Boolean).join(" · ") : "Plantilla";
+  const titulo = fuente === "qvac" ? "Redactado por un modelo que corre en el equipo de la entidad; ningún dato sale a la nube." : "QVAC no respondió: texto de plantilla con las mismas cifras.";
+  const contenido = (
+    <>
+      {fuente === "qvac" ? (
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <rect x="5" y="5" width="14" height="14" rx="2" />
+          <path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4" />
+        </svg>
+      ) : (
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3" />
+        </svg>
+      )}
+      {texto}
+    </>
+  );
+  const clase = clases("ui-insignia-ia", fuente === "plantilla" && "ui-insignia-ia--plantilla");
+  return onClick ? (
+    <button type="button" className={clase} title={titulo} onClick={onClick}>
+      {contenido}
+    </button>
+  ) : (
+    <span className={clase} title={titulo}>
+      {contenido}
+    </span>
   );
 }

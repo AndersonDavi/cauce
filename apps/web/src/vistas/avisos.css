@@ -1,0 +1,225 @@
+/* Avisos: bandeja de notificaciones con aprobación. Los componentes son de src/ui; aquí solo la disposición. */
+
+.avisos {
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--esp-4);
+  background: var(--superficie);
+}
+.avisos__contenido {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+.avisos__barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2) var(--esp-3);
+}
+.avisos__barra-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+.avisos__politica {
+  margin: 0;
+  font-size: var(--texto-s);
+  color: var(--apagado);
+}
+.avisos__politica strong {
+  color: var(--texto);
+}
+.avisos__sub {
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+
+.avisos__lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+.avisos__tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+.avisos__cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
+}
+.avisos__zona {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+  min-width: 0;
+}
+.avisos__origen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+  font-size: var(--texto-s);
+  color: var(--apagado);
+}
+.avisos__origen strong {
+  color: var(--texto);
+}
+.avisos__datos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--esp-3);
+  margin: 0;
+}
+.avisos__datos dt {
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--apagado);
+}
+.avisos__datos dd {
+  margin: 2px 0 0;
+  font-size: var(--texto-s);
+}
+.avisos__canales {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.avisos__fila-pie > .avisos__canales {
+  flex: none;
+}
+.avisos__cuenta {
+  font-variant-numeric: tabular-nums;
+  padding-left: 6px;
+  margin-left: 2px;
+  border-left: 1px solid var(--borde);
+}
+.avisos__previas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--esp-3);
+}
+.avisos__previas--form {
+  grid-template-columns: minmax(0, 1fr);
+}
+.avisos__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+.avisos__ayuda-texto {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+.avisos__mas {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--apagado);
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.avisos__mas:hover {
+  color: var(--texto);
+}
+
+/* Historial */
+.avisos__historial > ul {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.avisos__fila {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  padding: var(--esp-3) 0;
+  border-bottom: 1px solid var(--separador);
+}
+.avisos__fila:first-child {
+  padding-top: 0;
+}
+.avisos__fila:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.avisos__fila-cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-3);
+}
+.avisos__fila-cuando {
+  margin-left: auto;
+}
+.avisos__mensaje {
+  margin: 0;
+  font-size: var(--texto-s);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.avisos__mensaje--corto {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.avisos__fila-pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-1) var(--esp-3);
+}
+
+/* Formulario del cajón */
+.avisos__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+.avisos__form p {
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .avisos {
+    padding: var(--esp-3);
+  }
+  .avisos__barra {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .avisos__barra-acciones {
+    justify-content: space-between;
+  }
+  .avisos__fila-cuando {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+  /* Los botones de aprobar y descartar ocupan el ancho: más fáciles de tocar. */
+  .avisos__acciones > .ui-boton {
+    flex: 1 1 auto;
+    height: 42px;
+  }
+}

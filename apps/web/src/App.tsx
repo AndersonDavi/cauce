@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Boton,
   BotonRiel,
@@ -7,6 +7,7 @@ import {
   ETIQUETA_NIVEL,
   Esqueleto,
   IconoAmenaza,
+  IconoAvisos,
   IconoCargar,
   IconoLuna,
   IconoMapa,
@@ -29,12 +30,16 @@ import { Mapa, type ModoMapa } from "./mapa/Mapa";
 import { Prioridad } from "./vistas/Prioridad";
 import { Detalle } from "./vistas/Detalle";
 import { Perfil } from "./vistas/Perfil";
+import { Asistente } from "./vistas/Asistente";
 import { Datos } from "./vistas/Datos";
 import { Publico } from "./vistas/Publico";
 import { Plan } from "./vistas/Plan";
 import { Login } from "./vistas/Login";
 import { SistemaDiseno } from "./vistas/SistemaDiseno";
 import { Cargas } from "./vistas/Cargas";
+import { FichaPublica } from "./ficha/FichaPublica";
+import { useCodigoFicha } from "./ficha/estado";
+import { Avisos } from "./vistas/Avisos";
 import "./vistas/app.css";
 
 type Pestana = "prioridad" | "plan" | "datos";
@@ -45,6 +50,7 @@ const TITULO: Record<Ruta, string> = {
   territorio: "Territorio",
   publico: "Consulta pública",
   cargas: "Cargar datos",
+  avisos: "Avisos",
   sistema: "Design system",
   perfil: "Mi perfil",
 };
@@ -66,6 +72,18 @@ function Cargando() {
 function Territorio({ publico }: { publico: boolean }) {
   const c = useCauce();
   const [pestana, setPestana] = useState<Pestana>("prioridad");
+  // El asistente puede abrir una pestaña del panel (p. ej. "Ver el plan").
+  useEffect(() => {
+    const abrir = (e: Event) => {
+      const p = (e as CustomEvent<string>).detail;
+      if (p === "prioridad" || p === "plan" || p === "datos") {
+        setPestana(p);
+        setAbierto(true);
+      }
+    };
+    addEventListener("cauce:pestana", abrir);
+    return () => removeEventListener("cauce:pestana", abrir);
+  }, []);
   const [modo, setModo] = useState<ModoMapa>(() => (localStorage.getItem("cauce.modoMapa") as ModoMapa | null) ?? "plano");
   const [abierto, setAbierto] = useState(() => localStorage.getItem("cauce.panel") !== "cerrado");
   const [animar, setAnimar] = useState(() => localStorage.getItem("cauce.animar") !== "no");
@@ -198,7 +216,10 @@ function Territorio({ publico }: { publico: boolean }) {
 export function App() {
   const c = useCauce();
   const [ruta, ir] = useRuta();
+  const codigoFicha = useCodigoFicha();
 
+  // La ficha para la familia es pública: se abre sin cuenta y sin el marco de la app.
+  if (codigoFicha) return <FichaPublica codigo={codigoFicha} />;
   if (!c.sesion) return <Login />;
 
   const soloPublico = c.sesion.rol === "publico";
@@ -217,6 +238,7 @@ export function App() {
           ...(soloPublico ? [] : [{ id: "territorio", etiqueta: "Territorio", icono: <IconoMapa /> }]),
           { id: "publico", etiqueta: "Consulta pública", corta: "Consulta", icono: <IconoPublico /> },
           ...(soloPublico ? [] : [{ id: "cargas", etiqueta: "Cargar datos", corta: "Cargar", icono: <IconoCargar /> }]),
+          ...(soloPublico ? [] : [{ id: "avisos", etiqueta: "Avisos", icono: <IconoAvisos /> }]),
           { id: "sistema", etiqueta: "Design system", icono: <IconoSistema /> },
         ]}
         pie={
@@ -254,10 +276,13 @@ export function App() {
           <Perfil />
         ) : vista === "cargas" ? (
           <Cargas />
+        ) : vista === "avisos" ? (
+          <Avisos />
         ) : (
           <Territorio publico={vista === "publico"} />
         )}
       </div>
+      <Asistente />
     </div>
   );
 }
