@@ -1,0 +1,51 @@
+# Cauce
+
+Plan de prevención del riesgo por zona. Reto "Territorio Previene", Hackatón Territorios Inteligentes (Barranquilla,
+9 y 10 de diciembre de 2026).
+
+Cauce limpia los datos de amenaza, inmuebles y hogares de un territorio, le da a cada inmueble un puntaje de riesgo
+explicable de 0 a 100 y propone un plan de prevención por zona dentro de un presupuesto. Responde en pantalla:
+
+- **¿Qué zonas atiendo primero, con qué medida y por qué?**
+- **¿Cuántos inmuebles críticos bajarían de nivel si se ejecuta el plan?**
+
+> Estado: en construcción durante el hackatón.
+
+## Estructura
+
+```
+apps/web           Front: mapa, lista priorizada, simulador del plan, vista pública (React, Vite, MapLibre)
+apps/api           Back: cargas y limpieza, roles, historial, notificaciones, IA local (Node, TypeScript, PostGIS)
+packages/contrato  Tipos del dominio y rutas de la API que comparten front y back
+packages/motor     Puntaje, niveles, plan y meta de reducción como funciones puras
+data/sample        Sample sintético entregado por la organización (no se edita)
+docs/              Datos, modelo, contrato, decisiones e integración
+```
+
+## Correr en local
+
+Requiere Node 24 (`.nvmrc`).
+
+```bash
+npm install
+npm run typecheck
+```
+
+Las instrucciones del front y del back se agregan a medida que existan.
+
+## Documentación
+
+- [Datos y limpieza](docs/datos.md)
+- [Modelo de riesgo](docs/modelo.md)
+- [Contrato front-back](docs/contrato.md)
+- [Decisiones](docs/decisiones.md)
+- [Integración](docs/integracion.md)
+
+## Créditos
+
+- Datos: sample sintético del reto "Territorio Previene" (`data/sample/`). No representa ningún mapa oficial.
+- Estilo visual inspirado en Paradero (MIT).
+
+## Licencia
+
+MIT.

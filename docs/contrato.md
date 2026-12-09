@@ -1,0 +1,40 @@
+# Contrato entre front y back
+
+Los tipos viven en `packages/contrato/src` y son la única definición del dominio. Front y back los importan desde
+`@cauce/contrato`; nadie los redefine. Un cambio al contrato va en un commit `contrato:` y se avisa en un issue con la
+etiqueta `contrato`.
+
+## Convenciones
+
+- API REST bajo `/api/v1`, JSON y GeoJSON en EPSG:4326.
+- Nombres de campo en español, iguales a los del sample.
+- Fechas en ISO 8601; las lecturas de lluvia usan `AAAA-MM-DD HH:mm` en hora local, como el sample.
+- Sesión con `Authorization: Bearer <token>`. Sin token, solo las rutas `publico`.
+- Errores: código HTTP y cuerpo `{ "error": "mensaje en español" }`.
+- El front tiene un modo mock (`VITE_API=mock`) que responde las mismas rutas con datos de ejemplo de la misma forma.
+
+## Rutas
+
+La lista completa, con roles y tipos, está en `packages/contrato/src/rutas.ts`. Resumen:
+
+| Grupo | Rutas | Roles |
+| --- | --- | --- |
+| Sesión | `POST /auth/login`, `GET /auth/yo` | todos |
+| Pública | `GET /publico/zonas`, `GET /publico/zonas.geojson`, `GET /alertas` | sin login (solo agregados) |
+| Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` | funcionarios |
+| Cargas | `POST /cargas`, `GET /cargas`, `GET /cargas/:id`, `GET /cargas/diferencia` | admin de datos y planeación suben; funcionarios consultan |
+| Modelo | `GET/PUT /modelo/parametros`, `GET /resultados`, `GET /resultados.csv`, `GET /indicadores` | planeación edita |
+| Plan | `POST /planes/simular`, `POST /planes`, `GET /planes`, `GET /planes/:id`, `POST /planes/:id/aprobar` | planeación |
+| Lluvia | `GET /lluvia/estaciones`, `GET /lluvia`, `GET /alertas` | funcionarios |
+| Notificaciones | `POST /notificaciones`, `GET /notificaciones` | planeación envía |
+| Campo | `GET /visitas`, `POST /visitas` | campo |
+| IA | `POST /ia/redactar` | planeación y campo |
+| Auditoría | `GET /auditoria` | planeación y admin de datos |
+
+## Cálculo
+
+El puntaje, los niveles, los indicadores y el plan salen de `@cauce/motor` (funciones puras). El back lo usa para los
+resultados oficiales de cada carga; el front, para simular en vivo cuando se mueven pesos o presupuesto.
+
+La IA (`/ia/redactar`) solo redacta a partir de números ya calculados. Si QVAC no responde, devuelve una plantilla
+(`fuente: "plantilla"`).

@@ -1,0 +1,9 @@
+{
+  "name": "@cauce/contrato",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Tipos del dominio y rutas de la API que comparten el front y el back.",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -b" }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "cauce",
+  "private": true,
+  "description": "Plan de prevención del riesgo por zona: riesgo explicable por inmueble y plan priorizado por presupuesto.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.17"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc -b packages/contrato packages/motor"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0"
+  }
+}

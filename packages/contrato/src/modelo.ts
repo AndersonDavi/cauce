@@ -1,0 +1,54 @@
+// Modelo de riesgo explicable: R = 100 × A × (wf·Vf + ws·Vs) × E. Detalle y justificación en docs/modelo.md.
+
+export type NivelRiesgo = "bajo" | "medio" | "alto" | "critico";
+
+export const NIVELES: readonly NivelRiesgo[] = ["bajo", "medio", "alto", "critico"];
+
+export interface ParametrosModelo {
+  /** Pesos de la vulnerabilidad; wf + ws = 1. */
+  pesos: { wf: number; ws: number };
+  /** Puntaje mínimo de cada nivel (bajo empieza en 0). */
+  cortes: { medio: number; alto: number; critico: number };
+}
+
+export const PARAMETROS_POR_DEFECTO: ParametrosModelo = {
+  pesos: { wf: 0.5, ws: 0.5 },
+  cortes: { medio: 25, alto: 50, critico: 75 },
+};
+
+export type Factor = "amenaza" | "fisica" | "social" | "exposicion";
+
+/** Una variable que movió el puntaje, para el panel "por qué". */
+export interface Contribucion {
+  factor: Factor;
+  variable: string; // campo del sample: "distancia_cauce_m"
+  etiqueta: string; // en lenguaje claro: "A 40 m del cauce"
+  valor: number; // valor normalizado de la variable en [0,1]
+  aporte: number; // cuánto suma al factor, en [0,1]
+  imputado: boolean; // true si el dato faltaba y se imputó
+}
+
+export interface ResultadoInmueble {
+  id_inmueble: string;
+  puntaje: number; // 0-100, un decimal
+  nivel: NivelRiesgo;
+  posicion: number; // 1 = el más urgente
+  A: number;
+  Vf: number;
+  Vs: number;
+  E: number;
+  contribuciones: Contribucion[];
+}
+
+/** Lo que pide el entregable 2: id_inmueble, puntaje, nivel y posición. */
+export type FilaResultados = Pick<ResultadoInmueble, "id_inmueble" | "puntaje" | "nivel" | "posicion">;
+
+export interface ConteoNivel {
+  inmuebles: number;
+  personas: number;
+  menores_5: number;
+  adultos_mayores: number;
+  personas_discapacidad: number;
+}
+
+export type Indicadores = Record<NivelRiesgo, ConteoNivel>;

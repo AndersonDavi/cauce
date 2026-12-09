@@ -1,0 +1,10 @@
+{
+  "name": "@cauce/motor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Puntaje de riesgo, niveles, plan por zona y meta de reducción como funciones puras.",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@cauce/contrato": "*" },
+  "scripts": { "typecheck": "tsc -b" }
+}

@@ -1,0 +1,61 @@
+// Plan de prevención por zona: medida, orden, costo y meta de reducción.
+
+import type { ConteoNivel, ParametrosModelo } from "./modelo.js";
+
+export type Medida = "reubicar" | "mitigar_obra" | "mitigar_mejoramiento" | "vigilar" | "comunicar";
+
+/** Efecto que se modela al aplicar cada medida (supuestos editables, ver docs/modelo.md). */
+export interface EfectosMedidas {
+  reubicar: { E: number }; // E → 0
+  mitigar_obra: { factorA: number }; // A × 0,5
+  mitigar_mejoramiento: { factorVf: number }; // Vf × 0,5
+  vigilar: { factorVf: number }; // Vf × 0,8
+  comunicar: { factorVs: number }; // Vs × 0,8
+}
+
+export interface ParametrosPlan {
+  presupuesto_cop: number;
+  modelo: ParametrosModelo;
+  efectos: EfectosMedidas;
+}
+
+export interface PlanZona {
+  orden: number; // 1 = se atiende primero
+  id_zona: string;
+  medida: Medida;
+  regla: string; // la regla que asignó la medida: "Deslizamiento alto con Vf ≥ 0,6"
+  justificacion: string; // texto para la ficha (plantilla o redactado por la IA)
+  inmuebles: string[]; // id_inmueble cubiertos
+  personas: number;
+  menores_5: number;
+  adultos_mayores: number;
+  personas_discapacidad: number;
+  costo_cop: number;
+  criticos_antes: number;
+  criticos_despues: number;
+  dentro_presupuesto: boolean;
+}
+
+export interface MetaReduccion {
+  criticos_antes: number;
+  criticos_despues: number;
+  inmuebles_bajan: number; // inmuebles críticos que bajan de nivel
+  personas_bajan: number;
+  vulnerables_bajan: Pick<ConteoNivel, "menores_5" | "adultos_mayores" | "personas_discapacidad">;
+  costo_total_cop: number;
+  zonas_atendidas: number;
+}
+
+export type EstadoPlan = "borrador" | "aprobado";
+
+export interface Plan {
+  id_plan: string;
+  id_carga: string;
+  fecha: string;
+  autor: string;
+  estado: EstadoPlan;
+  aprobado_por: string | null;
+  parametros: ParametrosPlan;
+  zonas: PlanZona[];
+  meta: MetaReduccion;
+}

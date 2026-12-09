@@ -1,0 +1,90 @@
+// Rutas de la API REST (prefijo /api/v1). Cada ruta dice qué rol la usa y qué devuelve.
+// El front en modo mock responde estas mismas rutas con los datos de ejemplo.
+
+import type { Carga, DiferenciaCargas } from "./calidad.js";
+import type { Hogar, InmueblesGeoJSON, Inmueble, LecturaLluvia, EstacionLluvia, EventoHistorico, CostoReferencia, ZonasGeoJSON } from "./dominio.js";
+import type { FilaResultados, Indicadores, ParametrosModelo, ResultadoInmueble } from "./modelo.js";
+import type { AlertaLluvia, EntradaAuditoria, Notificacion, ResumenZonaPublico, Rol, Sesion, Usuario, Visita } from "./operacion.js";
+import type { ParametrosPlan, Plan } from "./plan.js";
+
+export const PREFIJO_API = "/api/v1";
+
+/** Filtros de la lista priorizada y del mapa. */
+export interface FiltrosInmuebles {
+  localidad?: string;
+  barrio?: string;
+  id_zona?: string;
+  tipo_amenaza?: string;
+  nivel?: string;
+  id_carga?: string; // por defecto, la última carga lista
+}
+
+interface Ruta<Req, Res> {
+  metodo: "GET" | "POST" | "PUT";
+  ruta: string;
+  roles: Rol[];
+  /** Solo para tipar; no existe en tiempo de ejecución. */
+  _tipos?: { req: Req; res: Res };
+}
+
+const ruta = <Req, Res>(metodo: Ruta<Req, Res>["metodo"], path: string, roles: Rol[]): Ruta<Req, Res> => ({ metodo, ruta: path, roles });
+
+const FUNCIONARIOS: Rol[] = ["planeacion", "campo", "admin_datos"];
+
+export const RUTAS = {
+  // Sesión
+  login: ruta<{ usuario: string; clave: string }, Sesion>("POST", "/auth/login", ["publico"]),
+  yo: ruta<void, Usuario>("GET", "/auth/yo", FUNCIONARIOS),
+
+  // Vista pública (sin login, solo agregados)
+  publicoZonas: ruta<void, ResumenZonaPublico[]>("GET", "/publico/zonas", ["publico"]),
+  publicoZonasGeo: ruta<void, ZonasGeoJSON>("GET", "/publico/zonas.geojson", ["publico"]),
+
+  // Datos
+  zonas: ruta<void, ZonasGeoJSON>("GET", "/zonas", FUNCIONARIOS),
+  inmuebles: ruta<FiltrosInmuebles, InmueblesGeoJSON>("GET", "/inmuebles", FUNCIONARIOS),
+  inmueble: ruta<void, { inmueble: Inmueble; resultado: ResultadoInmueble; hogares: Hogar[] }>("GET", "/inmuebles/:id", FUNCIONARIOS),
+  eventos: ruta<void, EventoHistorico[]>("GET", "/eventos", FUNCIONARIOS),
+  costos: ruta<void, CostoReferencia[]>("GET", "/costos", FUNCIONARIOS),
+
+  // Cargas e historial
+  subirCarga: ruta<FormData, Carga>("POST", "/cargas", ["admin_datos", "planeacion"]),
+  cargas: ruta<void, Carga[]>("GET", "/cargas", FUNCIONARIOS),
+  carga: ruta<void, Carga>("GET", "/cargas/:id", FUNCIONARIOS),
+  diferencia: ruta<{ desde: string; hasta: string }, DiferenciaCargas>("GET", "/cargas/diferencia", FUNCIONARIOS),
+
+  // Modelo y resultados
+  parametros: ruta<void, ParametrosModelo>("GET", "/modelo/parametros", FUNCIONARIOS),
+  guardarParametros: ruta<ParametrosModelo, ParametrosModelo>("PUT", "/modelo/parametros", ["planeacion"]),
+  resultados: ruta<FiltrosInmuebles, ResultadoInmueble[]>("GET", "/resultados", FUNCIONARIOS),
+  resultadosCsv: ruta<void, FilaResultados[]>("GET", "/resultados.csv", FUNCIONARIOS),
+  indicadores: ruta<FiltrosInmuebles, Indicadores>("GET", "/indicadores", FUNCIONARIOS),
+
+  // Plan
+  simularPlan: ruta<ParametrosPlan, Plan>("POST", "/planes/simular", ["planeacion"]),
+  guardarPlan: ruta<ParametrosPlan, Plan>("POST", "/planes", ["planeacion"]),
+  planes: ruta<void, Plan[]>("GET", "/planes", FUNCIONARIOS),
+  plan: ruta<void, Plan>("GET", "/planes/:id", FUNCIONARIOS),
+  aprobarPlan: ruta<void, Plan>("POST", "/planes/:id/aprobar", ["planeacion"]),
+
+  // Lluvia y alertas
+  estaciones: ruta<void, EstacionLluvia[]>("GET", "/lluvia/estaciones", FUNCIONARIOS),
+  lluvia: ruta<{ id_estacion?: string; desde?: string; hasta?: string }, LecturaLluvia[]>("GET", "/lluvia", FUNCIONARIOS),
+  alertas: ruta<void, AlertaLluvia[]>("GET", "/alertas", [...FUNCIONARIOS, "publico"]),
+
+  // Notificaciones
+  enviarNotificacion: ruta<Omit<Notificacion, "id_notificacion" | "estado" | "fecha" | "destino_enmascarado">, Notificacion>("POST", "/notificaciones", ["planeacion"]),
+  notificaciones: ruta<void, Notificacion[]>("GET", "/notificaciones", FUNCIONARIOS),
+
+  // Campo
+  visitas: ruta<{ funcionario?: string }, Visita[]>("GET", "/visitas", ["campo", "planeacion"]),
+  registrarVisita: ruta<Omit<Visita, "id_visita" | "fecha">, Visita>("POST", "/visitas", ["campo"]),
+
+  // IA (QVAC): redacta a partir de datos ya calculados
+  redactar: ruta<{ tipo: "zona" | "ficha_familia" | "mensaje"; id: string; canal?: string }, { texto: string; fuente: "qvac" | "plantilla" }>("POST", "/ia/redactar", ["planeacion", "campo"]),
+
+  // Auditoría
+  auditoria: ruta<void, EntradaAuditoria[]>("GET", "/auditoria", ["planeacion", "admin_datos"]),
+} as const;
+
+export type NombreRuta = keyof typeof RUTAS;

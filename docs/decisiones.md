@@ -1,0 +1,19 @@
+# Decisiones
+
+Formato: fecha, decisión y por qué. Lo más reciente arriba.
+
+## 2026-12-09
+
+- **Solo datos del sample.** Son sintéticos; cruzarlos con capas reales (Alcaldía, DANE, POT) no tiene sentido porque
+  las zonas no existen. Los datos abiertos se usan solo para contexto o para el mapa base, y se citan.
+- **Monorepo con npm workspaces y Node 24.** `apps/web` (React, Vite, MapLibre), `apps/api` (Node, TypeScript,
+  Postgres con PostGIS), `packages/contrato` (tipos) y `packages/motor` (cálculo).
+- **El motor es compartido.** El front simula en vivo y el back calcula los resultados oficiales con las mismas funciones.
+- **Primero el contrato.** El front avanza con `VITE_API=mock` mientras el back implementa las mismas rutas.
+- **IA local con QVAC.** Redacta textos a partir de datos ya calculados; los datos de hogares no salen del servidor.
+  Sin QVAC, plantillas.
+- **Cuatro roles:** consulta pública (solo agregados), planeación, campo y administrador de datos.
+- **Cada carga es una versión** con su reporte de calidad; los resultados y planes apuntan a una carga.
+- **Notificaciones:** correo y Telegram reales; SMS y WhatsApp simulados en una bandeja de salida.
+- **Despliegue en tres capas:** servidor con Cloudflare Tunnel, front estático en Cloudflare Pages en modo mock y
+  todo el stack en local.
