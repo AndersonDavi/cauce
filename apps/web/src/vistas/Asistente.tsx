@@ -1,9 +1,9 @@
 // Asistente de Cauce: botón flotante con la mascota y chat. Pregunta con el contexto de la app (plan, indicadores,
 // cargas) y abre las acciones dentro de la app. Solo para funcionarios.
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { BotonAsistente, PanelAsistente, type MensajeChat } from "../ui";
-import { preguntar, SUGERENCIAS } from "../api/asistente";
+import { preguntar, sugerenciasSiguientes } from "../api/asistente";
 import { MODO } from "../api/cliente";
 import { useCauce } from "../estado/cauce";
 import { useRuta } from "../estado/ruta";
@@ -17,6 +17,26 @@ export function Asistente() {
   const [abierto, setAbierto] = useState(false);
   const [mensajes, setMensajes] = useState<MensajeChat[]>([]);
   const [pensando, setPensando] = useState(false);
+  const [saliendo, setSaliendo] = useState(false);
+  // En ventanas angostas no caben el chat y la ficha de un inmueble: al elegir un inmueble el chat se guarda (la conversación
+  // sigue ahí al reabrirlo). En pantallas anchas conviven: la ficha se corre a la izquierda del chat.
+  const cerrar = useCallback(() => {
+    setSaliendo(true);
+    window.setTimeout(() => {
+      setAbierto(false);
+      setSaliendo(false);
+    }, 260);
+  }, []);
+  useEffect(() => {
+    if (c.seleccion && abierto && window.innerWidth < 1280) cerrar();
+    // Solo al elegir un inmueble: no debe volver a cerrarlo si la persona reabre el chat con la ficha puesta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [c.seleccion]);
+  // Las sugerencias se renuevan con cada respuesta: no repiten lo ya preguntado y siguen el hilo de la última.
+  const sugerencias = useMemo(() => {
+    const ultima = [...mensajes].reverse().find((m) => m.de === "asistente");
+    return sugerenciasSiguientes(mensajes.filter((m) => m.de === "usuario").map((m) => m.texto), ultima?.herramientas?.[0]?.nombre);
+  }, [mensajes]);
 
   const enviar = useCallback(
     async (texto: string) => {
@@ -65,15 +85,16 @@ export function Asistente() {
           nombre="Cauce"
           mensajes={mensajes}
           pensando={pensando}
-          sugerencias={SUGERENCIAS}
+          sugerencias={sugerencias}
           fuente={MODO === "real" ? "qvac" : "plantilla"}
           onEnviar={(t) => void enviar(t)}
           onAccion={accion}
-          onCerrar={() => setAbierto(false)}
+          onCerrar={cerrar}
+          saliendo={saliendo}
           onReiniciar={() => setMensajes([])}
         />
       )}
-      <BotonAsistente abierto={abierto} onClick={() => setAbierto(!abierto)} estado={pensando ? "pensando" : "reposo"} />
+      <BotonAsistente abierto={abierto && !saliendo} onClick={() => (abierto ? cerrar() : setAbierto(true))} estado={pensando ? "pensando" : "reposo"} />
     </>
   );
 }

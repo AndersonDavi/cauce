@@ -1208,6 +1208,19 @@ button.ui-insignia-ia:hover {
 .ui-asistente > * {
   animation: ui-asistente-contenido 220ms 150ms ease-out backwards;
 }
+/* Al cerrar (o al abrir una ficha en una ventana angosta) el panel vuelve al círculo del botón, al revés de como brotó. */
+.ui-asistente--saliendo {
+  pointer-events: none;
+  animation: ui-asistente-brotar 260ms var(--curva) reverse forwards;
+}
+.ui-asistente--saliendo > * {
+  animation: ui-asistente-ocultar 110ms ease-in forwards;
+}
+@keyframes ui-asistente-ocultar {
+  to {
+    opacity: 0;
+  }
+}
 /* De un círculo de 60 px (el botón: a 20 px del borde derecho y 56 del inferior) al panel completo. */
 @keyframes ui-asistente-brotar {
   from {
@@ -1461,6 +1474,9 @@ button.ui-insignia-ia:hover {
     border-radius: var(--radio-l) var(--radio-l) 0 0;
     transform-origin: bottom center;
     animation: ui-asistente-abrir var(--medio) var(--curva);
+  }
+  .ui-asistente--saliendo {
+    animation: ui-asistente-abrir 200ms var(--curva) reverse forwards;
   }
 }
 @media (prefers-reduced-motion: reduce) {

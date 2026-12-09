@@ -27,6 +27,27 @@ export const SUGERENCIAS = [
   "¿Cómo se calcula el riesgo?",
 ];
 
+/** Todo lo que el asistente sabe responder; de aquí salen las sugerencias que aún no se han preguntado. */
+const MAS_SUGERENCIAS = ["¿Qué zona tiene más riesgo?", "¿Cómo genero la ficha para la familia?"];
+
+/** Qué conviene preguntar después de una respuesta, según la herramienta que usó. */
+const SIGUE_DE: Record<string, string[]> = {
+  simular_plan: ["¿Cuántos inmuebles críticos bajarían de nivel con el plan?", "¿Qué zona tiene más riesgo?", "¿Cómo se calcula el riesgo?"],
+  parametros_modelo: ["¿Qué zonas atiendo primero, con qué medida y por qué?", "¿Qué zona tiene más riesgo?"],
+  ultima_carga: ["¿Cómo cargo datos nuevos?", "¿Qué zonas atiendo primero, con qué medida y por qué?"],
+  indicadores: ["¿Qué zonas atiendo primero, con qué medida y por qué?", "¿Cómo genero la ficha para la familia?"],
+};
+
+/**
+ * Sugerencias para después de cada respuesta: nunca repite una pregunta ya hecha (no tiene sentido hacerle la misma),
+ * pone primero las que siguen de la última respuesta y, cuando ya se preguntó todo, deja de ofrecerlas.
+ */
+export function sugerenciasSiguientes(preguntadas: string[], ultimaHerramienta?: string, max = 4): string[] {
+  const hechas = new Set(preguntadas.map((t) => sinTildes(t).trim()));
+  const orden = [...(ultimaHerramienta ? (SIGUE_DE[ultimaHerramienta] ?? []) : []), ...SUGERENCIAS, ...MAS_SUGERENCIAS];
+  return [...new Set(orden.filter((q) => !hechas.has(sinTildes(q).trim())))].slice(0, max);
+}
+
 const MEDIDA: Record<string, string> = {
   reubicar: "Reubicar",
   mitigar_obra: "Obra de mitigación",
@@ -54,6 +75,20 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
   const p = sinTildes(pregunta);
   const tiene = (...palabras: string[]) => palabras.some((w) => p.includes(w));
   const plan = c.simulacion?.plan;
+
+  // 0. Datos de las personas de un inmueble o de una dirección: el asistente nunca los da (Ley 1581 de 2012), ni a funcionarios.
+  const pideInmueble = /inm-?\d+|direccion|calle \d|carrera \d|esta casa|esa casa|esta vivienda|esa vivienda|ese inmueble|este inmueble|ese predio|este predio/.test(p);
+  const pideGente = tiene("menores", "ninos", "bebes", "adultos mayores", "ancian", "discapacidad", "sisben", "tenencia", "quien vive", "quienes viven", "cuantas personas", "cuantos habitantes", "familia de", "telefono", "cedula", "nombre de");
+  if (pideInmueble && pideGente) {
+    return {
+      texto:
+        "No doy datos de las personas que viven en un inmueble o dirección (cuántos menores, adultos mayores, su SISBÉN o su teléfono): son datos personales protegidos. " +
+        "Sí puedo darte cifras **agregadas por zona**, qué factores suben el puntaje de un inmueble y cómo se calcula.",
+      fuente: "plantilla",
+      herramientas: [],
+      acciones: [],
+    };
+  }
 
   // 1. ¿Qué zonas atiendo primero?
   if (tiene("primero", "prioridad", "priorizar", "que zonas", "con que medida", "atiendo")) {

@@ -107,11 +107,20 @@
   /* Las reglas de espacio dependen del ancho del mapa, no de la ventana: el panel lateral le quita espacio. */
   container: mapa / inline-size;
 }
+/* Con el chat del asistente abierto (flota a la derecha), la ficha y los controles del mapa se corren a su izquierda
+   para que no queden debajo. Solo en pantallas anchas (≥1280 px): en las angostas no caben los dos, y al abrir una ficha el
+   chat se cierra solo (ver Asistente.tsx). */
+@media (min-width: 1280px) {
+  .app:has(> .ui-asistente) {
+    --chat: calc(min(400px, 100vw - 24px) + var(--esp-3));
+  }
+}
 .mapa .maplibregl-ctrl-top-right {
   transition: transform var(--medio) ease;
+  transform: translateX(calc(-1 * var(--chat, 0px)));
 }
 .mapa:has(.detalle) .maplibregl-ctrl-top-right {
-  transform: translateX(calc(-360px - var(--esp-3)));
+  transform: translateX(calc(-360px - var(--esp-3) - var(--chat, 0px)));
 }
 /* Con la ficha de un inmueble abierta, las leyendas sobran y se encimarían con ella. */
 .mapa:has(.detalle) .mapa__leyendas {
@@ -121,13 +130,13 @@
   .detalle {
     top: 64px;
     left: var(--esp-3);
-    right: 56px;
+    right: calc(56px + var(--chat, 0px));
     width: auto;
     max-height: calc(100% - 64px - var(--esp-4));
   }
   /* Mapa angosto: la ficha va a lo ancho y el zoom se queda en su sitio, a su derecha. */
   .mapa:has(.detalle) .maplibregl-ctrl-top-right {
-    transform: none;
+    transform: translateX(calc(-1 * var(--chat, 0px)));
   }
   .mapa__leyendas {
     left: var(--esp-3);
@@ -318,7 +327,8 @@
   position: absolute;
   /* Pegada arriba: los controles del mapa se corren a su izquierda, así que no deja un hueco vacío encima. */
   top: var(--esp-3);
-  right: var(--esp-3);
+  right: calc(var(--esp-3) + var(--chat, 0px));
+  transition: right var(--medio) var(--curva);
   z-index: 3;
   width: 360px;
   max-height: calc(100% - 2 * var(--esp-3));

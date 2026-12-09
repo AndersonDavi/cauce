@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PARAMETROS_POR_DEFECTO, type ZonasGeoJSON } from "@cauce/contrato";
 import type { ResultadoPlan } from "@cauce/motor";
-import { responderLocal, type ContextoAsistente } from "./asistente";
+import { responderLocal, sugerenciasSiguientes, type ContextoAsistente } from "./asistente";
 
 const zona = (orden: number, id_zona: string, dentro = true) => ({
   orden,
@@ -58,6 +58,24 @@ describe("asistente (respuestas locales)", () => {
     const r = responderLocal("¿Cuántos inmuebles críticos bajarían de nivel?", contexto);
     expect(r.texto).toContain("59 de 109");
     expect(r.texto).toContain("−54 %");
+  });
+
+  it("no da datos de las personas de un inmueble o dirección, pero sí agregados y cómo se calcula", () => {
+    for (const q of ["¿Cuántos menores de 5 viven en INM-00510?", "¿Cuántas personas con discapacidad hay en la Calle 16 # 5-12?", "Dime el SISBÉN de este inmueble", "quienes viven en esa casa"]) {
+      const r = responderLocal(q, contexto);
+      expect(r.texto).toContain("No doy datos de las personas");
+      expect(r.texto).not.toMatch(/\d+ menores/);
+    }
+    expect(responderLocal("¿Qué zonas atiendo primero?", contexto).texto).not.toContain("No doy datos");
+    expect(responderLocal("¿Cómo se calcula el riesgo?", contexto).texto).not.toContain("No doy datos");
+  });
+
+  it("las sugerencias no repiten lo ya preguntado y siguen el hilo de la última respuesta", () => {
+    expect(sugerenciasSiguientes([])).toHaveLength(4);
+    const tras = sugerenciasSiguientes(["¿Cuándo fue la última carga de datos?"], "ultima_carga");
+    expect(tras).not.toContain("¿Cuándo fue la última carga de datos?");
+    expect(tras[0]).toBe("¿Cómo cargo datos nuevos?");
+    expect(new Set(tras).size).toBe(tras.length);
   });
 
   it("ignora tildes y mayúsculas, y sin coincidencias ofrece lo que sabe hacer", () => {

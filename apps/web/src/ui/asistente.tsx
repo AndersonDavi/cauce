@@ -102,7 +102,7 @@ export function BotonAsistente({ abierto, onClick, estado, aviso }: { abierto: b
   );
 }
 
-export function PanelAsistente({ nombre, mensajes, pensando, sugerencias, fuente, onEnviar, onAccion, onCerrar, onReiniciar, alerta }: {
+export function PanelAsistente({ nombre, mensajes, pensando, sugerencias, fuente, onEnviar, onAccion, onCerrar, onReiniciar, alerta, saliendo }: {
   nombre: string;
   mensajes: MensajeChat[];
   pensando: boolean;
@@ -114,6 +114,8 @@ export function PanelAsistente({ nombre, mensajes, pensando, sugerencias, fuente
   onCerrar: () => void;
   onReiniciar: () => void;
   alerta?: boolean;
+  /** Se está cerrando: el panel vuelve al botón con animación. */
+  saliendo?: boolean;
 }) {
   const [borrador, setBorrador] = useState("");
   const [escribiendo, setEscribiendo] = useState<string | null>(null);
@@ -151,7 +153,7 @@ export function PanelAsistente({ nombre, mensajes, pensando, sugerencias, fuente
   };
 
   return (
-    <section className="ui-asistente" role="dialog" aria-label={`Asistente ${nombre}`}>
+    <section className={saliendo ? "ui-asistente ui-asistente--saliendo" : "ui-asistente"} role="dialog" aria-label={`Asistente ${nombre}`}>
       <header className="ui-asistente__cabecera">
         <Mascota estado={estado} tamano={32} />
         <div className="ui-asistente__titulo">
@@ -246,7 +248,7 @@ export function PanelAsistente({ nombre, mensajes, pensando, sugerencias, fuente
           )}
         </div>
 
-        {!pensando && !escribiendo && (mensajes.length === 0 || ultimo?.de === "asistente") && (
+        {!pensando && !escribiendo && (mensajes.length === 0 || ultimo?.de === "asistente") && sugerencias.length > 0 && (
           <div className="ui-asistente__sugerencias" role="group" aria-label="Preguntas sugeridas">
             {sugerencias.map((s) => (
               <button key={s} type="button" className="ui-asistente__sugerencia" onClick={() => enviar(s)}>
