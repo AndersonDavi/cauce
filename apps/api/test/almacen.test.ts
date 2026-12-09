@@ -173,6 +173,16 @@ describe.skipIf(!URL_PRUEBA)("AlmacenPostgres", () => {
     expect(await segunda.parametros()).toEqual(PARAMETROS);
   });
 
+  it("las migraciones dejan la base igual a las entidades de TypeORM, y quedan registradas", async () => {
+    const almacen = await abrir();
+    // Si alguien cambia entidades.ts sin escribir la migración, aquí aparecen las consultas que faltan.
+    expect(await almacen.diferenciasDeEsquema()).toEqual([]);
+    expect(await consultar<{ name: string }>("SELECT name FROM migraciones")).toEqual([{ name: "Inicial1765317600000" }]);
+    // Abrirla otra vez no vuelve a correr nada.
+    await abrir();
+    expect(await consultar("SELECT name FROM migraciones")).toHaveLength(1);
+  });
+
   it("no acepta dos cargas con el mismo id y no deja nada a medias", async () => {
     const almacen = await abrir();
     const inmueble = { id_inmueble: "INM-00001", id_zona: "ZI-01", latitud: 10.96, longitud: -74.78 } as Inmueble;

@@ -1,0 +1,51 @@
+// Forma de las filas de cada tabla. Los datos del dominio van tal cual los define @cauce/contrato, en columnas JSONB:
+// aquí no se repiten sus campos.
+
+import type { Geometry, Point } from "typeorm";
+import type { Carga, ConjuntoDatos, EstadoCarga, ParametrosModelo } from "@cauce/contrato";
+
+/** Una carga y los datos de su versión. Las filas no se modifican ni se borran: son el rastro de auditoría. */
+export interface FilaCarga {
+  /** Orden de llegada. Postgres entrega los bigint como texto. */
+  orden: string;
+  id_carga: string;
+  conjunto: ConjuntoDatos;
+  estado: EstadoCarga;
+  fecha: Date;
+  usuario: string;
+  carga: Carga;
+  /** null si la carga quedó con errores. */
+  datos: object | null;
+}
+
+/** Pesos y cortes del modelo: una sola fila. */
+export interface FilaParametros {
+  id: boolean;
+  parametros: ParametrosModelo;
+  actualizado: Date;
+}
+
+/** Un punto por inmueble de cada versión de inmuebles, para consultas espaciales y QGIS. */
+export interface FilaInmuebleGeo {
+  id: string;
+  id_carga: string;
+  id_inmueble: string;
+  id_zona: string;
+  geom: Point;
+  carga?: FilaCarga;
+}
+
+/** Una geometría por elemento de zona (polígonos alta y media y cauce) de cada versión de zonas. */
+export interface FilaZonaGeo {
+  id: string;
+  id_carga: string;
+  id_zona: string;
+  elemento: string;
+  nivel_amenaza: string | null;
+  geom: Geometry;
+  carga?: FilaCarga;
+}
+
+/** Lo que se escribe al guardar una geometría: el id lo pone la base y la relación no se carga. */
+export type NuevoInmuebleGeo = Omit<FilaInmuebleGeo, "id" | "carga">;
+export type NuevaZonaGeo = Omit<FilaZonaGeo, "id" | "carga">;

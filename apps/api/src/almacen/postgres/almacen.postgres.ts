@@ -1,16 +1,19 @@
 import { setTimeout as esperar } from "node:timers/promises";
 import { Logger } from "@nestjs/common";
-import pg from "pg";
-import type { Carga, ConjuntoDatos, ParametrosModelo } from "@cauce/contrato";
+import { type DataSource, type EntityManager, IsNull, Not } from "typeorm";
+import type { Carga, ConjuntoDatos, Inmueble, ParametrosModelo, ZonasGeoJSON } from "@cauce/contrato";
 import type { Almacen, DatosConjunto, Version } from "../almacen.js";
-import { ESQUEMA_SQL, MATERIALIZAR_INMUEBLES_SQL, MATERIALIZAR_ZONAS_SQL } from "./esquema.js";
+import { CargaEntidad, InmuebleGeoEntidad, ParametrosEntidad, ZonaGeoEntidad } from "./entidades.js";
+import { crearFuente, ESQUEMA_VALIDO } from "./fuente.js";
+import type { FilaZonaGeo, NuevaZonaGeo, NuevoInmuebleGeo } from "./postgres.tipos.js";
 
-const ESQUEMA_VALIDO = /^[a-z_][a-z0-9_]{0,62}$/;
 const PAUSA_ENTRE_INTENTOS_MS = 1000;
 /** Errores que no se arreglan esperando: clave o usuario incorrectos, base inexistente o URL mal escrita. */
 const SIN_REINTENTO = new Set(["28P01", "28000", "3D000", "ERR_INVALID_URL"]);
-/** Candado para que dos procesos que arrancan a la vez no creen el esquema al mismo tiempo. */
-const CANDADO_ESQUEMA = 20261209;
+/** Candado para que dos procesos que arrancan a la vez no corran las migraciones al mismo tiempo. */
+const CANDADO_MIGRACIONES = 20261209;
+/** Filas por INSERT al guardar geometrías: lejos del límite de parámetros de Postgres. */
+const POR_LOTE = 1000;
 
 /**
  * Código del error (de Postgres o de red). Es lo único del error que se deja salir al conectar: el mensaje o el
@@ -21,10 +24,10 @@ function codigoDe(error: unknown): string {
   return typeof codigo === "string" && /^[A-Z0-9_]{1,40}$/.test(codigo) ? codigo : "sin código";
 }
 
-/** Almacén en Postgres con PostGIS: lo que se guarda sobrevive a un reinicio. */
+/** Almacén en Postgres con PostGIS, con TypeORM: lo que se guarda sobrevive a un reinicio. */
 export class AlmacenPostgres implements Almacen {
   private readonly log = new Logger("AlmacenPostgres");
-  private readonly pool: pg.Pool;
+  private fuente: DataSource | null = null;
   private cerrado = false;
   /** Datos de la versión vigente de cada conjunto ya leídos de la base (las versiones no cambian). */
   private readonly vigentes = new Map<ConjuntoDatos, { id_carga: string; datos: unknown }>();
@@ -35,27 +38,19 @@ export class AlmacenPostgres implements Almacen {
    * @param esperaConexionMs Cuánto se insiste en conectar al iniciar: en el compose la base puede tardar unos segundos.
    */
   constructor(
-    url: string,
+    private readonly url: string,
     private readonly esquema = "public",
     private readonly esperaConexionMs = 30_000,
   ) {
     if (!ESQUEMA_VALIDO.test(esquema)) throw new Error("Nombre de esquema no válido: solo minúsculas, números y guion bajo");
-    // PostGIS vive en public: tiene que estar en el search_path aunque las tablas vayan en otro esquema.
-    const ruta = esquema === "public" ? "public" : `${esquema},public`;
-    this.pool = new pg.Pool({ connectionString: url, options: `-c search_path=${ruta}`, max: 5, connectionTimeoutMillis: 5000 });
-    // Una conexión en reposo que se cae no debe tumbar el proceso: el pool abre otra cuando haga falta.
-    this.pool.on("error", (error) => this.log.warn(`Se perdió una conexión con la base de datos (${codigoDe(error)})`));
   }
 
-  /** Espera a que la base responda y crea el esquema si falta. Hay que llamarlo antes de usar el almacén. */
+  /** Espera a que la base responda y corre las migraciones pendientes. Hay que llamarlo antes de usar el almacén. */
   async iniciar(): Promise<void> {
+    const fuente = await this.conectar();
+    this.fuente = fuente;
     try {
-      await this.conectar();
-      await this.transaccion(async (cliente) => {
-        await cliente.query("SELECT pg_advisory_xact_lock($1)", [CANDADO_ESQUEMA]);
-        if (this.esquema !== "public") await cliente.query(`CREATE SCHEMA IF NOT EXISTS ${this.esquema}`);
-        await cliente.query(ESQUEMA_SQL);
-      });
+      await this.migrar(fuente);
     } catch (error) {
       await this.cerrar();
       throw error;
@@ -66,80 +61,111 @@ export class AlmacenPostgres implements Almacen {
   async cerrar(): Promise<void> {
     if (this.cerrado) return;
     this.cerrado = true;
-    await this.pool.end();
+    if (this.fuente?.isInitialized) await this.fuente.destroy();
+  }
+
+  /** Esquema de la base frente a las entidades: las consultas que faltarían para que coincidan (vacío si coinciden). */
+  async diferenciasDeEsquema(): Promise<string[]> {
+    const sql = await this.conexion().driver.createSchemaBuilder().log();
+    return sql.upQueries.map((q) => q.query);
   }
 
   async guardarVersion(version: Version): Promise<void> {
     const { carga, conjunto, datos } = version;
     // La carga y sus geometrías entran juntas o no entra ninguna.
-    await this.transaccion(async (cliente) => {
-      await cliente.query(
-        "INSERT INTO cargas (id_carga, conjunto, estado, fecha, usuario, carga, datos) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb)",
-        [carga.id_carga, conjunto, carga.estado, carga.fecha, carga.usuario, JSON.stringify(carga), datos === null ? null : JSON.stringify(datos)],
-      );
+    await this.conexion().transaction(async (manager) => {
+      await manager.insert(CargaEntidad, {
+        id_carga: carga.id_carga,
+        conjunto,
+        estado: carga.estado,
+        fecha: new Date(carga.fecha),
+        usuario: carga.usuario,
+        carga,
+        datos: datos as object | null,
+      });
       if (datos === null) return;
-      if (conjunto === "inmuebles") await cliente.query(MATERIALIZAR_INMUEBLES_SQL, [carga.id_carga]);
-      if (conjunto === "zonas") await cliente.query(MATERIALIZAR_ZONAS_SQL, [carga.id_carga]);
+      if (conjunto === "inmuebles") await this.guardarPuntos(manager, carga.id_carga, datos as Inmueble[]);
+      if (conjunto === "zonas") await this.guardarZonas(manager, carga.id_carga, datos as ZonasGeoJSON);
     });
   }
 
   async cargas(): Promise<Carga[]> {
-    const { rows } = await this.pool.query<{ carga: Carga }>("SELECT carga FROM cargas ORDER BY orden");
-    return rows.map((fila) => fila.carga);
+    const filas = await this.conexion().getRepository(CargaEntidad).find({ select: { carga: true }, order: { orden: "ASC" } });
+    return filas.map((fila) => fila.carga);
   }
 
   async version(id_carga: string): Promise<Version | null> {
-    const { rows } = await this.pool.query<{ conjunto: ConjuntoDatos; carga: Carga; datos: unknown }>(
-      "SELECT conjunto, carga, datos FROM cargas WHERE id_carga = $1",
-      [id_carga],
-    );
-    const fila = rows[0];
+    const fila = await this.conexion().getRepository(CargaEntidad).findOne({ select: { conjunto: true, carga: true, datos: true }, where: { id_carga } });
     return fila ? ({ conjunto: fila.conjunto, carga: fila.carga, datos: fila.datos } as Version) : null;
   }
 
   async vigente<C extends ConjuntoDatos>(conjunto: C): Promise<{ carga: Carga; datos: DatosConjunto[C] } | null> {
+    const cargas = this.conexion().getRepository(CargaEntidad);
     // Primero solo cuál es la vigente (consulta liviana); sus datos, que no cambian nunca, se leen una vez y se
     // reutilizan: así cada petición no vuelve a traer y a interpretar todo el JSON del conjunto.
-    const { rows } = await this.pool.query<{ id_carga: string; carga: Carga }>(
-      "SELECT id_carga, carga FROM cargas WHERE conjunto = $1 AND estado = 'lista' AND datos IS NOT NULL ORDER BY orden DESC LIMIT 1",
-      [conjunto],
-    );
-    const fila = rows[0];
+    const fila = await cargas.findOne({
+      select: { id_carga: true, carga: true },
+      where: { conjunto, estado: "lista", datos: Not(IsNull()) },
+      order: { orden: "DESC" },
+    });
     if (!fila) return null;
     const enMemoria = this.vigentes.get(conjunto);
     if (enMemoria?.id_carga === fila.id_carga) return { carga: fila.carga, datos: enMemoria.datos as DatosConjunto[C] };
-    const leido = await this.pool.query<{ datos: DatosConjunto[C] }>("SELECT datos FROM cargas WHERE id_carga = $1", [fila.id_carga]);
-    const datos = leido.rows[0]?.datos;
-    if (datos === undefined || datos === null) return null;
-    this.vigentes.set(conjunto, { id_carga: fila.id_carga, datos });
-    return { carga: fila.carga, datos };
+    const leida = await cargas.findOne({ select: { datos: true }, where: { id_carga: fila.id_carga } });
+    if (leida?.datos === undefined || leida.datos === null) return null;
+    this.vigentes.set(conjunto, { id_carga: fila.id_carga, datos: leida.datos });
+    return { carga: fila.carga, datos: leida.datos as DatosConjunto[C] };
   }
 
-  async totalCargas(): Promise<number> {
-    const { rows } = await this.pool.query<{ total: number }>("SELECT count(*)::int AS total FROM cargas");
-    return rows[0]?.total ?? 0;
+  totalCargas(): Promise<number> {
+    return this.conexion().getRepository(CargaEntidad).count();
   }
 
   async parametros(): Promise<ParametrosModelo | null> {
-    const { rows } = await this.pool.query<{ parametros: ParametrosModelo }>("SELECT parametros FROM parametros_modelo WHERE id");
-    return rows[0]?.parametros ?? null;
+    const fila = await this.conexion().getRepository(ParametrosEntidad).findOneBy({ id: true });
+    return fila?.parametros ?? null;
   }
 
   async guardarParametros(parametros: ParametrosModelo): Promise<void> {
-    await this.pool.query(
-      "INSERT INTO parametros_modelo (id, parametros) VALUES (TRUE, $1::jsonb) ON CONFLICT (id) DO UPDATE SET parametros = EXCLUDED.parametros, actualizado = now()",
-      [JSON.stringify(parametros)],
-    );
+    await this.conexion().getRepository(ParametrosEntidad).upsert({ id: true, parametros, actualizado: new Date() }, ["id"]);
   }
 
-  /** Insiste hasta que la base acepte conexiones o se acabe la espera. */
-  private async conectar(): Promise<void> {
+  /** Un punto por inmueble, en EPSG:4326 (TypeORM lo escribe con ST_GeomFromGeoJSON). */
+  private async guardarPuntos(manager: EntityManager, id_carga: string, inmuebles: Inmueble[]): Promise<void> {
+    const filas: NuevoInmuebleGeo[] = inmuebles
+      .filter((i) => Number.isFinite(i.latitud) && Number.isFinite(i.longitud))
+      .map((i) => ({ id_carga, id_inmueble: i.id_inmueble, id_zona: i.id_zona, geom: { type: "Point", coordinates: [i.longitud, i.latitud] } }));
+    for (let i = 0; i < filas.length; i += POR_LOTE) await manager.insert(InmuebleGeoEntidad, filas.slice(i, i + POR_LOTE));
+  }
+
+  /** Una geometría por elemento de zona: polígonos alta y media y el cauce. */
+  private async guardarZonas(manager: EntityManager, id_carga: string, zonas: ZonasGeoJSON): Promise<void> {
+    const filas: NuevaZonaGeo[] = zonas.features
+      .filter((f) => typeof f.geometry === "object" && f.geometry !== null)
+      .map((f) => ({
+        id_carga,
+        id_zona: f.properties.id_zona,
+        elemento: f.properties.elemento,
+        nivel_amenaza: f.properties.nivel_amenaza,
+        geom: f.geometry as FilaZonaGeo["geom"],
+      }));
+    for (let i = 0; i < filas.length; i += POR_LOTE) await manager.insert(ZonaGeoEntidad, filas.slice(i, i + POR_LOTE));
+  }
+
+  private conexion(): DataSource {
+    if (!this.fuente?.isInitialized) throw new Error("El almacén en Postgres no está iniciado");
+    return this.fuente;
+  }
+
+  /** Insiste hasta que la base acepte conexiones o se acabe la espera. Cada intento usa una conexión nueva. */
+  private async conectar(): Promise<DataSource> {
     const limite = Date.now() + this.esperaConexionMs;
     for (let intento = 1; ; intento++) {
+      const fuente = crearFuente(this.url, this.esquema);
       try {
-        await this.pool.query("SELECT 1");
-        return;
+        return await fuente.initialize();
       } catch (error) {
+        if (fuente.isInitialized) await fuente.destroy().catch(() => undefined);
         const codigo = codigoDe(error);
         if (SIN_REINTENTO.has(codigo) || Date.now() + PAUSA_ENTRE_INTENTOS_MS > limite) {
           throw new Error(`No se pudo conectar a la base de datos (${codigo})`);
@@ -150,17 +176,19 @@ export class AlmacenPostgres implements Almacen {
     }
   }
 
-  private async transaccion(trabajo: (cliente: pg.PoolClient) => Promise<void>): Promise<void> {
-    const cliente = await this.pool.connect();
+  /** Crea el esquema si falta y corre las migraciones pendientes, con un candado para un solo proceso a la vez. */
+  private async migrar(fuente: DataSource): Promise<void> {
+    const sesion = fuente.createQueryRunner();
+    await sesion.connect();
     try {
-      await cliente.query("BEGIN");
-      await trabajo(cliente);
-      await cliente.query("COMMIT");
-    } catch (error) {
-      await cliente.query("ROLLBACK").catch(() => undefined);
-      throw error;
+      await sesion.query("SELECT pg_advisory_lock($1)", [CANDADO_MIGRACIONES]);
+      // El nombre ya se validó en el constructor: solo minúsculas, números y guion bajo.
+      if (this.esquema !== "public") await sesion.query(`CREATE SCHEMA IF NOT EXISTS ${this.esquema}`);
+      const corridas = await fuente.runMigrations({ transaction: "all" });
+      if (corridas.length) this.log.log(`Migraciones aplicadas: ${corridas.map((m) => m.name).join(", ")}`);
     } finally {
-      cliente.release();
+      await sesion.query("SELECT pg_advisory_unlock($1)", [CANDADO_MIGRACIONES]).catch(() => undefined);
+      await sesion.release();
     }
   }
 }
