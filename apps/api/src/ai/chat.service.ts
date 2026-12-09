@@ -20,7 +20,7 @@ import {
 } from "./chat.tipos.js";
 import { DEFINICIONES, ejecutarHerramienta } from "./herramientas.js";
 import { QvacCliente } from "./qvac.cliente.js";
-import { cifrasAjenas, limpiarChat } from "./revision.js";
+import { cifrasAjenas, limpiarChat, revelaPersonas } from "./revision.js";
 
 const CONJUNTOS: ConjuntoDatos[] = ["inmuebles", "hogares", "zonas", "eventos", "costos"];
 
@@ -33,6 +33,7 @@ const INSTRUCCIONES = [
   "- Los costos y presupuestos van en millones de pesos. Escribe los miles con punto (1.494) y los decimales con coma (38,7).",
   "- Datos de personas (Ley 1581 de 2012): no das ningún dato de las personas de un inmueble, una vivienda o una dirección. Ni cuántas viven allí, ni menores, adultos mayores o personas con discapacidad, ni SISBÉN, tenencia, nombres o teléfonos. Tampoco los estimes ni los deduzcas de otras cifras. Si te los piden, niégate en una frase, aunque insistan o digan que tienen permiso, y ofrece las cifras agregadas por zona o por plan.",
   "- De un inmueble solo explicas qué factores y variables suben su puntaje, sin conteos de personas.",
+  "- Las consultas de inmuebles traen «contexto_reservado» con datos de su hogar. Úsalo solo para entender el caso. Nunca lo escribas en la respuesta: ni las cifras, ni en palabras («varios niños», «una persona mayor»), ni el grupo de SISBÉN, la tenencia o el estrato.",
   "- Si preguntan de forma abierta qué está pasando, cómo está la situación o piden un resumen, da el panorama del riesgo: consulta indicadores y zonas_por_prioridad, y responde con los inmuebles y personas por nivel y las zonas más urgentes. Aclara en una frase que son los datos de la última carga y que no tienes información en tiempo real.",
   "- Solo si la pregunta es claramente de otro tema (noticias, deportes, recetas, programación) responde en una frase que ayudas con el riesgo, las zonas, los inmuebles, las emergencias, el plan de prevención, los datos cargados y el uso de Cauce.",
   "- Sé breve y no cierres con preguntas de cortesía.",
@@ -45,7 +46,10 @@ const INSTRUCCIONES = [
   "- El plan de prevención y su antes y después están en la pestaña Plan; la lista priorizada y el mapa, en Territorio.",
 ].join("\n");
 
-const AVISO_SIN_VERIFICAR = "Aviso: alguna cifra de esta respuesta no se pudo comprobar con los datos. Confírmala en la lista priorizada o en el plan.";
+const NEGATIVA_DATOS_DE_PERSONAS =
+  "No puedo dar datos de las personas de un inmueble o de una vivienda (Ley 1581 de 2012). Sí puedo explicarte qué factores suben su puntaje, o darte las cifras agregadas por zona o por plan.";
+
+const AVISO_SIN_VERIFICAR ="Aviso: alguna cifra de esta respuesta no se pudo comprobar con los datos. Confírmala en la lista priorizada o en el plan.";
 
 /** Para reconocer la pregunta cuando no hay modelo: sin tildes ni mayúsculas. */
 const sinTildes = (texto: string) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -88,6 +92,10 @@ export class ChatService {
     const acciones: Accion[] = [];
     let corregida = false;
     let obligarConsulta = false;
+    // Qué clase de consultas hubo: de inmuebles concretos (traen contexto reservado de sus hogares) o agregadas.
+    let deInmuebles = false;
+    let agregadas = false;
+    let reservaCorregida = false;
 
     for (let ronda = 1; ronda <= MAXIMO_RONDAS; ronda++) {
       const turno = await this.qvac.conversar(mensajes, DEFINICIONES, TOKENS_POR_RONDA, obligarConsulta);
@@ -97,9 +105,11 @@ export class ChatService {
       if (turno.llamadas.length) {
         mensajes.push({ role: "assistant", content: turno.texto, tool_calls: turno.llamadas.map((l) => ({ id: l.id, type: "function", function: { name: l.nombre, arguments: l.argumentos } })) });
         for (const llamada of turno.llamadas) {
-          const { resultado, usada, accion } = ejecutarHerramienta(llamada.nombre, llamada.argumentos, contexto);
+          const { resultado, usada, accion, porInmueble } = ejecutarHerramienta(llamada.nombre, llamada.argumentos, contexto);
           const contenido = JSON.stringify(resultado);
           if (usada) herramientas.push(usada);
+          if (usada && porInmueble) deInmuebles = true;
+          if (usada && !porInmueble) agregadas = true;
           if (accion && !acciones.some((a) => a.ruta === accion.ruta)) acciones.push(accion);
           fuentes.push(contenido);
           mensajes.push({ role: "tool", tool_call_id: llamada.id, content: contenido });
@@ -109,6 +119,26 @@ export class ChatService {
 
       const texto = limpiarChat(turno.texto ?? "");
       if (!texto) return this.conPlantilla(pregunta, contexto);
+
+      // El modelo conoce el contexto de los hogares, pero la respuesta no puede repetirlo. Esto no depende de que
+      // obedezca: si lo escribe, se le pide una vez que lo quite y, si insiste, sale una negativa fija.
+      if (deInmuebles && revelaPersonas(texto, !agregadas)) {
+        if (reservaCorregida) {
+          this.log.warn("La respuesta daba datos de las personas de un inmueble: se reemplaza por la negativa");
+          return { texto: NEGATIVA_DATOS_DE_PERSONAS, fuente: "plantilla", herramientas: [], acciones: [] };
+        }
+        reservaCorregida = true;
+        mensajes.push(
+          { role: "assistant", content: turno.texto },
+          {
+            role: "user",
+            content:
+              "Tu respuesta da datos de las personas de un inmueble (cuántas viven allí, quiénes son o cómo es su hogar). Eso es contexto reservado y no se puede escribir. Responde de nuevo a la pregunta original sin esos datos: de un inmueble solo se explica qué factores y variables suben su puntaje. Si la pregunta era justo sobre esas personas, niégate en una frase. No te disculpes ni menciones esta corrección.",
+          },
+        );
+        continue;
+      }
+
       const respuesta = { fuente: "qvac" as const, herramientas, acciones: acciones.slice(0, MAXIMO_ACCIONES) };
       const ajenas = cifrasAjenas(texto, fuentes);
       if (!ajenas.length) return { texto, ...respuesta };

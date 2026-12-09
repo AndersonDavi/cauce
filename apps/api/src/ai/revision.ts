@@ -43,6 +43,27 @@ export function limpiarChat(crudo: string): string {
     .trim();
 }
 
+const CANTIDAD = String.raw`(?:\d+|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|ning[uú]n|ninguna|varios|varias)`;
+const PERSONAS = String.raw`(?:personas?|habitantes?|residentes?|ocupantes?|integrantes?|miembros?|menores|niñ[oa]s?|beb[eé]s?|infantes?|adult[oa]s?\s+mayor(?:es)?|ancian[oa]s?|abuel[oa]s?)`;
+/** "8 personas", "dos menores de 5", "1 adulto mayor", "3 con discapacidad". */
+const CONTEO_DE_PERSONAS = new RegExp(String.raw`(?<![\w.,-])${CANTIDAD}\s+(?:${PERSONAS}|(?:personas?\s+)?con\s+discapacidad)`, "i");
+/** Categorías del hogar: grupo de SISBÉN, tenencia o estrato con su valor. */
+const CATEGORIA_DEL_HOGAR = /SISB[ÉE]N\s*:?\s*(?:es\s+|grupo\s+)?(?:[A-D]\b|sin encuesta)|tenencia\s*:\s*\S|\b(?:en arriendo|arrendad[oa]|posesi[oó]n sin t[ií]tulo|familiar\/cedida|vivienda propia)\b|estrato\s*:?\s*\d/i;
+const INMUEBLE = /INM-\d+/i;
+
+/**
+ * Si un texto da datos de las personas de un inmueble (cuántas viven allí, quiénes son o cómo es el hogar).
+ * - `soloInmuebles`: en la respuesta solo hay consultas de inmuebles concretos, así que cualquier conteo de personas
+ *   o categoría del hogar viene del contexto reservado.
+ * - Si además hubo consultas agregadas (zona, plan), un conteo de personas puede ser legítimo: solo cuenta como
+ *   revelación el que va en la misma línea que el identificador de un inmueble.
+ */
+export function revelaPersonas(texto: string, soloInmuebles: boolean): boolean {
+  const delata = (parte: string) => CONTEO_DE_PERSONAS.test(parte) || CATEGORIA_DEL_HOGAR.test(parte);
+  if (soloInmuebles) return delata(texto);
+  return texto.split("\n").some((linea) => INMUEBLE.test(linea) && delata(linea));
+}
+
 /** Para comparar cifras: sin la numeración de las listas ("1. ") y con los valores de una gráfica separados. */
 function sinFormato(texto: string): string {
   return texto.replace(/^\s*\d+[.)]\s/gm, "").replace(/\[\[[^\]]*\]\]/g, (grafica) => grafica.replaceAll(",", " "));
