@@ -3,7 +3,7 @@
 // Los decimales van con dos cifras como máximo y el dinero en millones de pesos, para que el modelo los copie tal cual.
 
 import { z } from "zod";
-import { NIVELES, type Factor, type Inmueble, type ResultadoInmueble } from "@cauce/contrato";
+import { NIVELES, type Contribucion, type Factor, type Inmueble, type ResultadoInmueble } from "@cauce/contrato";
 import { ETIQUETA_MEDIDA, PARAMETROS_PLAN_POR_DEFECTO, asignarMedida, calcularIndicadores, generarPlan } from "@cauce/motor";
 import { pasaFiltros } from "../model/filtros.js";
 import { TIPOS_AMENAZA } from "../model/modelo.tipos.js";
@@ -36,7 +36,10 @@ const amenaza = z.enum(TIPOS_AMENAZA);
 const propiedadAmenaza = { type: "string", enum: [...TIPOS_AMENAZA], description: "Tipo de amenaza" };
 const propiedadZona = { type: "string", description: "Identificador de la zona, por ejemplo ZI-01 (ZI inundación, ZD deslizamiento, ZF incendio forestal)" };
 
-/** Lo que se puede contar de un inmueble: sin dirección, coordenadas, predial ni hogares. */
+/**
+ * Lo que se puede contar de un inmueble: sin dirección, coordenadas, predial ni hogares, y sin ningún dato de las
+ * personas que viven en él (ni cuántas son). Los conteos de personas solo salen agregados por zona o por plan.
+ */
 function filaDeInmueble(inmueble: Inmueble, resultado: ResultadoInmueble) {
   return {
     posicion: resultado.posicion,
@@ -45,17 +48,32 @@ function filaDeInmueble(inmueble: Inmueble, resultado: ResultadoInmueble) {
     barrio: inmueble.barrio,
     nivel: resultado.nivel,
     puntaje: resultado.puntaje,
-    personas: inmueble.num_personas,
     medida: ((m) => (m ? ETIQUETA_MEDIDA[m] : null))(asignarMedida(inmueble, resultado)?.medida),
   };
 }
 
-const razonesDe = (resultado: ResultadoInmueble, cuantas: number) =>
+/**
+ * Las variables del factor social se nombran sin su valor: la etiqueta del motor trae conteos y categorías del hogar
+ * ("3 menores de 5", "SISBÉN B", "8 personas"). Son los mismos nombres que usa la ficha del mapa (docs/contrato.md).
+ */
+const GENERICA: Record<string, string> = {
+  dependientes: "Población dependiente (menores, mayores o con discapacidad)",
+  grupo_sisben: "Condición socioeconómica (SISBÉN)",
+  tenencia: "Tenencia de la vivienda",
+  num_personas: "Personas en el hogar",
+  estrato: "Estrato",
+};
+
+/** Cómo se nombra una variable que movió el puntaje. */
+const razon = (c: Contribucion) => (c.factor === "social" ? (GENERICA[c.variable] ?? "Dato del hogar") : c.etiqueta);
+
+/** Las variables que más aportan al puntaje, de mayor a menor. Con `factor`, solo las de ese factor. */
+const razonesDe = (resultado: ResultadoInmueble, cuantas: number, factor?: Factor) =>
   resultado.contribuciones
-    .filter((c) => c.factor !== "exposicion" && c.aporte > 0)
+    .filter((c) => (factor ? c.factor === factor : c.factor !== "exposicion") && c.aporte > 0)
     .sort((a, b) => b.aporte - a.aporte)
     .slice(0, cuantas)
-    .map((c) => c.etiqueta);
+    .map(razon);
 
 const FACTORES = [
   ["amenaza", "amenaza"],
@@ -135,7 +153,7 @@ export const HERRAMIENTAS: Herramienta[] = [
   herramienta({
     nombre: "inmuebles_prioritarios",
     descripcion:
-      "Los inmuebles más urgentes (posición 1 = el más urgente de la ciudad), con puntaje, nivel, barrio, personas, las razones principales y la medida asignada. Se puede filtrar por zona, tipo de amenaza, barrio o nivel de riesgo.",
+      "Los inmuebles más urgentes (posición 1 = el más urgente de la ciudad), con puntaje, nivel, barrio, las variables que más pesan y la medida asignada. No trae datos de las personas que viven en ellos. Se puede filtrar por zona, tipo de amenaza, barrio o nivel de riesgo.",
     argumentos: z.object({ id_zona: texto.optional(), tipo_amenaza: amenaza.optional(), barrio: texto.optional(), nivel: z.enum(NIVELES).optional(), limite: z.number().int().min(1).max(50).optional() }),
     esquema: {
       type: "object",
@@ -159,7 +177,7 @@ export const HERRAMIENTAS: Herramienta[] = [
   herramienta({
     nombre: "explicar_inmueble",
     descripcion:
-      "Explica el puntaje de un inmueble: nivel, posición, los cuatro factores del modelo (amenaza, vulnerabilidad física, vulnerabilidad social y exposición, de 0 a 1), las variables que más aportan y la medida asignada con su regla.",
+      "Explica el puntaje de un inmueble: nivel, posición, los cuatro factores del modelo (amenaza, vulnerabilidad física, vulnerabilidad social y exposición, de 0 a 1), las variables que más aportan y la medida asignada con su regla. De las variables del hogar solo dice cuáles pesan, sin su valor: no trae cuántas personas viven allí ni ningún otro dato de ellas.",
     argumentos: z.object({ id_inmueble: texto }),
     esquema: { type: "object", properties: { id_inmueble: { type: "string", description: "Por ejemplo INM-00042" } }, required: ["id_inmueble"] },
     ejecutar: ({ id_inmueble }, c) => {
@@ -174,20 +192,8 @@ export const HERRAMIENTAS: Herramienta[] = [
         tipo_amenaza: inmueble.tipo_amenaza,
         factores: { amenaza: dosDecimales(resultado.A), vulnerabilidad_fisica: dosDecimales(resultado.Vf), vulnerabilidad_social: dosDecimales(resultado.Vs), exposicion: dosDecimales(resultado.E) },
         // Las razones van separadas por factor para que el modelo no atribuya una variable al factor que no es.
-        razones_por_factor: Object.fromEntries(
-          FACTORES.map(([factor, nombre]) => [
-            nombre,
-            resultado.contribuciones
-              .filter((c) => c.factor === factor && c.aporte > 0)
-              .sort((a, b) => b.aporte - a.aporte)
-              .slice(0, 3)
-              .map((c) => c.etiqueta),
-          ]),
-        ),
+        razones_por_factor: Object.fromEntries(FACTORES.map(([factor, nombre]) => [nombre, razonesDe(resultado, 3, factor)])),
         regla_de_la_medida: asignarMedida(inmueble, resultado)?.regla ?? null,
-        menores_5: inmueble.menores_5,
-        adultos_mayores: inmueble.adultos_mayores,
-        personas_discapacidad: inmueble.personas_discapacidad,
       };
     },
     resumir: (r) => `${r.id_inmueble}: riesgo ${r.nivel}, ${num(r.puntaje)} puntos`,

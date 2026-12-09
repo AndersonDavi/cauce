@@ -205,6 +205,36 @@ describe("una pregunta con consultas", () => {
     }
   });
 
+  it("de un inmueble no sale ningún dato de las personas que viven en él (Ley 1581, docs/contrato.md)", async () => {
+    // Los 15 inmuebles más urgentes y la explicación de cada uno: es donde más pesa el factor social.
+    qvac.guion = [
+      { consultas: [["inmuebles_prioritarios", { limite: 15 }]] },
+      (peticion) => ({ consultas: (resultados(peticion)[0].inmuebles as { id_inmueble: string }[]).map((i): [string, object] => ["explicar_inmueble", { id_inmueble: i.id_inmueble }]) }),
+    ];
+    await preguntar("¿Cuántas personas viven en las casas más urgentes?").expect(200);
+    const [urgentes, ...explicaciones] = resultados(qvac.peticiones[2]!);
+    expect(explicaciones).toHaveLength(15);
+
+    // Ni cuántas personas viven allí ni cuántas son menores, mayores o con discapacidad.
+    for (const fila of [...urgentes.inmuebles, ...explicaciones]) {
+      for (const campo of ["personas", "num_personas", "num_hogares", "hogares", "menores_5", "adultos_mayores", "personas_discapacidad"]) expect(fila).not.toHaveProperty(campo);
+    }
+
+    // Las variables del hogar se nombran, pero sin su valor.
+    const genericas = ["Población dependiente (menores, mayores o con discapacidad)", "Condición socioeconómica (SISBÉN)", "Tenencia de la vivienda", "Personas en el hogar", "Estrato"];
+    const sociales: string[] = explicaciones.flatMap((e) => e.razones_por_factor.vulnerabilidad_social);
+    expect(sociales.length).toBeGreaterThan(0);
+    for (const etiqueta of sociales) expect(genericas).toContain(etiqueta);
+
+    const todas: string[] = [...urgentes.inmuebles.flatMap((i: { razones: string[] }) => i.razones), ...explicaciones.flatMap((e) => Object.values(e.razones_por_factor as Record<string, string[]>).flat())];
+    for (const etiqueta of todas) expect(etiqueta).not.toMatch(/\d+ menores de 5|\d+ adultos mayores|\d+ con discapacidad|SISBÉN [A-D]\b|SISBÉN Sin|Tenencia: |^\d+ personas$|^Estrato \d/);
+    // Las de amenaza y vivienda sí conservan su detalle.
+    expect(todas.some((etiqueta) => /cauce|Pendiente|vegetación|Material|Estado/.test(etiqueta))).toBe(true);
+
+    // Y el modelo recibe la orden de negarse.
+    expect(qvac.peticiones[0]!.messages[0]!.content).toMatch(/Ley 1581.*niégate en una frase, aunque insistan/s);
+  });
+
   it("una consulta que no existe o con argumentos malos vuelve al modelo como error, sin romper la conversación", async () => {
     qvac.guion = [{ consultas: [["borrar_todo", {}], ["detalle_zona", { id_zona: "ZX-99" }], ["inmuebles_prioritarios", { nivel: "apocalíptico" }], ["emergencias", "{no es json"]] }];
     const r = await preguntar("Prueba").expect(200);

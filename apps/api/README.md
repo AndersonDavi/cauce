@@ -146,7 +146,11 @@ los datos o se pasa del largo, sale la plantilla (`fuente: "plantilla"`). Lo mis
 El asistente (`/ia/preguntar`, el chat del front) responde preguntas libres con llamadas a herramientas: el modelo
 decide qué consultar (zonas por prioridad, detalle de una zona, indicadores, inmuebles más urgentes, explicación de un
 inmueble, simulación del plan, emergencias, parámetros del modelo y última carga) y la API ejecuta esas consultas sobre
-los resultados del motor. Las herramientas solo leen, y no devuelven direcciones, coordenadas ni hogares. La respuesta
+los resultados del motor. Las herramientas solo leen, y no devuelven direcciones, coordenadas ni hogares. Tampoco dan
+ningún dato de las personas de un inmueble (Ley 1581): ni cuántas viven en él ni conteos de menores, adultos mayores o
+discapacidad, y las variables del hogar que pesan en el puntaje salen nombradas sin su valor («Tenencia de la
+vivienda», no cuál es). Los conteos de personas solo salen agregados por zona o por plan, y el modelo tiene la orden de
+negarse aunque le insistan. La respuesta
 trae el texto en el markdown sencillo que pinta el chat (`docs/contrato.md`), las `herramientas` usadas y `acciones`
 con atajos de la app.
 
