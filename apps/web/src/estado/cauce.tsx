@@ -1,8 +1,9 @@
 // Estado compartido de la app: sesión, datos, parámetros del modelo y del plan, filtros, selección, rol y tema.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { PARAMETROS_POR_DEFECTO, type ConjuntoDatos, type Inmueble, type NivelRiesgo, type ParametrosModelo, type ParametrosPlan, type ResultadoInmueble, type TipoAmenaza } from "@cauce/contrato";
+import { PARAMETROS_POR_DEFECTO, type ConjuntoDatos, type Inmueble, type NivelRiesgo, type ParametrosModelo, type ParametrosPlan, type ResultadoInmueble, type TipoAmenaza, type Usuario } from "@cauce/contrato";
 import { calcularIndicadores, EFECTOS_POR_DEFECTO, generarPlan, PARAMETROS_PLAN_POR_DEFECTO, reponderar, type ResultadoPlan } from "@cauce/motor";
+import { cargarPerfil } from "../api/perfil";
 import { cargarDatos, hogaresVigentesMock, MODO, puntuarMock, usarHogaresMock, type DatosApp, type VersionCarga } from "../api/cliente";
 
 export interface Filtros {
@@ -57,6 +58,9 @@ interface EstadoCauce {
   setTema: (t: Tema) => void;
   indicadores: ReturnType<typeof calcularIndicadores> | null;
   sesion: SesionLocal | null;
+  /** Perfil de quien inició sesión (nombre, correo, foto); null en la consulta pública o mientras carga. */
+  perfil: Usuario | null;
+  setPerfil: (u: Usuario) => void;
   iniciarSesion: (s: SesionLocal) => void;
   cerrarSesion: () => void;
   presupuesto: number;
@@ -101,6 +105,12 @@ export function CauceProvider({ children }: { children: ReactNode }) {
   const [sesion, setSesion] = useState<SesionLocal | null>(() => JSON.parse(localStorage.getItem("cauce.sesion") ?? "null") as SesionLocal | null);
   const [presupuesto, setPresupuesto] = useState(PARAMETROS_PLAN_POR_DEFECTO.presupuesto_cop);
   const [vistaMapa, setVistaMapa] = useState<VistaMapa>("antes");
+
+  const [perfil, setPerfil] = useState<Usuario | null>(null);
+  useEffect(() => {
+    if (!sesion || sesion.rol === "publico") return setPerfil(null);
+    cargarPerfil(sesion.usuario, sesion.rol).then(setPerfil, () => setPerfil(null));
+  }, [sesion]);
 
   const iniciarSesion = useCallback((s: SesionLocal) => {
     localStorage.setItem("cauce.sesion", JSON.stringify(s));
@@ -256,6 +266,8 @@ export function CauceProvider({ children }: { children: ReactNode }) {
     setTema,
     indicadores,
     sesion,
+    perfil,
+    setPerfil,
     iniciarSesion,
     cerrarSesion,
     presupuesto,
