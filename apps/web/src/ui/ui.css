@@ -162,16 +162,53 @@
   box-sizing: border-box;
   max-width: min(360px, calc(100vw - 16px));
   max-height: 280px;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   margin: 0;
-  padding: 4px;
-  list-style: none;
   border-radius: var(--radio-m);
   background: var(--elevada);
   border: 1px solid var(--borde);
   box-shadow: var(--sombra);
   animation: ui-lista-abrir var(--rapido) var(--curva);
   transform-origin: top;
+}
+/* Las opciones hacen scroll; el buscador queda fijo arriba. */
+.ui-lista__opciones {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+.ui-lista__buscar {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  flex: none;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--separador);
+  color: var(--apagado);
+}
+.ui-lista__buscar input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--texto);
+  font: inherit;
+  font-size: var(--texto-s);
+}
+.ui-lista__buscar input::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+.ui-lista__vacio {
+  padding: 10px;
+  font-size: var(--texto-s);
+  color: var(--apagado);
 }
 .ui-lista--arriba {
   transform-origin: bottom;
