@@ -67,6 +67,12 @@ export const IconoPanel = () => (
   </Icono>
 );
 
+export const IconoFiltro = () => (
+  <Icono width="18" height="18">
+    <path d="M3 5h18l-7 8.5V19l-4 2v-7.5Z" />
+  </Icono>
+);
+
 export const IconoMas = () => (
   <Icono>
     <circle cx="5" cy="12" r="1.4" fill="currentColor" />

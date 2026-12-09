@@ -16,6 +16,7 @@ import {
   IconoSistema,
   IconoSol,
   Leyenda,
+  IconoFiltro,
   IconoPanel,
   Marca,
   MenuUsuario,
@@ -159,7 +160,7 @@ function Territorio({ publico }: { publico: boolean }) {
         <div className="mapa__controles">
           {!abierto && (
             <Boton variante="secundario" tamano="s" onClick={() => plegar(true)}>
-              <IconoPanel /> {publico ? "Zonas" : "Filtros y lista"}
+              {publico ? <IconoPanel /> : <IconoFiltro />} {publico ? "Zonas" : "Filtros y lista"}
             </Boton>
           )}
           <Segmentado<ModoMapa>

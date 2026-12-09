@@ -52,7 +52,7 @@ export function Prioridad() {
     let espera: ReturnType<typeof setTimeout> | undefined;
     const io = new IntersectionObserver((e) => {
       clearTimeout(espera);
-      if (e[0]?.isIntersecting) espera = setTimeout(() => setMostrar((m) => m + PAGINA), 600);
+      if (e[0]?.isIntersecting) espera = setTimeout(() => setMostrar((m) => m + PAGINA), 150);
     });
     io.observe(el);
     return () => {
