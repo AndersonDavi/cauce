@@ -48,7 +48,7 @@ El token va en `Authorization: Bearer <token>` y dura 8 horas.
 | Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` |
 | Modelo | `GET` y `PUT /modelo/parametros`, `GET /resultados`, `GET /resultados.csv`, `GET /indicadores` |
 | Pública | `GET /publico/zonas`, `GET /publico/zonas.geojson` (sin sesión, solo agregados por zona) |
-| IA | `POST /ia/redactar` (`tipo`: `zona`, `ficha_familia` o `mensaje`; `id`; `canal` opcional) |
+| IA | `POST /ia/redactar` (`tipo`: `zona`, `ficha_familia` o `mensaje`; `id`; `canal` opcional), `POST /ia/chat` (`mensajes`: la conversación) |
 
 Quién puede usar cada ruta no se decide aquí: lo dice `RUTAS` en `@cauce/contrato`. Un guardia global lo lee; una ruta
 que no está en el contrato queda solo para funcionarios, salvo que se marque con `@Publica()`.
@@ -67,7 +67,7 @@ src/uploads/             cargas por conjunto, versiones y reporte de calidad
 src/model/               puntajes, niveles e indicadores con @cauce/motor
 src/data/                zonas, inmuebles, eventos y costos vigentes
 src/public/              vista pública agregada
-src/ai/                  redacción con QVAC: hechos del motor, cliente del servidor, revisión y plantillas
+src/ai/                  QVAC: redacción (hechos del motor, plantillas) y asistente (herramientas de consulta), con revisión de cifras
 src/health/              estado de la API
 src/common/              formato de errores
 test/                    tests con Vitest y supertest (test/ayudas.ts arma una API con sesión por rol)
@@ -125,3 +125,15 @@ Sin `QVAC_URL`, la API responde con plantillas.
 El modelo solo pone en palabras lo que ya calculó el motor. Recibe una lista corta de hechos, sin identificadores,
 direcciones ni teléfonos de los hogares, y su texto se revisa antes de mostrarlo: si trae una cifra que no estaba en
 los datos o se pasa del largo, sale la plantilla (`fuente: "plantilla"`). Lo mismo si el servidor está ocupado.
+
+El asistente (`/ia/chat`) responde preguntas libres con llamadas a herramientas: el modelo decide qué consultar
+(zonas por prioridad, detalle de una zona, indicadores, inmuebles más urgentes, explicación de un inmueble, simulación
+del plan y emergencias) y la API ejecuta esas consultas sobre los resultados del motor. Las herramientas solo leen, y
+no devuelven direcciones, coordenadas ni hogares. Si la respuesta trae una cifra que no salió de las consultas se le
+pide al modelo que la corrija; si insiste, sale con `cifras_verificadas: false`. Cada pregunta admite hasta 5 rondas
+con el modelo. Sin QVAC responde 503.
+
+```bash
+curl -X POST http://127.0.0.1:8787/api/v1/ia/chat -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"mensajes":[{"rol":"usuario","texto":"¿Cuántos inmuebles críticos bajarían de nivel si se ejecuta el plan?"}]}'
+```

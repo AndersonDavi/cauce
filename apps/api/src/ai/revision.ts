@@ -24,6 +24,24 @@ function limpiar(crudo: string): string {
     .trim();
 }
 
+/** Limpieza para el chat: quita negritas y títulos, pero deja los saltos de línea y las listas con guion. */
+export function limpiarChat(crudo: string): string {
+  return crudo
+    .replace(/\*\*|__|`/g, "")
+    .replace(/^\s*#+\s+/gm, "")
+    .replace(/^\s*[*•]\s+/gm, "- ")
+    .replace(/[ \t]+/g, " ")
+    .replace(/ ?\n ?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** Cifras de `texto` que no aparecen en ninguna de las `fuentes`. */
+export function cifrasAjenas(texto: string, fuentes: string[]): number[] {
+  const permitidas = new Set(fuentes.flatMap(cifrasDe));
+  return [...new Set(cifrasDe(texto).filter((cifra) => !permitidas.has(cifra)))];
+}
+
 /** El texto listo para mostrar, o el motivo por el que no se puede usar (para el log: nunca incluye el texto). */
 export function revisar(crudo: string, encargo: Encargo): { texto: string } | { rechazo: string } {
   const texto = limpiar(crudo);

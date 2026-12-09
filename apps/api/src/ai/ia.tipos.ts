@@ -90,10 +90,13 @@ export interface Encargo {
 export interface TiemposQvac {
   limiteMs: number;
   intentos: number;
+  /** Intentos por ronda del asistente. Insiste más que la redacción porque no tiene plantilla a la que caer. */
+  intentosChat?: number;
+  /** Espera antes de reintentar; crece con cada intento. */
   esperaMs: number;
 }
 
-export const TIEMPOS_POR_DEFECTO: TiemposQvac = { limiteMs: 15_000, intentos: 2, esperaMs: 1_500 };
+export const TIEMPOS_POR_DEFECTO: TiemposQvac = { limiteMs: 15_000, intentos: 2, intentosChat: 4, esperaMs: 1_500 };
 
 /**
  * Tokens de salida. Se pide al modelo que no razone (`reasoning_effort: "none"`): razonando gastaba miles de tokens y
