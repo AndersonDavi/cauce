@@ -5,11 +5,14 @@
   grid-template-columns: auto 1fr;
   height: 100%;
 }
-/* Con el asistente abierto en escritorio ancho, su panel es una tercera columna (riel · vista · asistente). */
-@media (min-width: 1100px) {
-  html[data-asistente="abierto"] .app {
-    grid-template-columns: auto minmax(0, 1fr) 400px;
-  }
+/* Las vistas con formularios y listas se adaptan al ancho de su contenedor (no al de la ventana): el panel del asistente,
+   el riel o un iframe le quitan espacio sin que la ventana cambie. */
+.ui-pagina {
+  container: pagina / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
 }
 .app__vista {
   display: grid;
@@ -104,11 +107,25 @@
   /* Las reglas de espacio dependen del ancho del mapa, no de la ventana: el panel lateral le quita espacio. */
   container: mapa / inline-size;
 }
+/* Con el chat del asistente abierto (flota a la derecha), la ficha y los controles del mapa se corren a su izquierda
+   para que no queden debajo. Solo en pantallas anchas (≥1280 px): en las angostas no caben los dos, y al abrir una ficha el
+   chat se cierra solo (ver Asistente.tsx). */
+@media (min-width: 1280px) {
+  .app:has(> .ui-asistente) {
+    --chat: calc(min(400px, 100vw - 24px) + var(--esp-3));
+  }
+}
+/* Con el mouse sobre la ficha del inmueble, el botón del asistente se vuelve tenue para dejar leer lo que tapa; vuelve a
+   la normalidad al pasarle el mouse encima (sigue funcionando igual). */
+.app:has(.detalle:hover) > .ui-asistente__boton:not(:hover, [aria-expanded="true"]) {
+  opacity: 0.2;
+}
 .mapa .maplibregl-ctrl-top-right {
   transition: transform var(--medio) ease;
+  transform: translateX(calc(-1 * var(--chat, 0px)));
 }
 .mapa:has(.detalle) .maplibregl-ctrl-top-right {
-  transform: translateX(calc(-360px - var(--esp-3)));
+  transform: translateX(calc(-360px - var(--esp-3) - var(--chat, 0px)));
 }
 /* Con la ficha de un inmueble abierta, las leyendas sobran y se encimarían con ella. */
 .mapa:has(.detalle) .mapa__leyendas {
@@ -116,13 +133,15 @@
 }
 @container mapa (max-width: 760px) {
   .detalle {
+    top: 64px;
     left: var(--esp-3);
-    right: 56px;
+    right: calc(56px + var(--chat, 0px));
     width: auto;
+    max-height: calc(100% - 64px - var(--esp-4));
   }
   /* Mapa angosto: la ficha va a lo ancho y el zoom se queda en su sitio, a su derecha. */
   .mapa:has(.detalle) .maplibregl-ctrl-top-right {
-    transform: none;
+    transform: translateX(calc(-1 * var(--chat, 0px)));
   }
   .mapa__leyendas {
     left: var(--esp-3);
@@ -311,11 +330,15 @@
    está abierta, los botones de zoom se corren a su izquierda para no quedar debajo ni pegados. */
 .detalle {
   position: absolute;
-  top: 64px;
-  right: var(--esp-3);
+  /* Pegada arriba: los controles del mapa se corren a su izquierda, así que no deja un hueco vacío encima. */
+  top: var(--esp-3);
+  right: calc(var(--esp-3) + var(--chat, 0px));
+  transition: right var(--medio) var(--curva);
   z-index: 3;
   width: 360px;
-  max-height: calc(100% - 64px - var(--esp-4));
+  /* A todo el alto: el botón redondo del asistente queda encima de su esquina y se vuelve tenue mientras el mouse está
+     sobre la ficha (ver más abajo). */
+  max-height: calc(100% - 2 * var(--esp-3));
   overflow-y: auto;
   padding: var(--esp-4);
   border-radius: var(--radio-l);
@@ -325,6 +348,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--esp-3);
+}
+/* La ficha hace scroll: sus partes no se encogen (el botón "Ficha para la familia" quedaba aplastado). */
+.detalle > * {
+  flex-shrink: 0;
 }
 .detalle__cabecera {
   display: flex;
@@ -852,7 +879,8 @@
 }
 .carga__cifras {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Las cifras se reparten según el ancho de SU columna: las que no caben pasan a la fila de abajo. */
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
   gap: var(--esp-2);
 }
 .carga__diferencia {
@@ -937,7 +965,7 @@
   font-size: var(--texto-xs);
   color: var(--apagado);
 }
-@media (max-width: 900px) {
+@container pagina (max-width: 820px) {
   .carga {
     grid-template-columns: minmax(0, 1fr);
     padding: var(--esp-3);
@@ -956,10 +984,7 @@
   .carga__hallazgo-cabecera {
     flex-wrap: wrap;
   }
-  .carga__cifras {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
 .carga__botones {
   display: flex;
   gap: var(--esp-2);
@@ -1030,7 +1055,7 @@
   display: flex;
   justify-content: flex-end;
 }
-@media (max-width: 900px) {
+@container pagina (max-width: 820px) {
   .perfil {
     grid-template-columns: minmax(0, 1fr);
     padding: var(--esp-3);

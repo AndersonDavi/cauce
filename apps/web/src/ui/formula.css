@@ -1,6 +1,6 @@
 /* Matemáticas (ver formula.tsx). Los estilos de KaTeX vienen de katex/dist/katex.min.css. */
 .ui-latex {
-  font-size: 1.05em;
+  font-size: 1em;
 }
 .ui-latex--bloque {
   margin: 10px 0;

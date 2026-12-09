@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { PARAMETROS_POR_DEFECTO, type ConjuntoDatos, type Inmueble, type NivelRiesgo, type ParametrosModelo, type ParametrosPlan, type ResultadoInmueble, type TipoAmenaza, type Usuario } from "@cauce/contrato";
 import { calcularIndicadores, EFECTOS_POR_DEFECTO, generarPlan, PARAMETROS_PLAN_POR_DEFECTO, reponderar, type ResultadoPlan } from "@cauce/motor";
 import { cargarPerfil } from "../api/perfil";
-import { cargarDatos, hogaresVigentesMock, MODO, puntuarMock, usarHogaresMock, type DatosApp, type VersionCarga } from "../api/cliente";
+import { cargarDatos, hogaresVigentesMock, MODO, puntuarMock, usarHogaresMock, vigilarSesion, type DatosApp, type VersionCarga } from "../api/cliente";
 
 export interface Filtros {
   localidad: string;
@@ -119,14 +119,28 @@ export function CauceProvider({ children }: { children: ReactNode }) {
   }, []);
   const cerrarSesion = useCallback(() => {
     localStorage.removeItem("cauce.sesion");
+    localStorage.removeItem("cauce.token");
     setSesion(null);
     setSeleccion(null);
   }, []);
+  // Con la API: si la sesión vence (o la API se reinicia), de vuelta al ingreso con un aviso.
+  useEffect(
+    () =>
+      vigilarSesion(() => {
+        sessionStorage.setItem("cauce.sesion-vencida", "1");
+        cerrarSesion();
+      }),
+    [cerrarSesion],
+  );
 
   const [historial, setHistorial] = useState<VersionCarga[]>([]);
   const [vigentes, setVigentes] = useState<Record<ConjuntoDatos, string>>({ inmuebles: "", hogares: "", zonas: "", eventos: "", costos: "" });
 
+  // Con la API los datos piden sesión: se cargan (o se vuelven a cargar) cuando alguien ingresa. Con los de ejemplo, una vez.
+  const llaveDatos = MODO === "real" ? (sesion?.usuario ?? null) : "mock";
   useEffect(() => {
+    if (llaveDatos === null || (MODO === "real" && sesion?.rol === "publico")) return;
+    setError(null);
     cargarDatos().then(
       (d) => {
         setDatos(d);
@@ -168,7 +182,8 @@ export function CauceProvider({ children }: { children: ReactNode }) {
       },
       (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
     );
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [llaveDatos]);
 
   const mismaVersion = (a: VersionCarga, b: VersionCarga) => a.conjunto === b.conjunto && a.carga.id_carga === b.carga.id_carga;
   const agregarVersion = useCallback((v: VersionCarga) => setHistorial((h) => [v, ...h.filter((o) => !mismaVersion(o, v))]), []);

@@ -34,5 +34,6 @@ export function useContextoFicha(): { listo: boolean; mock?: ContextoFichaMock }
         : undefined,
     [datos, resultadoPorId, simulacion],
   );
-  return MODO === "real" ? { listo: true } : { listo: !!mock, mock };
+  // Con la API, los datos cargados sirven de respaldo mientras la API no tenga /fichas (ver api/ficha.ts).
+  return MODO === "real" ? { listo: true, mock } : { listo: !!mock, mock };
 }

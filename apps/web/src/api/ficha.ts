@@ -28,26 +28,13 @@ async function errorDe(r: Response, accion: string): Promise<Error> {
   return new Error(cuerpo?.error ?? `${r.status} al ${accion}`);
 }
 
-/** Crea (o recupera) el código público de la ficha de una vivienda. */
-export async function crearFicha(id_inmueble: string, mock?: ContextoFichaMock): Promise<{ codigo: string }> {
-  if (MODO === "real") {
-    const r = await pedir(`${PREFIJO_API}/fichas`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id_inmueble }) });
-    if (!r.ok) throw await errorDe(r, "crear la ficha");
-    return (await r.json()) as { codigo: string };
-  }
+/** En el navegador (modo mock, o con la API mientras no tenga /fichas): el código sale del id del inmueble. */
+function crearLocal(id_inmueble: string, mock?: ContextoFichaMock): { codigo: string } {
   if (!mock?.inmuebles.some((i) => i.id_inmueble === id_inmueble)) throw new Error("No encontramos esa vivienda para crear su ficha.");
   return { codigo: codigoDeInmueble(id_inmueble) };
 }
 
-/** Lee una ficha por su código. Devuelve null si el código no existe. */
-export async function leerFicha(codigo: string, mock?: ContextoFichaMock): Promise<FichaFamilia | null> {
-  if (MODO === "real") {
-    const r = await pedir(`${PREFIJO_API}/fichas/${encodeURIComponent(codigo)}`);
-    if (r.status === 404) return null;
-    if (!r.ok) throw await errorDe(r, "leer la ficha");
-    return (await r.json()) as FichaFamilia;
-  }
-  if (!mock) throw new Error("Los datos todavía no están listos.");
+function leerLocal(codigo: string, mock: ContextoFichaMock): FichaFamilia | null {
   const buscado = normalizarCodigo(codigo);
   const inmueble = mock.inmuebles.find((i) => codigoDeInmueble(i.id_inmueble) === buscado);
   const resultado = inmueble && mock.resultadoPorId.get(inmueble.id_inmueble);
@@ -59,6 +46,33 @@ export async function leerFicha(codigo: string, mock?: ContextoFichaMock): Promi
     medida: medidaDelPlan(mock.planZonas, inmueble.id_inmueble),
     actualizado: mock.actualizado,
   });
+}
+
+/**
+ * Crea (o recupera) el código público de la ficha de una vivienda. Con la API, si todavía no tiene /fichas (404), la
+ * ficha se arma en el navegador con los datos ya cargados: no lleva nada del hogar, así que no hace falta el servidor.
+ */
+export async function crearFicha(id_inmueble: string, mock?: ContextoFichaMock): Promise<{ codigo: string }> {
+  if (MODO === "real") {
+    const r = await pedir(`${PREFIJO_API}/fichas`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id_inmueble }) });
+    if (r.status === 404 && mock) return crearLocal(id_inmueble, mock);
+    if (!r.ok) throw await errorDe(r, "crear la ficha");
+    return (await r.json()) as { codigo: string };
+  }
+  return crearLocal(id_inmueble, mock);
+}
+
+/** Lee una ficha por su código. Devuelve null si el código no existe. */
+export async function leerFicha(codigo: string, mock?: ContextoFichaMock): Promise<FichaFamilia | null> {
+  if (MODO === "real") {
+    const r = await pedir(`${PREFIJO_API}/fichas/${encodeURIComponent(codigo)}`);
+    // 404: el código no existe o la API todavía no tiene la ruta; con los datos cargados, se intenta armarla aquí.
+    if (r.status === 404) return mock ? leerLocal(codigo, mock) : null;
+    if (!r.ok) throw await errorDe(r, "leer la ficha");
+    return (await r.json()) as FichaFamilia;
+  }
+  if (!mock) throw new Error("Los datos todavía no están listos.");
+  return leerLocal(codigo, mock);
 }
 
 /** Enlace público de una ficha: funciona en cualquier dispositivo sin cuenta. */

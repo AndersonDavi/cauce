@@ -52,6 +52,12 @@ resultados oficiales de cada carga; el front, para simular en vivo cuando se mue
 La IA (`/ia/redactar`) solo redacta a partir de números ya calculados. Si QVAC no responde, devuelve una plantilla
 (`fuente: "plantilla"`).
 
+**Datos de personas: el asistente no los da.** Ni `/ia/preguntar` ni sus herramientas devuelven datos de un hogar o de las
+personas de un inmueble o dirección (conteos de menores, adultos mayores, discapacidad, SISBÉN, tenencia, teléfonos,
+nombres). Solo cifras agregadas por zona o por plan, y qué factores suben el puntaje de un inmueble, sin conteos. El prompt de
+sistema de QVAC debe decir esto y negarse a responderlo aunque el funcionario insista; las herramientas del motor que
+use no deben exponer esos campos por inmueble. La ficha del mapa tampoco los muestra: solo el aporte de cada variable.
+
 El asistente (`/ia/preguntar`) devuelve `texto` en markdown sencillo, que el chat pinta así: **negrita**, listas con
 `- ` o `1. `, fórmulas LaTeX en bloque entre `$$…$$` o `\[…\]` (pueden ocupar varias líneas) y en línea entre `$…$`
 o `\(…\)`; también admite química con `\ce{…}`. El prompt de sistema de QVAC debe pedirle escribir las fórmulas

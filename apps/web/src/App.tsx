@@ -16,7 +16,10 @@ import {
   IconoSistema,
   IconoSol,
   Leyenda,
+  MenuOpciones,
+  IconoFiltro,
   IconoPanel,
+  IconoRelieve,
   Marca,
   MenuUsuario,
   numero,
@@ -26,7 +29,7 @@ import {
 import { useCauce } from "./estado/cauce";
 import { useRuta, type Ruta } from "./estado/ruta";
 import { MODO } from "./api/cliente";
-import { Mapa, type ModoMapa } from "./mapa/Mapa";
+import { ALTURAS, CAPAS_POR_DEFECTO, Mapa, TODAS_LAS_CAPAS, type CapasMapa, type ModoMapa } from "./mapa/Mapa";
 import { Prioridad } from "./vistas/Prioridad";
 import { Detalle } from "./vistas/Detalle";
 import { Perfil } from "./vistas/Perfil";
@@ -87,6 +90,18 @@ function Territorio({ publico }: { publico: boolean }) {
   const [modo, setModo] = useState<ModoMapa>(() => (localStorage.getItem("cauce.modoMapa") as ModoMapa | null) ?? "plano");
   const [abierto, setAbierto] = useState(() => localStorage.getItem("cauce.panel") !== "cerrado");
   const [animar, setAnimar] = useState(() => localStorage.getItem("cauce.animar") !== "no");
+  // Capas visibles: al entrar, todo menos relieve y edificios; lo que se cambie se recuerda entre visitas.
+  const [capas, setCapasEstado] = useState<CapasMapa>(() => {
+    try {
+      return { ...CAPAS_POR_DEFECTO, ...(JSON.parse(localStorage.getItem("cauce.capas") ?? "{}") as Partial<CapasMapa>) };
+    } catch {
+      return CAPAS_POR_DEFECTO;
+    }
+  });
+  const setCapas = (c: CapasMapa) => {
+    localStorage.setItem("cauce.capas", JSON.stringify(c));
+    setCapasEstado(c);
+  };
   const conPlan = !publico && c.vistaMapa === "despues";
   const { localidad, barrio, id_zona } = c.filtros;
   const seleccionZona = useMemo(() => ({ localidad, barrio, id_zona }), [localidad, barrio, id_zona]);
@@ -149,6 +164,7 @@ function Territorio({ publico }: { publico: boolean }) {
             tema={c.tema}
             modo={modo}
             animar={animar}
+            capas={capas}
             seleccionZona={seleccionZona}
             encuadre={c.filtros.id_zona || null}
             soloZonas={publico}
@@ -159,7 +175,7 @@ function Territorio({ publico }: { publico: boolean }) {
         <div className="mapa__controles">
           {!abierto && (
             <Boton variante="secundario" tamano="s" onClick={() => plegar(true)}>
-              <IconoPanel /> {publico ? "Zonas" : "Filtros y lista"}
+              {publico ? <IconoPanel /> : <IconoFiltro />} {publico ? "Zonas" : "Filtros y lista"}
             </Boton>
           )}
           <Segmentado<ModoMapa>
@@ -170,6 +186,26 @@ function Territorio({ publico }: { publico: boolean }) {
               { valor: "plano", etiqueta: "Plano" },
               { valor: "3d", etiqueta: "3D" },
               { valor: "satelite", etiqueta: "Satélite" },
+            ]}
+          />
+          <MenuOpciones
+            etiqueta="Capas"
+            icono={<IconoRelieve />}
+            titulo="Qué se ve en el mapa"
+            opciones={[
+              { id: "relieve", etiqueta: "Relieve (altura del terreno)", activa: capas.relieve },
+              { id: "edificios", etiqueta: "Edificios", activa: capas.edificios },
+              ...(!publico ? [{ id: "calor", etiqueta: "Mapa de calor del riesgo", activa: capas.calor }] : []),
+              { id: "zonas", etiqueta: "Zonas de amenaza", activa: capas.zonas },
+              { id: "cauces", etiqueta: "Cauces", activa: capas.cauces },
+              { id: "nombres", etiqueta: "Nombres de las zonas", activa: capas.nombres },
+            ]}
+            onCambio={(id, activa) => setCapas({ ...capas, [id]: activa })}
+            atajos={[
+              ...(!publico
+                ? [{ etiqueta: "Solo inmuebles", onClick: () => setCapas({ zonas: false, calor: false, cauces: false, nombres: false, relieve: false, edificios: false }) }]
+                : []),
+              { etiqueta: "Mostrar todo", onClick: () => setCapas(TODAS_LAS_CAPAS) },
             ]}
           />
           {modo === "3d" && (
@@ -191,16 +227,21 @@ function Territorio({ publico }: { publico: boolean }) {
           )}
         </div>
         <div className="mapa__leyendas">
+          {capas.relieve && (
+            <Leyenda titulo="Altura" filas={ALTURAS.slice(0, 5).map((a, i) => ({ color: a.color, etiqueta: i === 4 ? `${a.m} m o más` : `${a.m} m`, forma: "area" as const }))} />
+          )}
           {!publico && <Leyenda titulo="Riesgo" filas={(["critico", "alto", "medio", "bajo"] as const).map((n) => ({ color: COLOR_NIVEL[n], etiqueta: ETIQUETA_NIVEL[n] }))} />}
-          <Leyenda
-            titulo="Amenaza"
+          {(capas.zonas || capas.cauces) && (
+            <Leyenda
+              titulo="Amenaza"
             filas={[
               { color: COLOR_AMENAZA.inundacion, etiqueta: "Inundación", icono: <IconoAmenaza tipo="inundacion" tamano={16} /> },
               { color: COLOR_AMENAZA.deslizamiento, etiqueta: "Deslizamiento", icono: <IconoAmenaza tipo="deslizamiento" tamano={16} /> },
               { color: COLOR_AMENAZA.incendio_forestal, etiqueta: "Incendio", icono: <IconoAmenaza tipo="incendio_forestal" tamano={16} /> },
               { color: COLOR_AMENAZA.inundacion, etiqueta: "Cauce", forma: "linea" },
-            ]}
-          />
+              ]}
+            />
+          )}
         </div>
         {conPlan && (
           <button className="mapa__aviso" onClick={() => c.setVistaMapa("antes")}>
@@ -273,11 +314,17 @@ export function App() {
         {vista === "sistema" ? (
           <SistemaDiseno />
         ) : vista === "perfil" ? (
-          <Perfil />
+          <div className="ui-pagina">
+            <Perfil />
+          </div>
         ) : vista === "cargas" ? (
-          <Cargas />
+          <div className="ui-pagina">
+            <Cargas />
+          </div>
         ) : vista === "avisos" ? (
-          <Avisos />
+          <div className="ui-pagina">
+            <Avisos />
+          </div>
         ) : (
           <Territorio publico={vista === "publico"} />
         )}

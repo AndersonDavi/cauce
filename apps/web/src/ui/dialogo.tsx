@@ -3,7 +3,7 @@
 
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Boton } from "./componentes";
+import { BotonCerrar } from "./componentes";
 
 const ENFOCABLES = 'a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
@@ -59,9 +59,7 @@ export function Dialogo({ abierto, onCerrar, titulo, children, imprimible, ancho
           <h2 id={idTitulo} className="ui-dialogo__titulo">
             {titulo}
           </h2>
-          <Boton variante="fantasma" tamano="s" onClick={onCerrar} aria-label="Cerrar">
-            ✕
-          </Boton>
+          <BotonCerrar onClick={onCerrar} />
         </header>
         <div className="ui-dialogo__cuerpo">{children}</div>
       </div>
