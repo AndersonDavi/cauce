@@ -2,21 +2,13 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from "@nestjs/common";
 import type { Carga, ConjuntoDatos, DiferenciaCargas, Hallazgo } from "@cauce/contrato";
-import { ALMACEN, type Almacen, type DatosVersion, type Version } from "../almacen/almacen.js";
+import { ALMACEN, type Almacen, type Version } from "../almacen/almacen.js";
 import { ErrorApi } from "../comun/errores.filter.js";
 import { CONFIG, type Config } from "../config.js";
-import { type ArchivoSubido, extensionDe, leerFilas, leerTexto } from "../limpieza/archivo.js";
+import { extensionDe, leerFilas, leerTexto } from "../limpieza/archivo.js";
+import type { ArchivoSubido } from "../limpieza/archivo.tipos.js";
+import type { Limpia, ModoCarga } from "./cargas.tipos.js";
 import { CLAVE, diferenciaCargas, fusionarPor, limpiarCostos, limpiarEventos, limpiarHogares, limpiarInmuebles, limpiarZonas } from "../limpieza/referencia.js";
-
-export const CONJUNTOS = ["inmuebles", "hogares", "zonas", "eventos", "costos"] as const satisfies readonly ConjuntoDatos[];
-
-/**
- * Cómo se toma un archivo:
- * - "completo": es el conjunto entero; lo que no venga queda retirado.
- * - "cambios": solo registros nuevos o corregidos; se mezclan con la versión vigente y no se retira ninguno.
- */
-export const MODOS = ["completo", "cambios"] as const;
-export type ModoCarga = (typeof MODOS)[number];
 
 /** Sample del reto en el orden en que se puede cargar: los inmuebles necesitan zonas y los hogares, inmuebles. */
 const CARGA_INICIAL: [ConjuntoDatos, string][] = [
@@ -26,14 +18,6 @@ const CARGA_INICIAL: [ConjuntoDatos, string][] = [
   ["eventos", "eventos_historicos.csv"],
   ["costos", "costos_referencia.csv"],
 ];
-
-interface Limpia {
-  version: DatosVersion;
-  hallazgos: Hallazgo[];
-  filasLeidas: number;
-  validos: number;
-  columnasFaltantes: string[];
-}
 
 @Injectable()
 export class CargasService implements OnApplicationBootstrap {

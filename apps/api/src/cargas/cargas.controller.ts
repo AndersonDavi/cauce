@@ -1,18 +1,15 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
-import { ApiBody, ApiConsumes, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import { z } from "zod";
+import type { Usuario } from "@cauce/contrato";
 import { ErrorApi } from "../comun/errores.filter.js";
-import { CargasService, CONJUNTOS, MODOS } from "./cargas.service.js";
+import { UsuarioActual } from "../sesion/sesion.guard.js";
+import { CargasService } from "./cargas.service.js";
+import { type ArchivoMultipart, CONJUNTOS, MODOS } from "./cargas.tipos.js";
 
 /** Un poco menos que el límite de nginx (infra/nginx.conf), que cuenta el formulario entero. */
 const TAMANO_MAXIMO = 20 * 1024 * 1024;
-
-/** Lo que entrega multer del archivo subido. */
-interface ArchivoMultipart {
-  originalname: string;
-  buffer: Buffer;
-}
 
 /**
  * multer entrega el nombre leído como latin1, pero los navegadores lo mandan en UTF-8 ("año.csv" llega como "aÃ±o.csv").
@@ -29,10 +26,9 @@ const CuerpoCarga = z.object({
   modo: z.enum(MODOS).default("completo"),
 });
 
-// Pendiente del issue 3: el usuario saldrá de la sesión y subir quedará para admin_datos y planeacion.
-const USUARIO_SIN_SESION = "demo";
-
+// Quién puede cada ruta lo decide el contrato (RUTAS): suben admin_datos y planeacion; consultan los funcionarios.
 @ApiTags("Cargas")
+@ApiBearerAuth()
 @Controller("cargas")
 export class CargasController {
   constructor(@Inject(CargasService) private readonly cargas: CargasService) {}
@@ -53,11 +49,11 @@ export class CargasController {
       },
     },
   })
-  subir(@UploadedFile() archivo: ArchivoMultipart | undefined, @Body() cuerpo: unknown) {
+  subir(@UploadedFile() archivo: ArchivoMultipart | undefined, @Body() cuerpo: unknown, @UsuarioActual() usuario: Usuario) {
     if (!archivo) throw new ErrorApi(400, "Falta el archivo (campo «archivo»)");
     const datos = CuerpoCarga.safeParse(cuerpo ?? {});
     if (!datos.success) throw new ErrorApi(400, `El conjunto debe ser ${CONJUNTOS.join(", ")} y el modo, ${MODOS.join(" o ")}`);
-    return this.cargas.subir({ nombre: nombreDe(archivo), contenido: archivo.buffer }, datos.data.conjunto, datos.data.modo, USUARIO_SIN_SESION);
+    return this.cargas.subir({ nombre: nombreDe(archivo), contenido: archivo.buffer }, datos.data.conjunto, datos.data.modo, usuario.nombre);
   }
 
   @Get()

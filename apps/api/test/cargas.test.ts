@@ -1,18 +1,16 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { INestApplication } from "@nestjs/common";
 import ExcelJS from "exceljs";
-import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Carga, DiferenciaCargas, TipoHallazgo } from "@cauce/contrato";
-import { crearApp } from "../src/app.js";
-import { leerConfig } from "../src/config.js";
+import { crearPrueba, type Prueba } from "./ayudas.js";
 
 const SAMPLE = join(import.meta.dirname, "..", "..", "..", "data", "sample");
 const sample = (nombre: string) => readFileSync(join(SAMPLE, nombre));
 
-let app: INestApplication;
-const api = () => request(app.getHttpServer());
+let prueba: Prueba;
+// Planeación puede subir y consultar cargas.
+const api = () => prueba.como("planeacion");
 const subir = (contenido: Buffer | string, nombre: string, campos: Record<string, string> = {}) => {
   const r = api().post("/api/v1/cargas").attach("archivo", Buffer.from(contenido), nombre);
   for (const [k, v] of Object.entries(campos)) r.field(k, v);
@@ -21,10 +19,9 @@ const subir = (contenido: Buffer | string, nombre: string, campos: Record<string
 const cantidad = (carga: Carga, tipo: TipoHallazgo) => carga.reporte.hallazgos.find((h) => h.tipo === tipo)?.cantidad ?? 0;
 
 beforeAll(async () => {
-  app = await crearApp(leerConfig({ ALMACEN: "memoria" }), { silenciosa: true });
-  await app.init();
+  prueba = await crearPrueba();
 });
-afterAll(() => app.close());
+afterAll(() => prueba.app.close());
 
 describe("carga inicial del sample", () => {
   let cargas: Carga[];
@@ -69,7 +66,7 @@ describe("subir una carga", () => {
 
   it("el mismo archivo completo no cambia nada frente a la versión vigente", async () => {
     const nueva: Carga = (await subir(csv, "inmuebles.csv", { conjunto: "inmuebles", modo: "completo" }).expect(201)).body;
-    expect(nueva).toMatchObject({ conjunto: "inmuebles", estado: "lista", registros: 910, usuario: "demo" });
+    expect(nueva).toMatchObject({ conjunto: "inmuebles", estado: "lista", registros: 910, usuario: "Planeación (demo)" });
     const d: DiferenciaCargas = (await api().get("/api/v1/cargas/diferencia").query({ desde: "carga-002", hasta: nueva.id_carga }).expect(200)).body;
     expect([d.inmuebles_nuevos, d.inmuebles_retirados, d.inmuebles_cambiados, d.construcciones_nuevas]).toEqual([[], [], [], []]);
   });

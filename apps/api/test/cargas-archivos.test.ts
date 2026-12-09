@@ -2,14 +2,11 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { INestApplication } from "@nestjs/common";
 import ExcelJS from "exceljs";
-import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Carga } from "@cauce/contrato";
-import { crearApp } from "../src/app.js";
-import { leerConfig } from "../src/config.js";
 import { leerFilas, leerTexto } from "../src/limpieza/archivo.js";
+import { crearPrueba, type Prueba } from "./ayudas.js";
 
 const SAMPLE = join(import.meta.dirname, "..", "..", "..", "data", "sample");
 const sample = (nombre: string) => readFileSync(join(SAMPLE, nombre));
@@ -51,18 +48,17 @@ describe("lectura de archivos", () => {
 });
 
 describe("cargas con archivos difíciles", () => {
-  let app: INestApplication;
+  let prueba: Prueba;
   const subir = (contenido: Buffer | string, nombre: string, campos: Record<string, string>, campo = "archivo") => {
-    const r = request(app.getHttpServer()).post("/api/v1/cargas").attach(campo, Buffer.from(contenido), nombre);
+    const r = prueba.como("admin_datos").post("/api/v1/cargas").attach(campo, Buffer.from(contenido), nombre);
     for (const [k, v] of Object.entries(campos)) r.field(k, v);
     return r;
   };
 
   beforeAll(async () => {
-    app = await crearApp(leerConfig({ ALMACEN: "memoria" }), { silenciosa: true });
-    await app.init();
+    prueba = await crearPrueba();
   });
-  afterAll(() => app.close());
+  afterAll(() => prueba.app.close());
 
   it("acepta inmuebles en XLSX con cabeceras escritas de otra forma", async () => {
     const [cabecera, ...filas] = sample("inmuebles.csv").toString("utf8").trimEnd().split(/\r?\n/);
@@ -103,15 +99,14 @@ describe("cargas con archivos difíciles", () => {
 });
 
 describe("arranque sin sample", () => {
-  let app: INestApplication;
+  let prueba: Prueba;
   beforeAll(async () => {
-    app = await crearApp(leerConfig({ ALMACEN: "memoria", CARPETA_SAMPLE: join(SAMPLE, "no-existe") }), { silenciosa: true });
-    await app.init();
+    prueba = await crearPrueba({ CARPETA_SAMPLE: join(SAMPLE, "no-existe") });
   });
-  afterAll(() => app.close());
+  afterAll(() => prueba.app.close());
 
   it("la API arranca vacía y pide los datos en orden", async () => {
-    const api = request(app.getHttpServer());
+    const api = prueba.como("admin_datos");
     expect((await api.get("/api/v1/cargas").expect(200)).body).toEqual([]);
     const sinZonas = await api.post("/api/v1/cargas").attach("archivo", sample("inmuebles.csv"), "inmuebles.csv").field("conjunto", "inmuebles").expect(409);
     expect(sinZonas.body.error).toMatch(/zonas/);

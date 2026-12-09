@@ -2,12 +2,8 @@
 
 import ExcelJS from "exceljs";
 import { ErrorApi } from "../comun/errores.filter.js";
+import type { ArchivoSubido } from "./archivo.tipos.js";
 import { leerCsv, normalizarColumna } from "./referencia.js";
-
-export interface ArchivoSubido {
-  nombre: string;
-  contenido: Buffer;
-}
 
 export const extensionDe = (nombre: string) => /\.([a-z0-9]+)$/i.exec(nombre.trim())?.[1]?.toLowerCase() ?? "";
 
