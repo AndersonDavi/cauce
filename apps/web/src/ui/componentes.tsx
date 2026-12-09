@@ -9,10 +9,12 @@ const clases = (...c: (string | false | undefined | null)[]) => c.filter(Boolean
 export interface BotonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variante?: "primario" | "secundario" | "fantasma";
   tamano?: "m" | "s";
+  /** Ocupa todo el ancho (formularios). */
+  bloque?: boolean;
 }
 
-export function Boton({ variante = "secundario", tamano = "m", className, type = "button", ...resto }: BotonProps) {
-  return <button type={type} className={clases("ui-boton", `ui-boton--${variante}`, tamano === "s" && "ui-boton--s", className)} {...resto} />;
+export function Boton({ variante = "secundario", tamano = "m", bloque, className, type = "button", ...resto }: BotonProps) {
+  return <button type={type} className={clases("ui-boton", `ui-boton--${variante}`, tamano === "s" && "ui-boton--s", bloque && "ui-boton--bloque", className)} {...resto} />;
 }
 
 // ---------- Segmentado ----------
@@ -145,5 +147,121 @@ export function Leyenda({ titulo, filas }: { titulo: string; filas: { color: str
         </span>
       ))}
     </div>
+  );
+}
+
+// ---------- Deslizador ----------
+
+export function Deslizador({ etiqueta, valor, min, max, paso, onCambio, formato = String, extremos }: {
+  etiqueta: string;
+  valor: number;
+  min: number;
+  max: number;
+  paso: number;
+  onCambio: (v: number) => void;
+  formato?: (v: number) => string;
+  extremos?: [string, string];
+}) {
+  const avance = max > min ? ((valor - min) / (max - min)) * 100 : 0;
+  return (
+    <label className="ui-deslizador">
+      <span className="ui-deslizador__cabecera">
+        <span className="ui-campo__etiqueta">{etiqueta}</span>
+        <span className="ui-deslizador__valor">{formato(valor)}</span>
+      </span>
+      <input
+        type="range"
+        className="ui-deslizador__control"
+        min={min}
+        max={max}
+        step={paso}
+        value={valor}
+        onChange={(e) => onCambio(Number(e.target.value))}
+        aria-label={etiqueta}
+        aria-valuetext={formato(valor)}
+        style={{ "--avance": `${avance}%` } as CSSProperties}
+      />
+      {extremos && (
+        <span className="ui-deslizador__extremos">
+          <span>{extremos[0]}</span>
+          <span>{extremos[1]}</span>
+        </span>
+      )}
+    </label>
+  );
+}
+
+// ---------- Número animado ----------
+
+/** Cuenta hacia el nuevo valor en ~400 ms; respeta "reducir movimiento". */
+export function NumeroAnimado({ valor, formato = String }: { valor: number; formato?: (v: number) => string }) {
+  const [mostrado, setMostrado] = useState(valor);
+  const desde = useRef(valor);
+  useLayoutEffect(() => {
+    const inicio = desde.current;
+    if (inicio === valor || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      desde.current = valor;
+      setMostrado(valor);
+      return;
+    }
+    const t0 = performance.now();
+    let cuadro = 0;
+    const paso = (t: number) => {
+      const k = Math.min(1, (t - t0) / 400);
+      const suave = 1 - (1 - k) ** 3;
+      const actual = inicio + (valor - inicio) * suave;
+      desde.current = actual;
+      setMostrado(actual);
+      if (k < 1) cuadro = requestAnimationFrame(paso);
+    };
+    cuadro = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(cuadro);
+  }, [valor]);
+  return <>{formato(Math.round(mostrado))}</>;
+}
+
+// ---------- Chip de color genérico (medidas, amenazas) ----------
+
+export function Chip({ color, children }: { color: string; children: ReactNode }) {
+  return (
+    <span className="ui-chip">
+      <Punto color={color} />
+      {children}
+    </span>
+  );
+}
+
+// ---------- Campo de texto ----------
+
+export function CampoTexto({ etiqueta, valor, onCambio, tipo = "text", obligatorio, error, placeholder, autoComplete, id }: {
+  etiqueta: string;
+  valor: string;
+  onCambio: (v: string) => void;
+  tipo?: "text" | "password" | "email" | "number";
+  obligatorio?: boolean;
+  error?: string;
+  placeholder?: string;
+  autoComplete?: string;
+  id?: string;
+}) {
+  return (
+    <label className={clases("ui-campo", error && "ui-campo--error")}>
+      <span className="ui-campo__etiqueta">
+        {etiqueta}
+        {obligatorio && <span className="ui-campo__obligatorio"> *</span>}
+      </span>
+      <input
+        id={id}
+        className="ui-input"
+        type={tipo}
+        value={valor}
+        placeholder={placeholder}
+        autoComplete={autoComplete}
+        onChange={(e) => onCambio(e.target.value)}
+        aria-invalid={!!error}
+        aria-required={obligatorio}
+      />
+      {error && <span className="ui-campo__error">{error}</span>}
+    </label>
   );
 }

@@ -1,0 +1,56 @@
+// Ingreso PROVISIONAL de diseño: acepta campos vacíos y guarda la sesión en el navegador.
+// El ingreso real usará POST /auth/login de la API.
+
+import { useState, type FormEvent } from "react";
+import { Boton, CampoTexto, Flujo, Marca, Selector } from "../ui";
+import { useCauce, type SesionLocal } from "../estado/cauce";
+import "./login.css";
+
+const ROLES: { valor: SesionLocal["rol"]; etiqueta: string }[] = [
+  { valor: "planeacion", etiqueta: "Planeación" },
+  { valor: "campo", etiqueta: "Funcionario de campo" },
+  { valor: "admin_datos", etiqueta: "Administrador de datos" },
+];
+
+export function Login() {
+  const { iniciarSesion } = useCauce();
+  const [usuario, setUsuario] = useState("");
+  const [clave, setClave] = useState("");
+  const [rol, setRol] = useState<SesionLocal["rol"]>("planeacion");
+
+  const entrar = (e: FormEvent) => {
+    e.preventDefault();
+    iniciarSesion({ usuario: usuario.trim(), rol });
+  };
+
+  return (
+    <div className="login" data-tema="oscuro">
+      <Flujo className="login__fondo" />
+      <div className="login__velo" aria-hidden />
+
+      <section className="login__marca">
+        <Marca tamano={72} animada />
+        <h1 className="login__nombre">Cauce</h1>
+        <p className="login__lema">El territorio ya sabe dónde está el riesgo. Cauce le dice por dónde empezar.</p>
+      </section>
+
+      <form className="login__tarjeta" onSubmit={entrar} noValidate>
+        <div>
+          <h2 className="login__titulo">Ingresar</h2>
+          <p className="login__nota">Acceso de prueba: puedes entrar con los campos vacíos.</p>
+        </div>
+        <CampoTexto etiqueta="Usuario" valor={usuario} onCambio={setUsuario} autoComplete="username" placeholder="nombre.apellido" />
+        <CampoTexto etiqueta="Contraseña" tipo="password" valor={clave} onCambio={setClave} autoComplete="current-password" />
+        <Selector etiqueta="Rol" valor={rol} onCambio={(v) => setRol(v as SesionLocal["rol"])} opciones={ROLES} todas={null} />
+        <Boton variante="primario" type="submit" bloque>
+          Entrar
+        </Boton>
+        <Boton variante="fantasma" bloque onClick={() => iniciarSesion({ usuario: "", rol: "publico" })}>
+          Ver la consulta pública sin cuenta
+        </Boton>
+      </form>
+
+      <p className="login__pie">Datos sintéticos del reto Territorio Previene · Hackatón Territorios Inteligentes 2026</p>
+    </div>
+  );
+}

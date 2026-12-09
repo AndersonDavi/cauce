@@ -57,6 +57,9 @@
   border-radius: var(--radio-pill);
   background: var(--relleno-fuerte);
 }
+.ui-segmentado:not(.ui-segmentado--lleno) {
+  align-self: flex-start;
+}
 .ui-segmentado--lleno {
   display: flex;
 }
@@ -246,4 +249,196 @@
     opacity: 0;
     transform: translateY(4px);
   }
+}
+
+/* Deslizador */
+.ui-deslizador {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ui-deslizador__cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.ui-deslizador__valor {
+  font-size: var(--texto-s);
+  font-weight: 700;
+}
+.ui-deslizador__extremos {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--texto-xs);
+  color: var(--tenue);
+}
+.ui-deslizador__control {
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  margin: 6px 0;
+  border-radius: var(--radio-pill);
+  background: linear-gradient(to right, var(--tinta) var(--avance), var(--relleno-fuerte) var(--avance));
+  cursor: pointer;
+}
+.ui-deslizador__control::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--elevada);
+  border: 2px solid var(--tinta);
+  box-shadow: var(--sombra-suave);
+  transition: transform var(--rapido) var(--curva);
+}
+.ui-deslizador__control::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--elevada);
+  border: 2px solid var(--tinta);
+}
+.ui-deslizador__control:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
+/* Riel de navegación */
+.ui-riel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-4);
+  width: 76px;
+  padding: var(--esp-3) 0;
+  border-right: 1px solid var(--separador);
+  background: var(--fondo);
+}
+.ui-riel__items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+}
+.ui-riel__pie {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+}
+.ui-riel__item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 64px;
+  padding: var(--esp-2) 0;
+  border: 0;
+  border-radius: var(--radio-m);
+  background: transparent;
+  color: var(--apagado);
+  cursor: pointer;
+  transition: background var(--rapido), color var(--rapido);
+}
+.ui-riel__item:hover:not(:disabled) {
+  background: var(--relleno);
+  color: var(--texto);
+}
+.ui-riel__item[aria-current="page"] {
+  background: var(--relleno-fuerte);
+  color: var(--texto);
+}
+.ui-riel__item[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 25%;
+  bottom: 25%;
+  width: 3px;
+  border-radius: var(--radio-pill);
+  background: var(--tinta);
+}
+.ui-riel__item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ui-riel__etiqueta {
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .ui-riel {
+    flex-direction: row;
+    width: auto;
+    height: 64px;
+    padding: 0 var(--esp-2);
+    border-right: 0;
+    border-top: 1px solid var(--separador);
+  }
+  .ui-riel__marca {
+    display: none;
+  }
+  .ui-riel__items,
+  .ui-riel__pie {
+    flex-direction: row;
+  }
+  .ui-riel__pie {
+    margin: 0 0 0 auto;
+  }
+  .ui-riel__item[aria-current="page"]::before {
+    display: none;
+  }
+}
+
+/* Marca animada: la onda se dibuja y luego fluye */
+.ui-marca--animada .ui-marca__onda {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: ui-onda-dibujar 1.4s var(--curva) 0.2s forwards, ui-onda-fluir 3.2s ease-in-out 1.6s infinite;
+}
+@keyframes ui-onda-dibujar {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ui-onda-fluir {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+
+/* Campo de texto */
+.ui-input {
+  height: 40px;
+  padding: 0 var(--esp-3);
+  border-radius: var(--radio-s);
+  border: 1px solid var(--borde);
+  background: var(--elevada);
+  font-size: var(--texto-m);
+  transition: border-color var(--rapido), box-shadow var(--rapido);
+}
+.ui-input::placeholder {
+  color: var(--tenue);
+}
+.ui-input:focus {
+  outline: none;
+  border-color: var(--tinta);
+  box-shadow: 0 0 0 3px var(--relleno-fuerte);
+}
+.ui-campo--error .ui-input {
+  border-color: var(--senal-alerta);
+}
+.ui-boton--bloque {
+  width: 100%;
+  height: 42px;
+  font-size: var(--texto-m);
 }

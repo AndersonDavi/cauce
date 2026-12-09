@@ -1,8 +1,8 @@
-// Estado compartido de la app: datos, parámetros del modelo, filtros, selección, rol y tema.
+// Estado compartido de la app: sesión, datos, parámetros del modelo y del plan, filtros, selección, rol y tema.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { PARAMETROS_POR_DEFECTO, type Inmueble, type NivelRiesgo, type ParametrosModelo, type ResultadoInmueble, type TipoAmenaza } from "@cauce/contrato";
-import { calcularIndicadores, reponderar } from "@cauce/motor";
+import { PARAMETROS_POR_DEFECTO, type Inmueble, type NivelRiesgo, type ParametrosModelo, type ParametrosPlan, type ResultadoInmueble, type TipoAmenaza } from "@cauce/contrato";
+import { calcularIndicadores, EFECTOS_POR_DEFECTO, generarPlan, PARAMETROS_PLAN_POR_DEFECTO, reponderar, type ResultadoPlan } from "@cauce/motor";
 import { cargarDatos, type DatosApp } from "../api/cliente";
 
 export interface Filtros {
@@ -16,6 +16,13 @@ export interface Filtros {
 export const FILTROS_VACIOS: Filtros = { localidad: "", barrio: "", id_zona: "", tipo_amenaza: "", nivel: "" };
 
 export type Rol = "planeacion" | "publico";
+export type VistaMapa = "antes" | "despues";
+
+/** Sesión temporal de diseño: el login acepta campos vacíos. La real vendrá de POST /auth/login. */
+export interface SesionLocal {
+  usuario: string;
+  rol: "planeacion" | "campo" | "admin_datos" | "publico";
+}
 export type Tema = "claro" | "oscuro";
 
 interface EstadoCauce {
@@ -38,6 +45,18 @@ interface EstadoCauce {
   tema: Tema;
   setTema: (t: Tema) => void;
   indicadores: ReturnType<typeof calcularIndicadores> | null;
+  sesion: SesionLocal | null;
+  iniciarSesion: (s: SesionLocal) => void;
+  cerrarSesion: () => void;
+  presupuesto: number;
+  setPresupuesto: (cop: number) => void;
+  /** Plan simulado con los parámetros actuales y el después por inmueble. */
+  simulacion: ResultadoPlan | null;
+  despuesPorId: Map<string, ResultadoInmueble>;
+  /** Costo de atender todo lo que piden las reglas (tope del presupuesto). */
+  costoTotal: number;
+  vistaMapa: VistaMapa;
+  setVistaMapa: (v: VistaMapa) => void;
 }
 
 const Contexto = createContext<EstadoCauce | null>(null);
@@ -66,8 +85,22 @@ export function CauceProvider({ children }: { children: ReactNode }) {
   const [parametros, setParametros] = useState<ParametrosModelo>(PARAMETROS_POR_DEFECTO);
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VACIOS);
   const [seleccion, setSeleccion] = useState<string | null>(null);
-  const [rol, setRol] = useState<Rol>("planeacion");
+  const [rol, setRol] = useState<Rol>(() => ((JSON.parse(localStorage.getItem("cauce.sesion") ?? "null") as SesionLocal | null)?.rol === "publico" ? "publico" : "planeacion"));
   const [tema, setTemaEstado] = useState<Tema>(temaInicial);
+  const [sesion, setSesion] = useState<SesionLocal | null>(() => JSON.parse(localStorage.getItem("cauce.sesion") ?? "null") as SesionLocal | null);
+  const [presupuesto, setPresupuesto] = useState(PARAMETROS_PLAN_POR_DEFECTO.presupuesto_cop);
+  const [vistaMapa, setVistaMapa] = useState<VistaMapa>("antes");
+
+  const iniciarSesion = useCallback((s: SesionLocal) => {
+    localStorage.setItem("cauce.sesion", JSON.stringify(s));
+    setSesion(s);
+    setRol(s.rol === "publico" ? "publico" : "planeacion");
+  }, []);
+  const cerrarSesion = useCallback(() => {
+    localStorage.removeItem("cauce.sesion");
+    setSesion(null);
+    setSeleccion(null);
+  }, []);
 
   useEffect(() => {
     cargarDatos().then(setDatos, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
@@ -91,6 +124,17 @@ export function CauceProvider({ children }: { children: ReactNode }) {
   );
   const indicadores = useMemo(() => (datos ? calcularIndicadores(datos, resultados.filter((r) => visibles.has(r.id_inmueble))) : null), [datos, resultados, visibles]);
 
+  const ids = useMemo(() => ({ id_plan: "simulacion", id_carga: datos?.carga.id_carga ?? "", autor: sesion?.usuario || "planeacion", fecha: new Date().toISOString() }), [datos, sesion]);
+  const parametrosPlan = useMemo<ParametrosPlan>(() => ({ presupuesto_cop: presupuesto, modelo: parametros, efectos: EFECTOS_POR_DEFECTO }), [presupuesto, parametros]);
+  const simulacion = useMemo(() => (datos ? generarPlan(datos, parametrosPlan, ids, resultados) : null), [datos, parametrosPlan, ids, resultados]);
+  const costoTotal = useMemo(
+    () => (datos ? generarPlan(datos, { ...parametrosPlan, presupuesto_cop: Number.MAX_SAFE_INTEGER }, ids, resultados).plan.meta.costo_total_cop : 0),
+    // El tope no depende del presupuesto elegido.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [datos, parametros, resultados],
+  );
+  const despuesPorId = useMemo(() => new Map((simulacion?.despues ?? []).map((r) => [r.id_inmueble, r])), [simulacion]);
+
   const valor: EstadoCauce = {
     datos,
     error,
@@ -109,6 +153,16 @@ export function CauceProvider({ children }: { children: ReactNode }) {
     tema,
     setTema,
     indicadores,
+    sesion,
+    iniciarSesion,
+    cerrarSesion,
+    presupuesto,
+    setPresupuesto,
+    simulacion,
+    despuesPorId,
+    costoTotal,
+    vistaMapa,
+    setVistaMapa,
   };
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

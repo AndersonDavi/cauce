@@ -1,0 +1,70 @@
+// Íconos de trazo (24×24, 1.75 px), heredan el color del texto.
+
+import type { ReactNode, SVGProps } from "react";
+
+function Icono({ children, ...p }: SVGProps<SVGSVGElement> & { children: ReactNode }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden {...p}>
+      {children}
+    </svg>
+  );
+}
+
+export const IconoMapa = () => (
+  <Icono>
+    <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z" />
+    <path d="M9 4v14M15 6v14" />
+  </Icono>
+);
+
+export const IconoPublico = () => (
+  <Icono>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3Z" />
+  </Icono>
+);
+
+export const IconoCargar = () => (
+  <Icono>
+    <path d="M12 15V4M7 9l5-5 5 5" />
+    <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+  </Icono>
+);
+
+export const IconoSistema = () => (
+  <Icono>
+    <rect x="4" y="4" width="7" height="7" rx="2" />
+    <rect x="13" y="4" width="7" height="7" rx="3.5" />
+    <rect x="4" y="13" width="7" height="7" rx="3.5" />
+    <rect x="13" y="13" width="7" height="7" rx="2" />
+  </Icono>
+);
+
+export const IconoSol = () => (
+  <Icono>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+  </Icono>
+);
+
+export const IconoLuna = () => (
+  <Icono>
+    <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />
+  </Icono>
+);
+
+export const IconoSalir = () => (
+  <Icono>
+    <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4" />
+  </Icono>
+);
+
+/** Marca provisional: una onda de agua. */
+export function Marca({ tamano = 28, animada = false }: { tamano?: number; animada?: boolean }) {
+  return (
+    <svg width={tamano} height={tamano} viewBox="0 0 32 32" aria-hidden className={animada ? "ui-marca ui-marca--animada" : "ui-marca"}>
+      <rect width="32" height="32" rx="8" fill="var(--tinta)" />
+      <path className="ui-marca__onda" d="M6 20c4 0 4-6 8-6s4 6 8 6 4-4 4-4" fill="none" stroke="var(--sobre-tinta)" strokeWidth="3" strokeLinecap="round" pathLength={1} />
+    </svg>
+  );
+}

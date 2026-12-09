@@ -42,3 +42,11 @@ export const ETIQUETA_FACTOR = {
   social: "Vulnerabilidad social",
   exposicion: "Exposición",
 } as const;
+
+export const COLOR_MEDIDA = {
+  reubicar: "#7c62b0",
+  mitigar_obra: "#2f6fde",
+  mitigar_mejoramiento: "#9a6a2f",
+  vigilar: "#59544f",
+  comunicar: "#2e9e5b",
+} as const;

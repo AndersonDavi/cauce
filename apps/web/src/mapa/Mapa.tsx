@@ -97,6 +97,35 @@ function montarCapas(m: MapaML, p: MapaProps, oscuro: boolean) {
   m.addLayer({ id: "zona-borde", type: "line", source: "zonas", filter: zona, paint: { "line-color": colorPorTipo(), "line-width": ["match", ["get", "nivel_amenaza"], "alta", 1.4, 0.8], "line-opacity": 0.7, "line-dasharray": ["match", ["get", "nivel_amenaza"], "alta", ["literal", [1]], ["literal", [3, 2]]] } });
   m.addLayer({ id: "cauce", type: "line", source: "zonas", filter: ["==", ["get", "elemento"], "cauce"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": COLOR_AMENAZA.inundacion, "line-width": ["interpolate", ["linear"], ["zoom"], 11, 1.5, 16, 5] } });
 
+  // De lejos, una mancha de calor por riesgo (sin nube de puntos); de cerca, los puntos.
+  m.addLayer({
+    id: "calor",
+    type: "heatmap",
+    source: "inmuebles",
+    maxzoom: 15,
+    layout: { visibility: p.soloZonas ? "none" : "visible" },
+    paint: {
+      "heatmap-weight": ["*", ["get", "visible"], ["interpolate", ["linear"], ["get", "puntaje"], 0, 0, 20, 0.15, 35, 0.45, 50, 1, 100, 1.6]],
+      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 11, 0.3, 14, 0.8],
+      "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 11, 12, 14, 30],
+      "heatmap-color": [
+        "interpolate",
+        ["linear"],
+        ["heatmap-density"],
+        0,
+        "rgba(0,0,0,0)",
+        0.15,
+        COLOR_NIVEL.bajo + "99",
+        0.4,
+        COLOR_NIVEL.medio,
+        0.7,
+        COLOR_NIVEL.alto,
+        1,
+        COLOR_NIVEL.critico,
+      ],
+      "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0.85, 14.5, 0],
+    },
+  });
   m.addLayer({
     id: "inmuebles",
     type: "circle",
@@ -107,8 +136,8 @@ function montarCapas(m: MapaML, p: MapaProps, oscuro: boolean) {
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, ["match", ["get", "nivel"], "critico", 3.5, 2.5], 15, ["match", ["get", "nivel"], "critico", 8, 6]],
       "circle-stroke-color": borde,
       "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 11, 0.5, 15, 1.5],
-      "circle-opacity": ["case", ["==", ["get", "visible"], 1], 1, 0.12],
-      "circle-stroke-opacity": ["case", ["==", ["get", "visible"], 1], 1, 0],
+      "circle-opacity": ["interpolate", ["linear"], ["zoom"], 12.8, 0, 14, ["case", ["==", ["get", "visible"], 1], 1, 0.12]],
+      "circle-stroke-opacity": ["interpolate", ["linear"], ["zoom"], 12.8, 0, 14, ["case", ["==", ["get", "visible"], 1], 1, 0]],
     },
   });
   m.setLayoutProperty("inmuebles", "visibility", p.soloZonas ? "none" : "visible");
@@ -183,7 +212,7 @@ export function Mapa(props: MapaProps) {
   // Vista pública: sin inmuebles.
   useEffect(() => {
     const m = mapa.current;
-    for (const capa of ["inmuebles", "inmueble-foco"]) if (m?.getLayer(capa)) m.setLayoutProperty(capa, "visibility", props.soloZonas ? "none" : "visible");
+    for (const capa of ["calor", "inmuebles", "inmueble-foco"]) if (m?.getLayer(capa)) m.setLayoutProperty(capa, "visibility", props.soloZonas ? "none" : "visible");
     const b = props.soloZonas ? limites(props.zonas, null) : null;
     if (m && b) m.fitBounds(b, { padding: 48, duration: 700 });
   }, [props.soloZonas, props.zonas]);

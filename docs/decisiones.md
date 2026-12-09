@@ -4,6 +4,11 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
 
 ## 2026-12-09
 
+- **Ingreso provisional.** Mientras no exista `POST /auth/login`, el ingreso acepta campos vacíos y guarda la sesión en
+  el navegador; solo sirve para diseñar las vistas por rol.
+- **Mapa de calor de lejos, puntos de cerca.** Desde lejos los 910 puntos saturan y no se leen; un mapa de calor
+  ponderado por puntaje muestra los focos y a partir del zoom 13-14 aparecen los inmuebles.
+- **Nombre provisional "Cauce".** Se decide el nombre final más adelante; la marca y el fondo de flujo están en `src/ui`.
 - **El navegador no recibe datos de hogares.** El motor simula pesos, cortes y medidas a partir de los factores A, Vf,
   Vs y E de cada resultado (`aplicarEfecto`, `reponderar`), así que en modo real el front solo necesita
   `/resultados`. En modo mock el navegador calcula con los hogares, haciendo de servidor.

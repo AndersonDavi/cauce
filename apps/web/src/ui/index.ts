@@ -4,3 +4,6 @@ import "./ui.css";
 export * from "./componentes";
 export * from "./colores";
 export * from "./formato";
+export * from "./iconos";
+export * from "./navegacion";
+export * from "./flujo";

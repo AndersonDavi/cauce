@@ -60,7 +60,8 @@
   --sombra-suave: 0 4px 16px -4px rgba(9, 9, 11, 0.08);
 }
 
-:root[data-tema="oscuro"] {
+:root[data-tema="oscuro"],
+[data-tema="oscuro"] {
   color-scheme: dark;
   --fondo: #09090b;
   --superficie: #18181b;

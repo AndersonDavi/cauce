@@ -1,0 +1,122 @@
+// Simulador del plan: presupuesto y pesos en vivo, la cifra grande y qué zonas atender primero, con qué medida y por qué.
+
+import { useMemo, useState } from "react";
+import { ETIQUETA_MEDIDA } from "@cauce/motor";
+import { Boton, Chip, COLOR_MEDIDA, COLOR_NIVEL, Deslizador, millones, numero, NumeroAnimado, porcentaje, Segmentado } from "../ui";
+import { FILTROS_VACIOS, useCauce, type VistaMapa } from "../estado/cauce";
+
+export function Plan() {
+  const c = useCauce();
+  const [abierto, setAbierto] = useState<number | null>(null);
+  const nombreZona = useMemo(() => new Map((c.datos?.zonas.features ?? []).map((f) => [f.properties.id_zona, f.properties.nombre_zona])), [c.datos]);
+  if (!c.simulacion) return null;
+  const { plan } = c.simulacion;
+  const m = plan.meta;
+  const tope = Math.ceil(c.costoTotal / 500_000_000) * 500_000_000;
+
+  return (
+    <div className="plan ui-aparecer">
+      <section className="plan__meta" aria-live="polite">
+        <span className="plan__pregunta">¿Cuántos inmuebles críticos bajarían de nivel?</span>
+        <p className="plan__cifra">
+          <strong>
+            <NumeroAnimado valor={m.inmuebles_bajan} formato={numero} />
+          </strong>{" "}
+          de {numero(m.criticos_antes)} inmuebles críticos bajan de nivel
+          <span className="plan__porcentaje"> (−{porcentaje(m.inmuebles_bajan, m.criticos_antes)})</span>
+        </p>
+        <p className="plan__personas">
+          <NumeroAnimado valor={m.personas_bajan} formato={numero} /> personas salen de riesgo crítico: {numero(m.vulnerables_bajan.menores_5)} menores de 5,{" "}
+          {numero(m.vulnerables_bajan.adultos_mayores)} adultos mayores y {numero(m.vulnerables_bajan.personas_discapacidad)} con discapacidad.
+        </p>
+        <p className="plan__costo">
+          Con {millones(c.presupuesto)} se invierten {millones(m.costo_total_cop)} en {numero(m.zonas_atendidas)} zonas.
+        </p>
+        <Segmentado<VistaMapa>
+          lleno
+          etiqueta="Mapa"
+          valor={c.vistaMapa}
+          onCambio={c.setVistaMapa}
+          opciones={[
+            { valor: "antes", etiqueta: "Mapa hoy" },
+            { valor: "despues", etiqueta: "Mapa con el plan" },
+          ]}
+        />
+      </section>
+
+      <section className="plan__supuestos">
+        <Deslizador
+          etiqueta="Presupuesto"
+          valor={Math.min(c.presupuesto, tope)}
+          min={0}
+          max={tope}
+          paso={250_000_000}
+          onCambio={c.setPresupuesto}
+          formato={millones}
+          extremos={["$0", `${millones(tope)} (todo)`]}
+        />
+        <Deslizador
+          etiqueta="Peso de la vulnerabilidad física frente a la social"
+          valor={c.parametros.pesos.wf}
+          min={0}
+          max={1}
+          paso={0.05}
+          onCambio={(wf) => c.setParametros({ ...c.parametros, pesos: { wf: Math.round(wf * 100) / 100, ws: Math.round((1 - wf) * 100) / 100 } })}
+          formato={(wf) => `${Math.round(wf * 100)} / ${Math.round((1 - wf) * 100)}`}
+          extremos={["Solo social", "Solo física"]}
+        />
+      </section>
+
+      <section className="plan__zonas">
+        <span className="plan__pregunta">¿Qué zonas atiendo primero, con qué medida y por qué?</span>
+        <ol className="plan__lista">
+          {plan.zonas.map((z) => {
+            const bajan = z.criticos_antes - z.criticos_despues;
+            const abiertoAqui = abierto === z.orden;
+            return (
+              <li key={z.orden} className={z.dentro_presupuesto ? "plan__grupo" : "plan__grupo plan__grupo--fuera"}>
+                <button className="plan__grupo-cabecera" aria-expanded={abiertoAqui} onClick={() => setAbierto(abiertoAqui ? null : z.orden)}>
+                  <span className="plan__orden">{z.orden}</span>
+                  <span className="plan__grupo-cuerpo">
+                    <span className="plan__zona">{nombreZona.get(z.id_zona) ?? z.id_zona}</span>
+                    <span className="plan__grupo-detalle">
+                      <Chip color={COLOR_MEDIDA[z.medida]}>{ETIQUETA_MEDIDA[z.medida]}</Chip>
+                      <span>
+                        {numero(z.inmuebles.length)} inm. · {numero(z.personas)} pers.
+                      </span>
+                    </span>
+                  </span>
+                  <span className="plan__grupo-cifras">
+                    <strong>{millones(z.costo_cop)}</strong>
+                    {bajan > 0 ? (
+                      <span style={{ color: COLOR_NIVEL.critico }}>
+                        −{numero(bajan)} crítico{bajan === 1 ? "" : "s"}
+                      </span>
+                    ) : (
+                      <span className="plan__tenue">alivia riesgo</span>
+                    )}
+                  </span>
+                </button>
+                {abiertoAqui && (
+                  <div className="plan__grupo-abierto ui-aparecer">
+                    <p>{z.justificacion}</p>
+                    <p className="plan__regla">{z.regla}</p>
+                    {!z.dentro_presupuesto && <p className="plan__regla">No cabe en el presupuesto actual.</p>}
+                    <Boton
+                      tamano="s"
+                      onClick={() => {
+                        c.setFiltros({ ...FILTROS_VACIOS, id_zona: z.id_zona });
+                      }}
+                    >
+                      Ver la zona en el mapa
+                    </Boton>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+    </div>
+  );
+}
