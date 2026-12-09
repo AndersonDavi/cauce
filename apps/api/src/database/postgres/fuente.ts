@@ -6,11 +6,12 @@ import { ENTIDADES } from "./entidades.js";
 import { Inicial1765317600000 } from "./migrations/1765317600000-Inicial.js";
 import { PlanesAuditoria1765321200000 } from "./migrations/1765321200000-PlanesAuditoria.js";
 import { Notificaciones1765324800000 } from "./migrations/1765324800000-Notificaciones.js";
+import { FichasVisitas1765328400000 } from "./migrations/1765328400000-FichasVisitas.js";
 
 export const ESQUEMA_VALIDO = /^[a-z_][a-z0-9_]{0,62}$/;
 
 /** Migraciones en orden. Una migración nueva se agrega al final y no se edita una que ya corrió. */
-export const MIGRACIONES = [Inicial1765317600000, PlanesAuditoria1765321200000, Notificaciones1765324800000];
+export const MIGRACIONES = [Inicial1765317600000, PlanesAuditoria1765321200000, Notificaciones1765324800000, FichasVisitas1765328400000];
 
 export function crearFuente(url: string, esquema: string): DataSource {
   if (!ESQUEMA_VALIDO.test(esquema)) throw new Error("Nombre de esquema no válido: solo minúsculas, números y guion bajo");

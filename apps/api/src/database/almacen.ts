@@ -1,6 +1,6 @@
 // Dónde viven los datos. Los servicios solo conocen esta interfaz; detrás puede haber memoria o Postgres.
 
-import type { Carga, ConjuntoDatos, CostoReferencia, EntradaAuditoria, EventoHistorico, Hogar, Inmueble, Notificacion, ParametrosModelo, Plan, ZonasGeoJSON } from "@cauce/contrato";
+import type { Carga, ConjuntoDatos, CostoReferencia, EntradaAuditoria, EventoHistorico, Hogar, Inmueble, Notificacion, ParametrosModelo, Plan, Visita, ZonasGeoJSON } from "@cauce/contrato";
 
 /** Lo que trae cada conjunto de datos. */
 export interface DatosConjunto {
@@ -24,6 +24,14 @@ export type Version = { [C in ConjuntoDatos]: { conjunto: C; carga: Carga; datos
 export interface RegistroNotificacion {
   notificacion: Notificacion;
   descarte: { por: string; fecha: string } | null;
+}
+
+/** El código público de la ficha de una vivienda. La ficha se arma al leerla, con los datos vigentes. */
+export interface RegistroFicha {
+  codigo: string;
+  id_inmueble: string;
+  creada_por: string;
+  fecha: string;
 }
 
 export const ALMACEN = Symbol("ALMACEN");
@@ -60,4 +68,14 @@ export interface Almacen {
   actualizarNotificacion(registro: RegistroNotificacion): Promise<void>;
   /** Todas, incluidas las descartadas, en el orden en que se crearon. */
   notificaciones(): Promise<RegistroNotificacion[]>;
+
+  /** Guarda el código de una vivienda. Falla si el código o la vivienda ya tienen uno. */
+  guardarFicha(ficha: RegistroFicha): Promise<void>;
+  fichaPorCodigo(codigo: string): Promise<RegistroFicha | null>;
+  fichaPorInmueble(id_inmueble: string): Promise<RegistroFicha | null>;
+
+  /** Las visitas no se modifican ni se borran. */
+  guardarVisita(visita: Visita): Promise<void>;
+  /** En el orden en que se registraron. */
+  visitas(): Promise<Visita[]>;
 }

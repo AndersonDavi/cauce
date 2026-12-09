@@ -7,7 +7,7 @@ import { join } from "node:path";
 import pg from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Carga, ConjuntoDatos, CostoReferencia, EntradaAuditoria, EstadoCarga, Inmueble, ParametrosModelo, Plan, ZonasGeoJSON } from "@cauce/contrato";
-import type { Almacen, RegistroNotificacion, Version } from "../src/database/almacen.js";
+import type { Almacen, RegistroFicha, RegistroNotificacion, Version } from "../src/database/almacen.js";
 import { AlmacenMemoria } from "../src/database/almacen.memoria.js";
 import { AlmacenPostgres } from "../src/database/postgres/almacen.postgres.js";
 import { leerCsv, limpiarInmuebles, limpiarZonas } from "../src/cleaning/referencia.js";
@@ -175,6 +175,27 @@ function contratoDeAlmacen(abrir: () => Promise<Almacen>): void {
     expect(await almacen.notificaciones()).toEqual([descartada, aprobada]);
     await expect(almacen.actualizarNotificacion(aviso("NOT-09999"))).rejects.toThrow();
   });
+
+  it("guarda un código de ficha por vivienda y lo encuentra por código o por vivienda", async () => {
+    const ficha: RegistroFicha = { codigo: "k3v9x2mq7a", id_inmueble: "INM-00001", creada_por: "Campo (demo)", fecha: "2026-12-09T18:00:00.000Z" };
+    expect(await almacen.fichaPorCodigo(ficha.codigo)).toBeNull();
+    await almacen.guardarFicha(ficha);
+    expect(await almacen.fichaPorCodigo(ficha.codigo)).toEqual(ficha);
+    expect(await almacen.fichaPorInmueble("INM-00001")).toEqual(ficha);
+    expect(await almacen.fichaPorInmueble("INM-00002")).toBeNull();
+    // Ni otro código para la misma vivienda ni el mismo código para otra.
+    await expect(almacen.guardarFicha({ ...ficha, codigo: "otro000000" })).rejects.toThrow();
+    await expect(almacen.guardarFicha({ ...ficha, id_inmueble: "INM-00002" })).rejects.toThrow();
+  });
+
+  it("guarda las visitas en orden y no acepta un id repetido", async () => {
+    const visita = (id_visita: string, estado_estructural: "Bueno" | "Regular" | "Malo" | null) => ({ id_visita, id_inmueble: "INM-00002", funcionario: "Campo (demo)", fecha: "2026-12-09T18:00:00.000Z", estado_estructural, observaciones: "Grieta en el muro de la cocina" });
+    expect(await almacen.visitas()).toEqual([]);
+    await almacen.guardarVisita(visita("VIS-00002", "Malo"));
+    await almacen.guardarVisita(visita("VIS-00001", null));
+    expect(await almacen.visitas()).toEqual([visita("VIS-00002", "Malo"), visita("VIS-00001", null)]);
+    await expect(almacen.guardarVisita(visita("VIS-00001", "Bueno"))).rejects.toThrow();
+  });
 }
 
 describe("AlmacenMemoria", () => {
@@ -256,7 +277,7 @@ describe.skipIf(!URL_PRUEBA)("AlmacenPostgres", () => {
     const almacen = await abrir();
     // Si alguien cambia entidades.ts sin escribir la migración, aquí aparecen las consultas que faltan.
     expect(await almacen.diferenciasDeEsquema()).toEqual([]);
-    const corridas = [{ name: "Inicial1765317600000" }, { name: "PlanesAuditoria1765321200000" }, { name: "Notificaciones1765324800000" }];
+    const corridas = [{ name: "Inicial1765317600000" }, { name: "PlanesAuditoria1765321200000" }, { name: "Notificaciones1765324800000" }, { name: "FichasVisitas1765328400000" }];
     expect(await consultar<{ name: string }>("SELECT name FROM migraciones ORDER BY id")).toEqual(corridas);
     // Abrirla otra vez no vuelve a correr nada.
     await abrir();

@@ -3,7 +3,7 @@
 // Si se cambia algo aquí, va con una migración nueva en migrations/ (el test del almacén avisa si no coinciden).
 
 import { EntitySchema } from "typeorm";
-import type { FilaAuditoria, FilaCarga, FilaInmuebleGeo, FilaNotificacion, FilaParametros, FilaPlan, FilaZonaGeo } from "./postgres.tipos.js";
+import type { FilaAuditoria, FilaCarga, FilaFicha, FilaInmuebleGeo, FilaNotificacion, FilaParametros, FilaPlan, FilaVisita, FilaZonaGeo } from "./postgres.tipos.js";
 
 export const CargaEntidad = new EntitySchema<FilaCarga>({
   name: "carga",
@@ -115,4 +115,30 @@ export const NotificacionEntidad = new EntitySchema<FilaNotificacion>({
   indices: [{ name: "notificaciones_alerta_idx", columns: ["id_alerta"] }],
 });
 
-export const ENTIDADES = [CargaEntidad, ParametrosEntidad, InmuebleGeoEntidad, ZonaGeoEntidad, PlanEntidad, AuditoriaEntidad, NotificacionEntidad];
+export const FichaEntidad = new EntitySchema<FilaFicha>({
+  name: "ficha",
+  tableName: "fichas",
+  columns: {
+    codigo: { type: "text", primary: true },
+    id_inmueble: { type: "text", unique: true },
+    creada_por: { type: "text" },
+    fecha: { type: "timestamptz" },
+  },
+});
+
+export const VisitaEntidad = new EntitySchema<FilaVisita>({
+  name: "visita",
+  tableName: "visitas",
+  columns: {
+    orden: { type: "bigint", primary: true, generated: "increment" },
+    id_visita: { type: "text", unique: true },
+    id_inmueble: { type: "text" },
+    funcionario: { type: "text" },
+    fecha: { type: "timestamptz" },
+    estado_estructural: { type: "text", nullable: true },
+    observaciones: { type: "text" },
+  },
+  indices: [{ name: "visitas_inmueble_idx", columns: ["id_inmueble"] }],
+});
+
+export const ENTIDADES = [CargaEntidad, ParametrosEntidad, InmuebleGeoEntidad, ZonaGeoEntidad, PlanEntidad, AuditoriaEntidad, NotificacionEntidad, FichaEntidad, VisitaEntidad];
