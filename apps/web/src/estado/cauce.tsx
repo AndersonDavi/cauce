@@ -33,6 +33,8 @@ interface EstadoCauce {
   agregarVersion: (v: VersionCarga) => void;
   /** Pasa a trabajar con otra versión: el mapa, la lista y el plan se recalculan con ella. */
   usarVersion: (v: VersionCarga) => void;
+  /** Solo mock: quita del historial una versión que no está vigente (en real las versiones son el rastro de auditoría). */
+  descartarVersion: (id_carga: string) => void;
   parametros: ParametrosModelo;
   setParametros: (p: ParametrosModelo) => void;
   /** Resultados con los parámetros actuales, en orden de prioridad. */
@@ -122,6 +124,7 @@ export function CauceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const agregarVersion = useCallback((v: VersionCarga) => setHistorial((h) => [v, ...h.filter((o) => o.carga.id_carga !== v.carga.id_carga)]), []);
+  const descartarVersion = useCallback((id: string) => setHistorial((h) => h.filter((v) => v.carga.id_carga !== id)), []);
   const usarVersion = useCallback((v: VersionCarga) => {
     setSeleccion(null);
     setFiltros(FILTROS_VACIOS);
@@ -173,6 +176,7 @@ export function CauceProvider({ children }: { children: ReactNode }) {
     historial,
     agregarVersion,
     usarVersion,
+    descartarVersion,
     parametros,
     setParametros,
     resultados,

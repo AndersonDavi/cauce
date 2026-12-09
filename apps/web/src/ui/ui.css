@@ -545,7 +545,8 @@
   cursor: pointer;
   transition:
     border-color var(--rapido) ease,
-    background var(--rapido) ease;
+    background var(--rapido) ease,
+    transform var(--rapido) var(--curva);
 }
 .ui-archivo:hover,
 .ui-archivo--encima {
@@ -594,4 +595,87 @@
 .ui-archivo__texto span {
   font-size: var(--texto-xs);
   color: var(--apagado);
+}
+.ui-archivo__icono--soltar {
+  color: var(--texto);
+  animation: ui-archivo-soltar 700ms var(--curva) infinite alternate;
+}
+@keyframes ui-archivo-soltar {
+  from {
+    transform: translateY(-3px);
+  }
+  to {
+    transform: translateY(3px);
+  }
+}
+.ui-archivo--encima {
+  transform: scale(1.01);
+}
+
+/* Pasos de un proceso: cada paso aparece, gira mientras corre y queda con su visto bueno. */
+.ui-pasos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+.ui-paso {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-2) var(--esp-3);
+  border-radius: var(--radio-m);
+  background: var(--relleno);
+  animation: ui-aparecer var(--medio) var(--curva);
+}
+.ui-paso__detalle {
+  display: block;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+.ui-paso__cifra {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ui-giro {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--relleno-fuerte);
+  border-top-color: var(--texto);
+  animation: ui-giro 700ms linear infinite;
+}
+@keyframes ui-giro {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ui-visto {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--senal-ok);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ui-visto path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: ui-visto 320ms var(--curva) forwards;
+}
+@keyframes ui-visto {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-archivo__icono--soltar,
+  .ui-giro {
+    animation: none;
+  }
 }

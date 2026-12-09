@@ -820,24 +820,35 @@
   font-size: var(--texto-s, 14px);
 }
 .carga__hallazgo {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-m);
+  overflow: hidden;
+}
+/* El número es una columna propia: centrado en alto y ancho sobre toda la tarjeta. */
+.carga__hallazgo-cantidad {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--relleno);
+  border-right: 1px solid var(--borde);
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.carga__hallazgo-cuerpo {
   display: flex;
   flex-direction: column;
   gap: var(--esp-2);
   padding: var(--esp-3);
-  border: 1px solid var(--borde);
-  border-radius: var(--radio-m);
+  min-width: 0;
 }
 .carga__hallazgo-cabecera {
-  display: grid;
-  grid-template-columns: 52px 1fr auto;
-  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
   gap: var(--esp-3);
-}
-.carga__hallazgo-cantidad {
-  font-size: 22px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 .carga__hallazgo-accion {
   display: block;
@@ -848,7 +859,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  padding-left: calc(52px + var(--esp-3));
 }
 .carga__ids code {
   padding: 1px 6px;
@@ -888,4 +898,8 @@
   .carga__cifras {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+.carga__botones {
+  display: flex;
+  gap: var(--esp-2);
 }

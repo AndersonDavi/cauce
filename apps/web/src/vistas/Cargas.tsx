@@ -1,9 +1,9 @@
 // Cargar datos: subir el archivo de inmuebles, ver qué se limpió (reporte de calidad) y el historial de versiones.
 // Cada carga es una versión; se puede comparar con la vigente y pasar a trabajar con ella.
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Carga, Hallazgo, TipoHallazgo } from "@cauce/contrato";
-import { Boton, Chip, Cifra, Esqueleto, Tarjeta, ZonaArchivo, numero } from "../ui";
+import { Boton, Chip, Cifra, Esqueleto, Pasos, Tarjeta, ZonaArchivo, numero, type Paso } from "../ui";
 import { listarCargas, MODO, subirCarga, type VersionCarga } from "../api/cliente";
 import { diferenciaCargas } from "../carga/limpieza";
 import { useCauce } from "../estado/cauce";
@@ -43,8 +43,9 @@ function FilaHallazgo({ h }: { h: Hallazgo }) {
   const muestra = abierto ? h.ids : h.ids.slice(0, 6);
   return (
     <li className="carga__hallazgo">
+      <span className="carga__hallazgo-cantidad">{numero(h.cantidad)}</span>
+      <div className="carga__hallazgo-cuerpo">
       <div className="carga__hallazgo-cabecera">
-        <span className="carga__hallazgo-cantidad">{numero(h.cantidad)}</span>
         <span>
           <strong>{TITULO_HALLAZGO[h.tipo]}</strong>
           <span className="carga__hallazgo-accion">{h.accion}</span>
@@ -63,6 +64,7 @@ function FilaHallazgo({ h }: { h: Hallazgo }) {
           )}
         </div>
       )}
+      </div>
     </li>
   );
 }
@@ -115,12 +117,52 @@ function Reporte({ version, anterior }: { version: VersionCarga; anterior: Versi
   );
 }
 
+/**
+ * Lo que hizo la limpieza, paso a paso: leer, cada categoría de hallazgo con su conteo y guardar la versión.
+ * La limpieza tarda milisegundos; los pasos se muestran uno tras otro para que se entienda qué pasó.
+ */
+function ProcesoCarga({ version, onFin }: { version: VersionCarga; onFin: () => void }) {
+  const r = version.carga.reporte;
+  const todos: Omit<Paso, "hecho">[] = useMemo(
+    () => [
+      { id: "leer", titulo: `Leyendo ${r.archivo}`, detalle: "filas leídas", cifra: r.filas_leidas },
+      ...r.hallazgos.map((h) => ({
+        id: h.tipo,
+        titulo: TITULO_HALLAZGO[h.tipo],
+        detalle: `${CORREGIDO.has(h.tipo) ? "Corregido" : "Marcado"} · ${h.accion}`,
+        cifra: h.cantidad,
+      })),
+      { id: "guardar", titulo: `Guardando ${version.carga.id_carga}`, detalle: "inmuebles válidos", cifra: r.filas_validas },
+    ],
+    [r, version.carga.id_carga],
+  );
+  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [hechos, setHechos] = useState(quieto ? todos.length : 0);
+  useEffect(() => {
+    if (hechos >= todos.length) {
+      const t = setTimeout(onFin, quieto ? 0 : 700);
+      return () => clearTimeout(t);
+    }
+    const t = setTimeout(() => setHechos((n) => n + 1), 420);
+    return () => clearTimeout(t);
+  }, [hechos, todos.length, onFin, quieto]);
+  // Se ven los pasos terminados y el que está en curso.
+  const pasos = todos.slice(0, Math.min(todos.length, hechos + 1)).map((paso, i) => ({ ...paso, hecho: i < hechos }));
+  return (
+    <div className="carga__reporte">
+      <h2>Limpiando la carga</h2>
+      <Pasos pasos={pasos} etiqueta="Pasos de la limpieza" />
+    </div>
+  );
+}
+
 export function Cargas() {
   const c = useCauce();
   const [archivo, setArchivo] = useState<File | null>(null);
   const [error, setError] = useState<string | undefined>();
   const [subiendo, setSubiendo] = useState(false);
   const [elegida, setElegida] = useState<string | null>(null);
+  const [proceso, setProceso] = useState<VersionCarga | null>(null);
 
   // En real el historial lo da el servidor.
   useEffect(() => {
@@ -147,9 +189,8 @@ export function Cargas() {
     setError(undefined);
     setSubiendo(true);
     try {
-      const nueva = await subirCarga(a, c.datos.zonas, c.sesion?.usuario || "usuario.prueba", c.historial.length + 1);
-      c.agregarVersion(nueva);
-      setElegida(nueva.carga.id_carga);
+      const numeroCarga = Math.max(0, ...c.historial.map((v) => Number(v.carga.id_carga.replace(/\D/g, "")) || 0)) + 1;
+      setProceso(await subirCarga(a, c.datos.zonas, c.sesion?.usuario || "usuario.prueba", numeroCarga));
       setArchivo(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -158,6 +199,17 @@ export function Cargas() {
       setSubiendo(false);
     }
   };
+
+  const terminarProceso = useCallback(() => {
+    setProceso((p) => {
+      if (p) {
+        c.agregarVersion(p);
+        setElegida(p.carga.id_carga);
+      }
+      return null;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const usarEjemplo = async () => {
     const r = await fetch(urlEjemplo);
@@ -192,14 +244,19 @@ export function Cargas() {
                 setArchivo(f);
                 setError(undefined);
               }}
+              onRechazo={(f) => {
+                setArchivo(null);
+                setError(`«${f.name}» no es ${MODO === "real" ? "un CSV ni un XLSX" : "un CSV"}. Sube el archivo de inmuebles.`);
+                document.getElementById("archivo-carga")?.focus();
+              }}
               error={error}
             />
             <div className="carga__acciones">
-              <Boton variante="primario" type="submit" disabled={subiendo}>
+              <Boton variante="primario" type="submit" disabled={subiendo || !!proceso}>
                 {subiendo ? "Limpiando…" : "Subir y limpiar"}
               </Boton>
               {MODO === "mock" && (
-                <Boton variante="fantasma" disabled={subiendo} onClick={() => void usarEjemplo()}>
+                <Boton variante="fantasma" disabled={subiendo || !!proceso} onClick={() => void usarEjemplo()}>
                   Probar con el archivo del reto
                 </Boton>
               )}
@@ -209,6 +266,13 @@ export function Cargas() {
 
         <Tarjeta className="carga__historial">
           <h2>Historial</h2>
+          <p className="carga__sub">
+            Cada archivo queda como una versión nueva: nada se reemplaza ni se pierde. El mapa, la lista y el plan usan la versión vigente; para volver atrás,
+            elige una anterior y úsala.
+            {MODO === "mock"
+              ? " Con los datos de ejemplo el historial vive en esta sesión y se puede descartar lo que no esté vigente."
+              : " En el servidor las versiones no se borran: son el rastro de quién subió qué y cuándo."}
+          </p>
           {c.historial.length === 0 ? (
             <>
               <Esqueleto alto={52} />
@@ -236,7 +300,9 @@ export function Cargas() {
       </section>
 
       <Tarjeta className="carga__detalle">
-        {subiendo ? (
+        {proceso ? (
+          <ProcesoCarga version={proceso} onFin={terminarProceso} />
+        ) : subiendo ? (
           <div aria-busy className="carga__reporte">
             <Esqueleto alto={28} ancho="40%" />
             <Esqueleto alto={70} />
@@ -247,12 +313,27 @@ export function Cargas() {
         ) : version ? (
           <>
             <Reporte version={version} anterior={anterior} />
-            {version.carga.id_carga !== vigente && version.carga.estado === "lista" && (
+            {version.carga.id_carga !== vigente && (
               <div className="carga__usar">
                 <span>El mapa, la lista y el plan siguen con {vigente}.</span>
-                <Boton variante="primario" onClick={() => c.usarVersion(version)}>
-                  Usar {version.carga.id_carga}
-                </Boton>
+                <span className="carga__botones">
+                  {MODO === "mock" && (
+                    <Boton
+                      variante="fantasma"
+                      onClick={() => {
+                        c.descartarVersion(version.carga.id_carga);
+                        setElegida(null);
+                      }}
+                    >
+                      Descartar
+                    </Boton>
+                  )}
+                  {version.carga.estado === "lista" && (
+                    <Boton variante="primario" onClick={() => c.usarVersion(version)}>
+                      Usar {version.carga.id_carga}
+                    </Boton>
+                  )}
+                </span>
               </div>
             )}
           </>

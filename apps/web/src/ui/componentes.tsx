@@ -378,10 +378,12 @@ const tamanoArchivo = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, M
  * Zona para soltar o elegir un archivo. El input real queda oculto a la vista pero enfocable (se enfoca con su `id`),
  * así el formulario puede llevar el foco al primer campo inválido.
  */
-export function ZonaArchivo({ etiqueta, archivo, onArchivo, aceptar, ayuda, obligatorio, error, id }: {
+export function ZonaArchivo({ etiqueta, archivo, onArchivo, onRechazo, aceptar, ayuda, obligatorio, error, id }: {
   etiqueta: string;
   archivo: File | null;
   onArchivo: (f: File | null) => void;
+  /** Se llama con un archivo que no tiene una de las extensiones de `aceptar` (soltar ignora `accept`). */
+  onRechazo?: (f: File) => void;
   /** Extensiones aceptadas, como en `accept`: ".csv,.xlsx". */
   aceptar?: string;
   ayuda?: ReactNode;
@@ -392,6 +394,12 @@ export function ZonaArchivo({ etiqueta, archivo, onArchivo, aceptar, ayuda, obli
   const [encima, setEncima] = useState(false);
   const idPropio = useId();
   const idInput = id ?? idPropio;
+  const elegir = (f: File | undefined) => {
+    if (!f) return;
+    const extensiones = (aceptar ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+    if (extensiones.length && !extensiones.some((e) => f.name.toLowerCase().endsWith(e))) onRechazo?.(f);
+    else onArchivo(f);
+  };
   return (
     <div className={clases("ui-campo", error && "ui-campo--error")}>
       <span className="ui-campo__etiqueta">
@@ -405,12 +413,14 @@ export function ZonaArchivo({ etiqueta, archivo, onArchivo, aceptar, ayuda, obli
           e.preventDefault();
           setEncima(true);
         }}
-        onDragLeave={() => setEncima(false)}
+        onDragLeave={(e) => {
+          // Pasar sobre el texto o el ícono dispara "leave" en la zona: solo cuenta si de verdad sale.
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setEncima(false);
+        }}
         onDrop={(e) => {
           e.preventDefault();
           setEncima(false);
-          const f = e.dataTransfer.files[0];
-          if (f) onArchivo(f);
+          elegir(e.dataTransfer.files[0]);
         }}
       >
         <input
@@ -421,15 +431,27 @@ export function ZonaArchivo({ etiqueta, archivo, onArchivo, aceptar, ayuda, obli
           aria-invalid={!!error}
           aria-required={obligatorio}
           onChange={(e) => {
-            onArchivo(e.target.files?.[0] ?? null);
+            elegir(e.target.files?.[0]);
             e.target.value = "";
           }}
         />
-        <svg className="ui-archivo__icono" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-          <path d="M14 3v5h5M12 18v-6M9.5 14.5 12 12l2.5 2.5" />
-        </svg>
-        {archivo ? (
+        {encima ? (
+          <svg className="ui-archivo__icono ui-archivo__icono--soltar" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v11M7.5 9.5 12 14l4.5-4.5" />
+            <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+          </svg>
+        ) : (
+          <svg className="ui-archivo__icono" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+            <path d="M14 3v5h5M12 18v-6M9.5 14.5 12 12l2.5 2.5" />
+          </svg>
+        )}
+        {encima ? (
+          <span className="ui-archivo__texto">
+            <strong>Suéltalo para cargarlo</strong>
+            {ayuda && <span>{ayuda}</span>}
+          </span>
+        ) : archivo ? (
           <span className="ui-archivo__texto">
             <strong>{archivo.name}</strong>
             <span>{tamanoArchivo(archivo.size)} · clic para cambiarlo</span>
@@ -443,5 +465,51 @@ export function ZonaArchivo({ etiqueta, archivo, onArchivo, aceptar, ayuda, obli
       </label>
       {error && <span className="ui-campo__error">{error}</span>}
     </div>
+  );
+}
+
+// ---------- Pasos de un proceso ----------
+
+export interface Paso {
+  id: string;
+  titulo: ReactNode;
+  detalle?: ReactNode;
+  /** Cifra que cuenta desde 0 cuando el paso termina. */
+  cifra?: number;
+  hecho: boolean;
+}
+
+/** Cuenta desde 0 hasta `valor` al montarse (con NumeroAnimado). */
+function Contador({ valor }: { valor: number }) {
+  const [v, setV] = useState(0);
+  useEffect(() => setV(valor), [valor]);
+  return <NumeroAnimado valor={v} formato={(n) => new Intl.NumberFormat("es-CO").format(n)} />;
+}
+
+/** Lista de pasos que van apareciendo: gira mientras corre y queda con un visto bueno al terminar. */
+export function Pasos({ pasos, etiqueta }: { pasos: Paso[]; etiqueta: string }) {
+  return (
+    <ol className="ui-pasos" aria-label={etiqueta} aria-live="polite">
+      {pasos.map((p) => (
+        <li key={p.id} className="ui-paso">
+          {p.hecho ? (
+            <svg className="ui-visto" viewBox="0 0 24 24" aria-label="hecho">
+              <path d="M5 12.5 10 17l9-10" />
+            </svg>
+          ) : (
+            <span className="ui-giro" aria-label="en curso" />
+          )}
+          <span>
+            {p.titulo}
+            {p.detalle && <span className="ui-paso__detalle">{p.detalle}</span>}
+          </span>
+          {p.cifra !== undefined && p.hecho && (
+            <span className="ui-paso__cifra">
+              <Contador valor={p.cifra} />
+            </span>
+          )}
+        </li>
+      ))}
+    </ol>
   );
 }
