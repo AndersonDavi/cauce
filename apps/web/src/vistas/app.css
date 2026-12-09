@@ -113,8 +113,12 @@
 @media (min-width: 1280px) {
   .app:has(> .ui-asistente) {
     --chat: calc(min(400px, 100vw - 24px) + var(--esp-3));
-    --reserva-boton: 0px;
   }
+}
+/* Con el mouse sobre la ficha del inmueble, el botón del asistente se vuelve tenue para dejar leer lo que tapa; vuelve a
+   la normalidad al pasarle el mouse encima (sigue funcionando igual). */
+.app:has(.detalle:hover) > .ui-asistente__boton:not(:hover, [aria-expanded="true"]) {
+  opacity: 0.2;
 }
 .mapa .maplibregl-ctrl-top-right {
   transition: transform var(--medio) ease;
@@ -133,7 +137,7 @@
     left: var(--esp-3);
     right: calc(56px + var(--chat, 0px));
     width: auto;
-    max-height: calc(100% - 64px - var(--esp-4) - var(--reserva-boton, 80px));
+    max-height: calc(100% - 64px - var(--esp-4));
   }
   /* Mapa angosto: la ficha va a lo ancho y el zoom se queda en su sitio, a su derecha. */
   .mapa:has(.detalle) .maplibregl-ctrl-top-right {
@@ -332,9 +336,9 @@
   transition: right var(--medio) var(--curva);
   z-index: 3;
   width: 360px;
-  /* Termina arriba del botón redondo del asistente (abajo a la derecha) para que no le tape las cifras. Con el chat abierto
-     en pantalla ancha la ficha se corre a su izquierda y vuelve a usar todo el alto. */
-  max-height: calc(100% - 2 * var(--esp-3) - var(--reserva-boton, 80px));
+  /* A todo el alto: el botón redondo del asistente queda encima de su esquina y se vuelve tenue mientras el mouse está
+     sobre la ficha (ver más abajo). */
+  max-height: calc(100% - 2 * var(--esp-3));
   overflow-y: auto;
   padding: var(--esp-4);
   border-radius: var(--radio-l);

@@ -1,7 +1,7 @@
 // Asistente de Cauce: botón flotante con la mascota y chat. Pregunta con el contexto de la app (plan, indicadores,
 // cargas) y abre las acciones dentro de la app. Solo para funcionarios.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { BotonAsistente, PanelAsistente, type MensajeChat } from "../ui";
 import { accionesDeTexto, preguntar, sugerenciasSiguientes } from "../api/asistente";
 import { MODO } from "../api/cliente";
@@ -73,8 +73,8 @@ export function Asistente() {
   const conversaciones = chats.lista.map((x) => ({ id: x.id, titulo: tituloDe(x), fecha: fechaDe(x.actualizada) }));
   const [pensando, setPensando] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
-  // En ventanas angostas no caben el chat y la ficha de un inmueble: al elegir un inmueble el chat se guarda (la conversación
-  // sigue ahí al reabrirlo). En pantallas anchas conviven: la ficha se corre a la izquierda del chat.
+  // El chat y la ficha de un inmueble no se cierran el uno al otro. En ventanas angostas el chat queda encima de la ficha;
+  // en las anchas (desde 1280 px) la ficha se corre a la izquierda del chat.
   const cerrar = useCallback(() => {
     setSaliendo(true);
     window.setTimeout(() => {
@@ -82,19 +82,7 @@ export function Asistente() {
       setSaliendo(false);
     }, 260);
   }, []);
-  // Y al revés: abrir el chat en una ventana angosta guarda la ficha del inmueble. Nunca quedan uno encima del otro.
-  // La ficha que estaba abierta al abrir el chat sigue siendo el tema aunque se cierre para dejarle espacio.
-  const fichaAlAbrir = useRef<string | null>(null);
-  const abrir = useCallback(() => {
-    fichaAlAbrir.current = c.seleccion;
-    if (c.seleccion && window.innerWidth < 1280) c.seleccionar(null);
-    setAbierto(true);
-  }, [c]);
-  useEffect(() => {
-    if (c.seleccion && abierto && window.innerWidth < 1280) cerrar();
-    // Solo al elegir un inmueble: no debe volver a cerrarlo si la persona reabre el chat con la ficha puesta.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c.seleccion]);
+  const abrir = useCallback(() => setAbierto(true), []);
   // Las sugerencias se renuevan con cada respuesta: no repiten lo ya preguntado y siguen el hilo de la última.
   const sugerencias = useMemo(() => {
     const ultima = [...mensajes].reverse().find((m) => m.de === "asistente");
@@ -112,7 +100,7 @@ export function Asistente() {
       try {
         // La pantalla va con la pregunta (el servidor la pone en el prompt): la vista y, si hay una ficha abierta, su
         // inmueble, para que "¿por qué está en crítico?" sepa de cuál se habla. Solo el código: nada del hogar.
-        const vista = [ruta, (c.seleccion ?? fichaAlAbrir.current) ? `ficha de ${c.seleccion ?? fichaAlAbrir.current}` : null].filter(Boolean).join(" · ").slice(0, 40);
+        const vista = [ruta, c.seleccion ? `ficha de ${c.seleccion}` : null].filter(Boolean).join(" · ").slice(0, 40);
         const r = await preguntar(texto, historial, vista, {
           simulacion: c.simulacion,
           presupuesto: c.presupuesto,
