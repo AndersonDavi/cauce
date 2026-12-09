@@ -19,3 +19,4 @@ export * from "./qr";
 export * from "./dialogo";
 export * from "./notificaciones";
 export * from "./opciones";
+export * from "./guia";

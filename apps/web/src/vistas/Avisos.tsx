@@ -205,6 +205,29 @@ function TarjetaBorrador({ g, zona, alerta, estacion, puedeAprobar, usuario, ocu
   );
 }
 
+// ---------- Fila de la lista de borradores ----------
+
+function FilaBorrador({ g, zona, alerta, elegida, onElegir }: { g: GrupoAviso; zona?: ZonaInfo; alerta?: AlertaLluvia; elegida: boolean; onElegir: () => void }) {
+  return (
+    <li>
+      <button type="button" className="avisos__item" aria-current={elegida} onClick={onElegir}>
+        <span className="avisos__item-cab">
+          {zona && <IconoAmenaza tipo={zona.tipo_amenaza} tamano={16} titulo />}
+          <strong>{zona?.nombre_zona ?? g.id_zona ?? "Sin zona"}</strong>
+        </span>
+        <span className="avisos__item-pie">
+          {g.origen === "alerta_lluvia" ? (
+            <span className="avisos__item-alerta">{alerta ? `Lluvia ${String(alerta.lluvia_mm_h).replace(".", ",")} mm/h` : "Alerta de lluvia"}</span>
+          ) : (
+            <span>Aviso manual</span>
+          )}
+          <span>· {destinatarios(g)}</span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
 // ---------- Historial ----------
 
 function FilaHistorial({ g, zona }: { g: GrupoAviso; zona?: ZonaInfo }) {
@@ -440,6 +463,8 @@ export function Avisos() {
     void avisosLocales().then(setLocales);
   }, []);
   const [errorGrupo, setErrorGrupo] = useState<{ clave: string; texto: string } | null>(null);
+  // Borrador abierto a la derecha (lista y detalle, como una bandeja de correo).
+  const [elegido, setElegido] = useState<string | null>(null);
   // Solo planeación aprueba: los demás roles ven la bandeja, sin acciones.
   const puedeAprobar = c.sesion?.rol === "planeacion";
 
@@ -512,9 +537,9 @@ export function Avisos() {
           </div>
         </div>
 
-        <p className="avisos__politica">
-          Cauce detecta las alertas y redacta el aviso; <strong>nada sale sin que alguien de planeación lo apruebe</strong>, y queda anotado quién lo aprobó y cuándo. A
-          los hogares solo se les escribe si aceptaron recibir avisos, por el canal que prefieren. Los teléfonos se ven siempre enmascarados.
+        <p className="avisos__politica" data-guia="avisos-politica">
+          Cauce detecta la lluvia y redacta el aviso; <strong>nada sale sin aprobación de planeación</strong> y queda anotado quién y cuándo. Solo a hogares que
+          aceptaron avisos; teléfonos enmascarados.
         </p>
         {!puedeAprobar && <Aviso>Solo planeación puede aprobar, descartar y crear avisos. Tu rol puede ver la bandeja.</Aviso>}
         {resultado && <Aviso tipo={resultado.tipo}>{resultado.texto}</Aviso>}
@@ -546,26 +571,41 @@ export function Avisos() {
               accion={botonNuevo || undefined}
             />
           ) : (
-            <div className="avisos__lista">
-              {porAprobar.map((g) => {
-                const alerta = g.id_alerta ? alertaPorId.get(g.id_alerta) : undefined;
-                return (
-                  <TarjetaBorrador
-                    key={g.clave}
-                    g={g}
-                    zona={g.id_zona ? zonas.get(g.id_zona) : undefined}
-                    alerta={alerta}
-                    estacion={nombreEstacion(alerta?.id_estacion)}
-                    puedeAprobar={puedeAprobar}
-                    usuario={usuario}
-                    ocupado={a.ocupados.has(g.clave)}
-                    onAprobar={(m) => void aprobar(g, m)}
-                    onDescartar={() => void descartar(g)}
-                    error={errorGrupo?.clave === g.clave ? errorGrupo.texto : undefined}
-                  />
-                );
-              })}
-            </div>
+            (() => {
+              const g = porAprobar.find((x) => x.clave === elegido) ?? porAprobar[0]!;
+              const alerta = g.id_alerta ? alertaPorId.get(g.id_alerta) : undefined;
+              return (
+                <div className="avisos__bandeja">
+                  <ul className="avisos__items" aria-label="Borradores por aprobar" data-guia="avisos-lista">
+                    {porAprobar.map((x) => (
+                      <FilaBorrador
+                        key={x.clave}
+                        g={x}
+                        zona={x.id_zona ? zonas.get(x.id_zona) : undefined}
+                        alerta={x.id_alerta ? alertaPorId.get(x.id_alerta) : undefined}
+                        elegida={x.clave === g.clave}
+                        onElegir={() => setElegido(x.clave)}
+                      />
+                    ))}
+                  </ul>
+                  <div data-guia="avisos-borrador">
+                    <TarjetaBorrador
+                      key={g.clave}
+                      g={g}
+                      zona={g.id_zona ? zonas.get(g.id_zona) : undefined}
+                      alerta={alerta}
+                      estacion={nombreEstacion(alerta?.id_estacion)}
+                      puedeAprobar={puedeAprobar}
+                      usuario={usuario}
+                      ocupado={a.ocupados.has(g.clave)}
+                      onAprobar={(m) => void aprobar(g, m)}
+                      onDescartar={() => void descartar(g)}
+                      error={errorGrupo?.clave === g.clave ? errorGrupo.texto : undefined}
+                    />
+                  </div>
+                </div>
+              );
+            })()
           )
         ) : enviados.length === 0 ? (
           <EstadoVacio icono={<IconoAvisos />} titulo="Todavía no hay avisos enviados" detalle="Aquí queda el historial: qué se aprobó, a quién iba, quién lo aprobó y cuándo, y lo que se descartó." />

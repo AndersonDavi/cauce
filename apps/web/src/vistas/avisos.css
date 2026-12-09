@@ -11,7 +11,7 @@
   flex-direction: column;
   gap: var(--esp-3);
   width: 100%;
-  max-width: 1040px;
+  max-width: 1240px;
   margin: 0 auto;
 }
 .avisos__barra {
@@ -115,11 +115,20 @@
 .avisos__previas--form {
   grid-template-columns: minmax(0, 1fr);
 }
+/* Aprobar y descartar siempre a la vista: se pegan al borde de abajo mientras se lee el borrador. */
 .avisos__acciones {
+  position: sticky;
+  bottom: calc(-1 * var(--esp-4));
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--esp-2);
+  margin: 0 calc(-1 * var(--esp-4)) calc(-1 * var(--esp-4));
+  padding: var(--esp-3) var(--esp-4);
+  border-top: 1px solid var(--separador);
+  border-radius: 0 0 var(--radio-l) var(--radio-l);
+  background: var(--elevada);
 }
 .avisos__ayuda-texto {
   display: inline-flex;
@@ -221,5 +230,81 @@
   .avisos__acciones > .ui-boton {
     flex: 1 1 auto;
     height: 42px;
+  }
+}
+
+/* Bandeja: lista compacta de borradores a la izquierda y el elegido a la derecha (menos scroll). */
+.avisos__bandeja {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  gap: var(--esp-3);
+  align-items: start;
+}
+.avisos__items {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.avisos__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: var(--esp-2) var(--esp-3);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-m);
+  background: var(--elevada);
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--rapido);
+}
+.avisos__item:hover {
+  border-color: var(--apagado);
+}
+.avisos__item[aria-current="true"] {
+  border-color: var(--tinta);
+  box-shadow: 0 0 0 1px var(--tinta);
+}
+.avisos__item-cab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.avisos__item-cab strong {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.avisos__item-pie {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+.avisos__item-alerta {
+  color: var(--senal-alerta);
+  font-weight: 600;
+}
+@container pagina (max-width: 820px) {
+  .avisos__bandeja {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .avisos__items {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+  }
+  .avisos__items li {
+    flex: 0 0 220px;
   }
 }
