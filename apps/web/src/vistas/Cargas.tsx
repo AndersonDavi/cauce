@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Carga, ConjuntoDatos, Hallazgo, TipoHallazgo } from "@cauce/contrato";
-import { Boton, Chip, Cifra, Esqueleto, IconoCosto, IconoEvento, IconoHogar, IconoInmueble, IconoZona, Pasos, Segmentado, Tarjeta, ZonaArchivo, numero, type Paso } from "../ui";
+import { Boton, Chip, Cifra, descargarArchivo, Esqueleto, IconoCosto, IconoEvento, IconoHogar, IconoInmueble, IconoZona, Pasos, Segmentado, Tarjeta, ZonaArchivo, numero, type Paso } from "../ui";
 import { hogaresVigentesMock, listarCargas, MODO, registrosDe, subirCarga, type DatosConjunto, type ModoCarga, type VersionCarga } from "../api/cliente";
 import { diferenciaCargas, plantillaCsv } from "../carga/limpieza";
 import {
@@ -367,10 +367,7 @@ export function Cargas() {
 
   const descargarPlantilla = () => {
     const { texto, nombre, tipo } = conf.plantilla();
-    const url = URL.createObjectURL(new Blob([texto], { type: tipo }));
-    const enlace = Object.assign(document.createElement("a"), { href: url, download: nombre });
-    enlace.click();
-    URL.revokeObjectURL(url);
+    descargarArchivo(texto, nombre, tipo);
   };
 
   const usarEjemplo = async () => {
