@@ -17,27 +17,84 @@ npm test             # incluye los tests de la API (apps/api/test)
 - Estado: `GET /api/v1/salud`.
 - Documentación OpenAPI: `http://127.0.0.1:8787/api/v1/docs` (JSON en `/api/v1/docs.json`).
 - El front en modo real (`VITE_API=real`) llega a la API por el proxy de Vite.
+- Al arrancar con el almacén vacío se carga el sample del reto (`data/sample`) con la misma limpieza que una carga subida.
+
+Con todo el stack (nginx, API y Postgres con PostGIS) ver [infra/README.md](../../infra/README.md).
+
+## Usuarios de prueba
+
+| Usuario | Correo | Rol |
+| --- | --- | --- |
+| `planeacion` | `planeacion@cauce.example` | Planeación |
+| `campo` | `campo@cauce.example` | Funcionario de campo |
+| `datos` | `datos@cauce.example` | Administrador de datos |
+
+La clave de los tres es `CLAVE_DEMO` (por defecto `cauce-demo`). Son cuentas de demostración: nunca una clave real.
+Las cuentas viven en el proceso, así que los cambios de perfil y de clave se pierden al reiniciar.
+
+```bash
+curl -X POST http://127.0.0.1:8787/api/v1/auth/login -H "Content-Type: application/json" -d '{"usuario":"planeacion","clave":"cauce-demo"}'
+```
+
+El token va en `Authorization: Bearer <token>` y dura 8 horas.
+
+## Rutas
+
+| Grupo | Rutas |
+| --- | --- |
+| Sesión | `POST /auth/login`, `GET` y `PATCH /auth/yo`, `PUT` y `DELETE /auth/yo/foto`, `POST /auth/yo/clave` |
+| Cargas | `POST /cargas` (multipart: `archivo`, `conjunto`, `modo`), `GET /cargas`, `GET /cargas/:id`, `GET /cargas/diferencia` |
+| Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` |
+| Modelo | `GET` y `PUT /modelo/parametros`, `GET /resultados`, `GET /resultados.csv`, `GET /indicadores` |
+| Pública | `GET /publico/zonas`, `GET /publico/zonas.geojson` (sin sesión, solo agregados por zona) |
+
+Quién puede usar cada ruta no se decide aquí: lo dice `RUTAS` en `@cauce/contrato`. Un guardia global lo lee; una ruta
+que no está en el contrato queda solo para funcionarios, salvo que se marque con `@Publica()`.
 
 ## Cómo está armado
 
 ```
-src/main.ts          arranque
-src/app.ts           arma la aplicación (prefijo, errores, OpenAPI); la usan el arranque y los tests
-src/config.ts        variables de entorno
-src/comun/           piezas transversales (formato de errores)
-src/<módulo>/        un módulo de NestJS por grupo de rutas: controller (HTTP) y service (caso de uso)
-test/                tests con Vitest y supertest
+src/main.ts              arranque
+src/app.ts               arma la aplicación (prefijo, errores, OpenAPI); la usan el arranque y los tests
+src/config.ts            variables de entorno (forma en config.tipos.ts)
+src/nucleo/              configuración y almacén, disponibles en todos los módulos
+src/almacen/             interfaz Almacen y sus dos implementaciones: memoria y postgres/
+src/limpieza/            lectura de CSV, XLSX y GeoJSON; la limpieza es la compartida con el front
+src/sesion/              ingreso, perfil y guardia de roles
+src/cargas/              cargas por conjunto, versiones y reporte de calidad
+src/modelo/              puntajes, niveles e indicadores con @cauce/motor
+src/datos/               zonas, inmuebles, eventos y costos vigentes
+src/publico/             vista pública agregada
+src/comun/               formato de errores
+test/                    tests con Vitest y supertest (test/ayudas.ts arma una API con sesión por rol)
 ```
 
+- Cada módulo tiene su `controller` (HTTP), su `service` (caso de uso) y sus tipos en `<módulo>.tipos.ts`.
 - El código corre con `tsx`, sin paso de compilación, igual que el resto del monorepo. Por eso la inyección de
   dependencias es siempre explícita: `constructor(@Inject(Servicio) private readonly servicio: Servicio)`.
 - Los errores salen como `{ "error": "mensaje en español" }`. Para un error propio se lanza `ErrorApi(estado, mensaje)`.
-- El cálculo no se reimplementa: sale de `@cauce/motor`.
+- El cálculo no se reimplementa: sale de `@cauce/motor`. Se recalcula solo cuando cambia una versión o los pesos.
+- La limpieza es la de `apps/web/src/carga` (la misma del modo mock). Encima, el servidor enmascara cualquier teléfono
+  completo y descarta geometrías de zona mal formadas (`src/limpieza/resguardo.ts`).
+
+## Almacén
+
+- `ALMACEN=memoria`: todo en el proceso. Para desarrollo y tests; se pierde al reiniciar.
+- `ALMACEN=postgres`: tablas `cargas` (cada versión con su reporte y sus datos en JSONB; no se modifican ni se borran)
+  y `parametros_modelo`. Además, los puntos de cada versión de inmuebles y las geometrías de zonas quedan en
+  `inmuebles_geo` y `zonas_geo` (EPSG:4326, índice GiST), listas para consultas espaciales o para abrirlas en QGIS.
+  El esquema se crea solo al arrancar.
+
+Los tests del almacén corren contra Postgres si existe `DATABASE_URL_PRUEBA`; si no, solo contra memoria.
 
 ## Variables de entorno
 
 Secretos solo por variables de entorno (`.env`, nunca en el repo). `.env.example` lista los nombres.
 `npm run dev:api` carga `apps/api/.env` si existe.
+
+- `SECRETO_SESION`: firma de los tokens. Sin él se genera uno al arrancar y las sesiones se pierden al reiniciar.
+- `CLAVE_DEMO`: clave de los usuarios de prueba.
+- `ALMACEN` y `DATABASE_URL`: dónde se guardan los datos.
 
 La redacción usa un servidor de inferencia de QVAC por HTTP (API compatible con OpenAI): el que presta la organización
 del reto o uno propio con `qvac serve --openai`. Variables: `QVAC_URL`, `QVAC_API_KEY` (token Bearer) y `QVAC_MODELO`.
