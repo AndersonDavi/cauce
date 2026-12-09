@@ -352,7 +352,7 @@ export function SistemaDiseno() {
         <p className="sd__nota">Sin foto, las iniciales sobre el color de tinta del tema. En celular el menú muestra solo la foto y abre con nombre, correo y rol.</p>
       </Seccion>
 
-      <Seccion titulo="Avisos e IA local" nombre="<Aviso> <InsigniaIA>">
+      <Seccion titulo="Avisos e IA (QVAC)" nombre="<Aviso> <InsigniaIA>">
         <div className="sd__formulario">
           <Aviso tipo="ok">Datos guardados.</Aviso>
           <Aviso tipo="error">La contraseña actual no es correcta.</Aviso>
@@ -364,7 +364,7 @@ export function SistemaDiseno() {
           <InsigniaIA fuente="plantilla" />
         </div>
         <p className="sd__nota">
-          La insignia dice de dónde salió un texto: redactado por la IA local (QVAC, en el equipo de la entidad) o por la plantilla de respaldo. Las cifras nunca
+          La insignia dice de dónde salió un texto: redactado con QVAC (un modelo abierto en un servidor de inferencia propio, nunca una nube de pago) o por la plantilla de respaldo. Las cifras nunca
           las pone la IA: salen del motor.
         </p>
       </Seccion>

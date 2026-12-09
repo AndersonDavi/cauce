@@ -28,25 +28,36 @@ export const SUGERENCIAS = [
   "¿Cómo se calcula el riesgo?",
 ];
 
-/** Todo lo que el asistente sabe responder; de aquí salen las sugerencias que aún no se han preguntado. */
-const MAS_SUGERENCIAS = ["¿Qué zona tiene más riesgo?", "¿Cómo genero la ficha para la familia?"];
+const ZONAS = "¿Qué zonas atiendo primero, con qué medida y por qué?";
+const BAJAN = "¿Cuántos inmuebles críticos bajarían de nivel con el plan?";
+const CALCULO = "¿Cómo se calcula el riesgo?";
+const PEOR_ZONA = "¿Qué zona tiene más riesgo?";
+const FICHA = "¿Cómo genero la ficha para la familia?";
 
-/** Qué conviene preguntar después de una respuesta, según la herramienta que usó. */
+/**
+ * Qué conviene preguntar después de una respuesta, según la herramienta que usó (las del motor en el servidor y las de
+ * las respuestas locales). Una respuesta sin herramienta (por ejemplo, cómo cargar datos) no propone nada.
+ */
 const SIGUE_DE: Record<string, string[]> = {
-  simular_plan: ["¿Cuántos inmuebles críticos bajarían de nivel con el plan?", "¿Qué zona tiene más riesgo?", "¿Cómo se calcula el riesgo?"],
-  parametros_modelo: ["¿Qué zonas atiendo primero, con qué medida y por qué?", "¿Qué zona tiene más riesgo?"],
-  ultima_carga: ["¿Cómo cargo datos nuevos?", "¿Qué zonas atiendo primero, con qué medida y por qué?"],
-  indicadores: ["¿Qué zonas atiendo primero, con qué medida y por qué?", "¿Cómo genero la ficha para la familia?"],
+  zonas_por_prioridad: [BAJAN, CALCULO],
+  detalle_zona: [ZONAS, BAJAN],
+  simular_plan: [ZONAS, CALCULO],
+  indicadores: [ZONAS, PEOR_ZONA],
+  inmuebles_prioritarios: [FICHA, CALCULO],
+  explicar_inmueble: [FICHA, ZONAS],
+  emergencias: [PEOR_ZONA, ZONAS],
+  parametros_modelo: [ZONAS, PEOR_ZONA],
+  ultima_carga: ["¿Cómo cargo datos nuevos?", ZONAS],
 };
 
 /**
- * Sugerencias para después de cada respuesta: nunca repite una pregunta ya hecha (no tiene sentido hacerle la misma),
- * pone primero las que siguen de la última respuesta y, cuando ya se preguntó todo, deja de ofrecerlas.
+ * Sugerencias del chat. En la bienvenida, las de siempre. Después de cada respuesta, máximo dos y solo las que siguen de
+ * esa respuesta (por la herramienta que usó), sin repetir lo ya preguntado: si no hay una buena continuación, ninguna.
  */
-export function sugerenciasSiguientes(preguntadas: string[], ultimaHerramienta?: string, max = 4): string[] {
+export function sugerenciasSiguientes(preguntadas: string[], ultimaHerramienta?: string): string[] {
+  if (preguntadas.length === 0) return SUGERENCIAS.slice(0, 4);
   const hechas = new Set(preguntadas.map((t) => sinTildes(t).trim()));
-  const orden = [...(ultimaHerramienta ? (SIGUE_DE[ultimaHerramienta] ?? []) : []), ...SUGERENCIAS, ...MAS_SUGERENCIAS];
-  return [...new Set(orden.filter((q) => !hechas.has(sinTildes(q).trim())))].slice(0, max);
+  return (ultimaHerramienta ? (SIGUE_DE[ultimaHerramienta] ?? []) : []).filter((q) => !hechas.has(sinTildes(q).trim())).slice(0, 2);
 }
 
 const MEDIDA: Record<string, string> = {

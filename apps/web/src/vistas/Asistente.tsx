@@ -1,7 +1,7 @@
 // Asistente de Cauce: botón flotante con la mascota y chat. Pregunta con el contexto de la app (plan, indicadores,
 // cargas) y abre las acciones dentro de la app. Solo para funcionarios.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BotonAsistente, PanelAsistente, type MensajeChat } from "../ui";
 import { preguntar, sugerenciasSiguientes } from "../api/asistente";
 import { MODO } from "../api/cliente";
@@ -28,7 +28,10 @@ export function Asistente() {
     }, 260);
   }, []);
   // Y al revés: abrir el chat en una ventana angosta guarda la ficha del inmueble. Nunca quedan uno encima del otro.
+  // La ficha que estaba abierta al abrir el chat sigue siendo el tema aunque se cierre para dejarle espacio.
+  const fichaAlAbrir = useRef<string | null>(null);
   const abrir = useCallback(() => {
+    fichaAlAbrir.current = c.seleccion;
     if (c.seleccion && window.innerWidth < 1280) c.seleccionar(null);
     setAbierto(true);
   }, [c]);
@@ -50,7 +53,10 @@ export function Asistente() {
       setMensajes((ms) => [...ms, { id: nuevoId(), de: "usuario", texto }]);
       setPensando(true);
       try {
-        const r = await preguntar(texto, historial, ruta, {
+        // La pantalla va con la pregunta (el servidor la pone en el prompt): la vista y, si hay una ficha abierta, su
+        // inmueble, para que "¿por qué está en crítico?" sepa de cuál se habla. Solo el código: nada del hogar.
+        const vista = [ruta, (c.seleccion ?? fichaAlAbrir.current) ? `ficha de ${c.seleccion ?? fichaAlAbrir.current}` : null].filter(Boolean).join(" · ").slice(0, 40);
+        const r = await preguntar(texto, historial, vista, {
           simulacion: c.simulacion,
           presupuesto: c.presupuesto,
           parametros: c.parametros,

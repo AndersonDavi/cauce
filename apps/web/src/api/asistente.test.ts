@@ -70,12 +70,13 @@ describe("asistente (respuestas locales)", () => {
     expect(responderLocal("¿Cómo se calcula el riesgo?", contexto).texto).not.toContain("No doy datos");
   });
 
-  it("las sugerencias no repiten lo ya preguntado y siguen el hilo de la última respuesta", () => {
+  it("las sugerencias: cuatro en la bienvenida; después, máximo dos que siguen de la respuesta y sin repetir", () => {
     expect(sugerenciasSiguientes([])).toHaveLength(4);
     const tras = sugerenciasSiguientes(["¿Cuándo fue la última carga de datos?"], "ultima_carga");
-    expect(tras).not.toContain("¿Cuándo fue la última carga de datos?");
     expect(tras[0]).toBe("¿Cómo cargo datos nuevos?");
-    expect(new Set(tras).size).toBe(tras.length);
+    expect(tras.length).toBeLessThanOrEqual(2);
+    expect(sugerenciasSiguientes(["¿Cuántos inmuebles críticos bajarían de nivel con el plan?"], "simular_plan")).not.toContain("¿Cuántos inmuebles críticos bajarían de nivel con el plan?");
+    expect(sugerenciasSiguientes(["¿Cómo cargo datos nuevos?"], undefined)).toEqual([]);
   });
 
   it("ignora tildes y mayúsculas, y sin coincidencias ofrece lo que sabe hacer", () => {

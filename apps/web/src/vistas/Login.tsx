@@ -1,10 +1,11 @@
-// Ingreso PROVISIONAL de diseño: acepta campos vacíos y guarda la sesión en el navegador.
-// El ingreso real usará POST /auth/login de la API.
+// Ingreso. Con los datos de ejemplo (modo mock) acepta campos vacíos y guarda la sesión en el navegador; con la API
+// (modo real) valida usuario y clave con POST /auth/login y guarda el token.
 
 import { useState, type FormEvent } from "react";
 import { Boton, CampoTexto, Flujo, Marca, Selector } from "../ui";
 import { useCauce, type SesionLocal } from "../estado/cauce";
 import { verificarClaveMock } from "../api/perfil";
+import { ingresar, MODO } from "../api/cliente";
 import "./login.css";
 
 const ROLES: { valor: SesionLocal["rol"]; etiqueta: string }[] = [
@@ -23,6 +24,16 @@ export function Login() {
 
   const entrar = async (e: FormEvent) => {
     e.preventDefault();
+    // Con la API (VITE_API=real) el ingreso es de verdad: usuario y clave contra POST /auth/login.
+    if (MODO === "real") {
+      try {
+        iniciarSesion(await ingresar(usuario, clave));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "No se pudo ingresar.");
+        document.getElementById("login-clave")?.focus();
+      }
+      return;
+    }
     // Con los datos de ejemplo se entra sin contraseña, salvo que la cuenta ya tenga una (se fija en Mi perfil).
     if (!(await verificarClaveMock(usuario, clave))) {
       setError("Contraseña incorrecta.");

@@ -768,12 +768,13 @@ export function Aviso({ tipo = "info", children }: { tipo?: "ok" | "error" | "in
 // ---------- Insignia de IA ----------
 
 /**
- * De dónde salió un texto: redactado por la IA local (QVAC, en el equipo de la entidad) o por la plantilla de respaldo.
- * Las cifras nunca las pone la IA: salen del motor.
+ * De dónde salió un texto: redactado con QVAC o por la plantilla de respaldo. QVAC corre en un servidor de inferencia
+ * propio (el de la entidad o, en el reto, el que presta la organización), nunca en una nube de pago; por eso la insignia
+ * dice "QVAC" y no "local". Las cifras nunca las pone la IA: salen del motor.
  */
 export function InsigniaIA({ fuente, modelo, equipo, onClick }: { fuente: "qvac" | "plantilla"; modelo?: string; equipo?: string; onClick?: () => void }) {
-  const texto = fuente === "qvac" ? ["IA local · QVAC", modelo, equipo].filter(Boolean).join(" · ") : "Plantilla";
-  const titulo = fuente === "qvac" ? "Redactado por un modelo que corre en el equipo de la entidad; ningún dato sale a la nube." : "QVAC no respondió: texto de plantilla con las mismas cifras.";
+  const texto = fuente === "qvac" ? ["IA · QVAC", modelo, equipo].filter(Boolean).join(" · ") : "Plantilla";
+  const titulo = fuente === "qvac" ? "Redactado con QVAC, un modelo abierto en un servidor de inferencia propio (no una nube de pago). Las cifras salen del motor de Cauce, no de la IA." : "QVAC no respondió: texto de plantilla con las mismas cifras.";
   const contenido = (
     <>
       {fuente === "qvac" ? (

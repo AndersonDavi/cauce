@@ -42,15 +42,23 @@ export function Prioridad() {
   const lista = useMemo(() => resultados.filter((r) => visibles.has(r.id_inmueble)), [resultados, visibles]);
   useEffect(() => setMostrar(PAGINA), [filtros]);
 
-  // Scroll infinito: cuando el final de la lista se acerca a la vista (400 px antes), se suman otros 50.
+  // Scroll infinito: solo cuando la persona llega al borde inferior de la lista se muestran los esqueletos y,
+  // tras una breve pausa (feedback de que está cargando), se suman otros 50. Si sale del borde antes, se cancela.
   const final = useRef<HTMLDivElement>(null);
   const hayMas = lista.length > mostrar;
   useEffect(() => {
     const el = final.current;
     if (!el || !hayMas) return;
-    const io = new IntersectionObserver((e) => e[0]?.isIntersecting && setMostrar((m) => m + PAGINA), { rootMargin: "400px 0px" });
+    let espera: ReturnType<typeof setTimeout> | undefined;
+    const io = new IntersectionObserver((e) => {
+      clearTimeout(espera);
+      if (e[0]?.isIntersecting) espera = setTimeout(() => setMostrar((m) => m + PAGINA), 600);
+    });
     io.observe(el);
-    return () => io.disconnect();
+    return () => {
+      clearTimeout(espera);
+      io.disconnect();
+    };
   }, [hayMas, mostrar]);
 
   return (

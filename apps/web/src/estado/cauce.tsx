@@ -119,6 +119,7 @@ export function CauceProvider({ children }: { children: ReactNode }) {
   }, []);
   const cerrarSesion = useCallback(() => {
     localStorage.removeItem("cauce.sesion");
+    localStorage.removeItem("cauce.token");
     setSesion(null);
     setSeleccion(null);
   }, []);
@@ -126,7 +127,11 @@ export function CauceProvider({ children }: { children: ReactNode }) {
   const [historial, setHistorial] = useState<VersionCarga[]>([]);
   const [vigentes, setVigentes] = useState<Record<ConjuntoDatos, string>>({ inmuebles: "", hogares: "", zonas: "", eventos: "", costos: "" });
 
+  // Con la API los datos piden sesión: se cargan (o se vuelven a cargar) cuando alguien ingresa. Con los de ejemplo, una vez.
+  const llaveDatos = MODO === "real" ? (sesion?.usuario ?? null) : "mock";
   useEffect(() => {
+    if (llaveDatos === null || (MODO === "real" && sesion?.rol === "publico")) return;
+    setError(null);
     cargarDatos().then(
       (d) => {
         setDatos(d);
@@ -168,7 +173,8 @@ export function CauceProvider({ children }: { children: ReactNode }) {
       },
       (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
     );
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [llaveDatos]);
 
   const mismaVersion = (a: VersionCarga, b: VersionCarga) => a.conjunto === b.conjunto && a.carga.id_carga === b.carga.id_carga;
   const agregarVersion = useCallback((v: VersionCarga) => setHistorial((h) => [v, ...h.filter((o) => !mismaVersion(o, v))]), []);
