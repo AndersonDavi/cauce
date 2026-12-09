@@ -1,0 +1,87 @@
+/* Mini gráficas del chat (ver graficas-chat.tsx) */
+.ui-grafica {
+  margin: 10px 0;
+  padding: 10px 12px 8px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-m);
+  background: var(--elevada);
+}
+.ui-grafica figcaption {
+  margin-bottom: 8px;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--apagado);
+}
+.ui-escala {
+  position: relative;
+  display: flex;
+  height: 12px;
+  gap: 2px;
+}
+.ui-escala__tramo {
+  flex-basis: 0;
+  min-width: 4px;
+}
+.ui-escala__tramo:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.ui-escala__tramo:last-of-type {
+  border-radius: 0 6px 6px 0;
+}
+.ui-escala__marca {
+  position: absolute;
+  top: -4px;
+  width: 3px;
+  height: 20px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--texto);
+  box-shadow: 0 0 0 2px var(--elevada);
+}
+.ui-escala__cortes {
+  position: relative;
+  height: 16px;
+  margin-top: 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--apagado);
+}
+.ui-escala__cortes span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.ui-escala__cortes span:first-child {
+  transform: none;
+}
+.ui-escala__cortes span:last-child {
+  transform: translateX(-100%);
+}
+.ui-escala__nombres,
+.ui-pesos__nombres {
+  display: flex;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--apagado);
+}
+.ui-escala__nombres span,
+.ui-pesos__nombres span {
+  flex-basis: 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-pesos {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+.ui-pesos__parte {
+  flex-basis: 0;
+  padding: 6px 0;
+  border-radius: 6px;
+  text-align: center;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: #fff;
+}

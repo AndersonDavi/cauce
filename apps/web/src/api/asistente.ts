@@ -129,11 +129,15 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
     const prm = c.parametros;
     return {
       texto:
-        "El puntaje de cada inmueble es:\n$$R = 100 × A × (wf·Vf + ws·Vs) × E$$\n" +
-        "- **A**, amenaza del sitio: nivel de la zona ajustado por distancia al cauce, pendiente o vegetación, y emergencias pasadas.\n" +
-        "- **Vf**, vulnerabilidad física (material, estado, ocupación, visitas) y **Vs**, social (menores, adultos mayores, discapacidad, SISBÉN, tenencia).\n" +
-        `- **E**, exposición. Pesos actuales: wf = ${String(prm.pesos.wf).replace(".", ",")}, ws = ${String(prm.pesos.ws).replace(".", ",")}.\n` +
-        `Cortes de nivel: medio desde ${prm.cortes.medio}, alto desde ${prm.cortes.alto} y crítico desde ${prm.cortes.critico}. Cada ficha del mapa muestra el desglose.`,
+        "El puntaje de cada inmueble es:\n$$R = 100 \\times A \\times (w_f V_f + w_s V_s) \\times E$$\n" +
+        "- $A$, amenaza del sitio: nivel de la zona ajustado por distancia al cauce, pendiente o vegetación, y emergencias pasadas.\n" +
+        "- $V_f$, vulnerabilidad física (material, estado, ocupación, visitas) y $V_s$, social (menores, adultos mayores, discapacidad, SISBÉN, tenencia).\n" +
+        "- $E$, exposición.\n" +
+        `Pesos actuales: $w_f$ = ${String(prm.pesos.wf).replace(".", ",")} y $w_s$ = ${String(prm.pesos.ws).replace(".", ",")}.\n` +
+        `[[pesos:${prm.pesos.wf},${prm.pesos.ws}]]\n` +
+        `Cortes de nivel: medio desde ${prm.cortes.medio}, alto desde ${prm.cortes.alto} y crítico desde ${prm.cortes.critico}.\n` +
+        `[[escala:${prm.cortes.medio},${prm.cortes.alto},${prm.cortes.critico}]]\n` +
+        "Cada ficha del mapa muestra el desglose del puntaje.",
       fuente: "plantilla",
       herramientas: [{ nombre: "parametros_modelo", resumen: "pesos y cortes" }],
       acciones: [{ etiqueta: "Ver los datos del modelo", ruta: "#/territorio?pestana=datos" }],

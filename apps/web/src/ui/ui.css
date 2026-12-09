@@ -1606,3 +1606,7 @@ a.ui-boton--primario {
     padding: 0;
   }
 }
+/* Gráfica dentro de una respuesta del chat ([[escala:…]] o [[pesos:…]]). */
+.ui-chat__grafica {
+  margin: 8px 0;
+}

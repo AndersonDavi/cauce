@@ -5,7 +5,8 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Mascota, type EstadoMascota } from "./mascota";
 import { InsigniaIA } from "./componentes";
-import { Formula } from "./formula";
+import { bloqueMatematico, conMatematicas, Latex } from "./formula";
+import { BarraPesos, EscalaCortes } from "./graficas-chat";
 import { EntradaMensaje, PensandoIA, TextoEnVivo, useSeguirFinal } from "./animaciones-chat";
 
 export interface MensajeChat {
@@ -18,12 +19,34 @@ export interface MensajeChat {
   error?: boolean;
 }
 
-/** Negritas (**así**) dentro de una línea. */
+/** Negritas (**así**) y matemáticas en línea ($w_f$) dentro de una línea. */
 function enLinea(t: string): ReactNode[] {
-  return t.split(/(\*\*[^*]+\*\*)/g).map((parte, i) => (parte.startsWith("**") && parte.endsWith("**") ? <strong key={i}>{parte.slice(2, -2)}</strong> : <Fragment key={i}>{parte}</Fragment>));
+  return conMatematicas(t, (plano) =>
+    plano.split(/(\*\*[^*]+\*\*)/g).map((parte, i) => (parte.startsWith("**") && parte.endsWith("**") ? <strong key={i}>{parte.slice(2, -2)}</strong> : <Fragment key={i}>{parte}</Fragment>)),
+  );
 }
 
-/** Markdown mínimo y seguro (sin innerHTML): párrafos, listas con "- " y listas numeradas "1. ". */
+/**
+ * Gráfica dentro de una respuesta, en su propia línea: [[escala:20,35,50]] (cortes de nivel, con el puntaje como
+ * cuarto número opcional) o [[pesos:0.5,0.5]] (pesos wf / ws). Mientras se escribe, una marca a medias no se muestra.
+ */
+function grafica(linea: string): ReactNode | undefined {
+  if (!linea.startsWith("[[")) return undefined;
+  const m = /^\[\[(escala|pesos):([\d.,\s]+)\]\]$/.exec(linea.trim());
+  if (!m) return null;
+  const n = m[2]!.split(",").map(Number);
+  if (m[1] === "escala") return <EscalaCortes medio={n[0]} alto={n[1]} critico={n[2]} valor={n[3]} />;
+  return (
+    <BarraPesos
+      partes={[
+        { etiqueta: "Física (wf)", valor: n[0] ?? 0.5 },
+        { etiqueta: "Social (ws)", valor: n[1] ?? 0.5 },
+      ]}
+    />
+  );
+}
+
+/** Markdown mínimo y seguro (sin innerHTML): párrafos, listas, fórmulas LaTeX ($$…$$ y $…$) y gráficas [[…]]. */
 function Texto({ texto }: { texto: string }) {
   const bloques: ReactNode[] = [];
   let lista: { tipo: "ul" | "ol"; items: string[] } | null = null;
@@ -40,11 +63,17 @@ function Texto({ texto }: { texto: string }) {
     lista = null;
   };
   for (const linea of texto.split("\n")) {
-    // Fórmula en bloque: "$$R = 100 × A × …$$" (mientras se escribe puede faltar el cierre).
-    if (linea.startsWith("$$")) {
+    // Fórmula LaTeX en bloque ("$$R = 100 \times A$$"); a medio escribir (sin el cierre) todavía no se muestra.
+    if (linea.trimStart().startsWith("$$")) {
       cerrar();
-      const formula = linea.replace(/^\$\$|\$\$$/g, "").trim();
-      if (formula) bloques.push(<Formula key={bloques.length} texto={formula} />);
+      const latex = bloqueMatematico(linea);
+      if (latex) bloques.push(<Latex key={bloques.length} texto={latex} bloque />);
+      continue;
+    }
+    const g = grafica(linea);
+    if (g !== undefined) {
+      cerrar();
+      if (g) bloques.push(<div key={bloques.length} className="ui-chat__grafica">{g}</div>);
       continue;
     }
     const ul = /^- (.*)/.exec(linea);
