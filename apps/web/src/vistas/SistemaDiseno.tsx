@@ -36,6 +36,7 @@ import {
   InsigniaIA,
   Leyenda,
   Marca,
+  Mascota,
   MenuUsuario,
   millones,
   numero,
@@ -368,8 +369,8 @@ export function SistemaDiseno() {
       </Seccion>
 
       <Seccion titulo="Tarjeta y leyenda" nombre="<Tarjeta> <Leyenda>">
-        <div className="sd__fila sd__fila--arriba">
-          <Tarjeta style={{ maxWidth: 280 }}>Tarjeta: superficie elevada con borde fino. Para agrupar indicadores o hallazgos.</Tarjeta>
+        <div className="sd__tres">
+          <Tarjeta>Tarjeta: superficie elevada con borde fino. Para agrupar indicadores o hallazgos.</Tarjeta>
           <Leyenda titulo="Riesgo" filas={(["critico", "alto", "medio", "bajo"] as const).map((n) => ({ color: COLOR_NIVEL[n], etiqueta: ETIQUETA_NIVEL[n] }))} />
           <Leyenda
             titulo="Amenaza"
@@ -404,6 +405,22 @@ export function SistemaDiseno() {
           <Esqueleto alto={14} ancho="70%" />
           <Esqueleto alto={14} ancho="45%" />
         </div>
+      </Seccion>
+
+      <Seccion titulo="Mascota del asistente" nombre="<Mascota>">
+        <div className="sd__fila sd__fila--ancha">
+          {(["reposo", "pensando", "hablando", "alerta", "triste", "travieso"] as const).map((e) => (
+            <div key={e} className="sd__icono" style={{ minWidth: 120 }}>
+              <Mascota estado={e} tamano={96} />
+              <code>{e}</code>
+            </div>
+          ))}
+        </div>
+        <p className="sd__nota">
+          Carita en pixel art de un solo color (hereda el color del texto). Reposo :) parpadea. Pensando :| mira de lado mientras se arma la respuesta.
+          Hablando alterna :) y :O mientras aparece el texto. Alerta :O tiembla cuando hay una alerta de lluvia. Triste :( para errores y travieso ;P para
+          respuestas ligeras.
+        </p>
       </Seccion>
 
       <Seccion titulo="Marca y fondo de flujo" nombre="<Marca> <Flujo>">

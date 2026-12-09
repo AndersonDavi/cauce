@@ -79,6 +79,17 @@
 .sd__fila--arriba {
   align-items: flex-start;
 }
+.sd__tres {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--esp-3);
+  align-items: start;
+}
+@media (max-width: 720px) {
+  .sd__tres {
+    grid-template-columns: 1fr;
+  }
+}
 .sd__formulario {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));

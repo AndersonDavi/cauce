@@ -1,0 +1,210 @@
+// Asistente de Cauce: responde preguntas sobre el plan, los datos y cómo usar la app.
+// En real va a POST /ia/preguntar: el back le da a QVAC herramientas del motor (indicadores, simular plan, zonas,
+// última carga) y la IA solo redacta. En mock se responde aquí con las mismas cifras que ya calculó el navegador y
+// plantillas de texto: las cifras salen siempre del motor, nunca de la IA.
+
+import { PREFIJO_API, type Inmueble, type MensajeAsistente, type ParametrosModelo, type RespuestaAsistente, type ResultadoInmueble, type ZonasGeoJSON } from "@cauce/contrato";
+import type { ResultadoPlan } from "@cauce/motor";
+import { MODO, type VersionCarga } from "./cliente";
+
+/** Lo que el asistente puede consultar (en mock): lo mismo que ya muestra la app. */
+export interface ContextoAsistente {
+  simulacion: ResultadoPlan | null;
+  presupuesto: number;
+  parametros: ParametrosModelo;
+  resultados: ResultadoInmueble[];
+  inmueblePorId: Map<string, Inmueble>;
+  zonas: ZonasGeoJSON;
+  historial: VersionCarga[];
+  vigentes: Record<string, string>;
+}
+
+export const SUGERENCIAS = [
+  "¿Qué zonas atiendo primero, con qué medida y por qué?",
+  "¿Cuántos inmuebles críticos bajarían de nivel con el plan?",
+  "¿Cuándo fue la última carga de datos?",
+  "¿Cómo cargo datos nuevos?",
+  "¿Cómo se calcula el riesgo?",
+];
+
+const MEDIDA: Record<string, string> = {
+  reubicar: "Reubicar",
+  mitigar_obra: "Obra de mitigación",
+  mitigar_mejoramiento: "Mejoramiento de vivienda",
+  vigilar: "Vigilar y controlar la ocupación",
+  comunicar: "Comunicar a las familias",
+};
+const CONJUNTO: Record<string, string> = { inmuebles: "Inmuebles", hogares: "Hogares", zonas: "Zonas", eventos: "Eventos", costos: "Costos" };
+
+const n = (x: number) => x.toLocaleString("es-CO");
+const millones = (cop: number) => `$${n(Math.round(cop / 1_000_000))} M`;
+const fecha = (iso: string) => new Date(iso).toLocaleString("es-CO", { dateStyle: "long", timeStyle: "short" });
+const sinTildes = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+
+function nombreZona(zonas: ZonasGeoJSON, id: string) {
+  return zonas.features.find((f) => f.properties.id_zona === id)?.properties.nombre_zona ?? id;
+}
+
+/** Responde en el navegador (modo mock). Exportada para probarla. */
+export function responderLocal(pregunta: string, c: ContextoAsistente): RespuestaAsistente {
+  const p = sinTildes(pregunta);
+  const tiene = (...palabras: string[]) => palabras.some((w) => p.includes(w));
+  const plan = c.simulacion?.plan;
+
+  // 1. ¿Qué zonas atiendo primero?
+  if (tiene("primero", "prioridad", "priorizar", "que zonas", "con que medida", "atiendo")) {
+    if (!plan) return sinDatos();
+    const dentro = plan.zonas.filter((z) => z.dentro_presupuesto).sort((a, b) => a.orden - b.orden);
+    const top = dentro.slice(0, 5);
+    const lineas = top.map(
+      (z) =>
+        `${z.orden}. **${z.id_zona} · ${nombreZona(c.zonas, z.id_zona)}**: ${MEDIDA[z.medida] ?? z.medida}. ${z.regla}. ` +
+        `${n(z.criticos_antes)} → ${n(z.criticos_despues)} críticos, ${n(z.personas)} personas, ${millones(z.costo_cop)}.`,
+    );
+    return {
+      texto:
+        `Con ${millones(c.presupuesto)} el plan atiende **${n(plan.meta.zonas_atendidas)} zonas** con ${n(dentro.length)} intervenciones. ` +
+        `Estas van primero, en orden de cuánto riesgo crítico bajan por peso invertido:\n` +
+        lineas.join("\n") +
+        (dentro.length > top.length ? `\nY ${n(dentro.length - top.length)} más en la pestaña Plan.` : ""),
+      fuente: "plantilla",
+      herramientas: [{ nombre: "simular_plan", resumen: `presupuesto ${millones(c.presupuesto)}, ${n(dentro.length)} intervenciones` }],
+      acciones: [{ etiqueta: "Ver el plan", ruta: "#/territorio?pestana=plan" }],
+    };
+  }
+
+  // 2. ¿Cuántos críticos bajan?
+  if (tiene("cuantos", "criticos", "bajarian", "bajan de nivel", "reduce", "reduccion")) {
+    if (!plan) return sinDatos();
+    const m = plan.meta;
+    const pct = m.criticos_antes ? Math.round((m.inmuebles_bajan / m.criticos_antes) * 100) : 0;
+    return {
+      texto:
+        `Si se ejecuta el plan, **${n(m.inmuebles_bajan)} de ${n(m.criticos_antes)} inmuebles críticos bajan de nivel** (−${pct} %). ` +
+        `Son ${n(m.personas_bajan)} personas que salen de riesgo crítico: ${n(m.vulnerables_bajan.menores_5)} menores de 5, ` +
+        `${n(m.vulnerables_bajan.adultos_mayores)} adultos mayores y ${n(m.vulnerables_bajan.personas_discapacidad)} personas con discapacidad. ` +
+        `Se invierten ${millones(m.costo_total_cop)} de ${millones(c.presupuesto)} en ${n(m.zonas_atendidas)} zonas.`,
+      fuente: "plantilla",
+      herramientas: [{ nombre: "simular_plan", resumen: `${n(m.inmuebles_bajan)} críticos bajan` }],
+      acciones: [{ etiqueta: "Ver el antes y después", ruta: "#/territorio?pestana=plan" }],
+    };
+  }
+
+  // 3. ¿Cuándo fue la última carga?
+  if (tiene("ultima carga", "ultimo cargue", "ultimo carga", "cuando se cargo", "cuando fue", "version vigente", "actualizad")) {
+    const lineas = Object.entries(c.vigentes)
+      .map(([conjunto, id]) => {
+        const v = c.historial.find((x) => x.conjunto === conjunto && x.carga.id_carga === id);
+        return v ? `- **${CONJUNTO[conjunto] ?? conjunto}**: ${v.carga.id_carga}, ${fecha(v.carga.fecha)}, por ${v.carga.usuario} (${n(v.carga.registros ?? 0)} registros).` : null;
+      })
+      .filter(Boolean);
+    return {
+      texto: lineas.length ? `Versión vigente de cada conjunto de datos:\n${lineas.join("\n")}` : "Todavía no hay cargas registradas.",
+      fuente: "plantilla",
+      herramientas: [{ nombre: "ultima_carga", resumen: `${lineas.length} conjuntos` }],
+      acciones: [{ etiqueta: "Ir a Cargar datos", ruta: "#/cargas" }],
+    };
+  }
+
+  // 4. ¿Cómo cargo datos?
+  if (tiene("cargo", "cargar", "subir", "subo", "plantilla", "formato", "csv", "excel", "xlsx")) {
+    return {
+      texto:
+        "En **Cargar datos** eliges qué conjunto subes (inmuebles, hogares, zonas, eventos o costos) y si el archivo trae **todo el conjunto** o **solo cambios**.\n" +
+        "- Sirve un CSV (o XLSX en el servidor) con las columnas de la plantilla; no importan mayúsculas, tildes ni si va separado por coma o punto y coma.\n" +
+        "- La limpieza corrige lo que puede (repetidos, coordenadas invertidas, barrios mal escritos) y marca lo que hay que vigilar.\n" +
+        "- Queda como una **versión nueva**: la vigente no cambia hasta que la uses.",
+      fuente: "plantilla",
+      herramientas: [],
+      acciones: [{ etiqueta: "Ir a Cargar datos", ruta: "#/cargas" }],
+    };
+  }
+
+  // 5. ¿Cómo se calcula el riesgo?
+  if (tiene("calcula", "formula", "puntaje", "modelo", "como se mide", "nivel de riesgo")) {
+    const prm = c.parametros;
+    return {
+      texto:
+        "El puntaje de cada inmueble es **R = 100 × A × (wf·Vf + ws·Vs) × E**:\n" +
+        "- **A**, amenaza del sitio: nivel de la zona ajustado por distancia al cauce, pendiente o vegetación, y emergencias pasadas.\n" +
+        "- **Vf**, vulnerabilidad física (material, estado, ocupación, visitas) y **Vs**, social (menores, adultos mayores, discapacidad, SISBÉN, tenencia).\n" +
+        `- **E**, exposición. Pesos actuales: wf = ${String(prm.pesos.wf).replace(".", ",")}, ws = ${String(prm.pesos.ws).replace(".", ",")}.\n` +
+        `Cortes de nivel: medio desde ${prm.cortes.medio}, alto desde ${prm.cortes.alto} y crítico desde ${prm.cortes.critico}. Cada ficha del mapa muestra el desglose.`,
+      fuente: "plantilla",
+      herramientas: [{ nombre: "parametros_modelo", resumen: "pesos y cortes" }],
+      acciones: [{ etiqueta: "Ver los datos del modelo", ruta: "#/territorio?pestana=datos" }],
+    };
+  }
+
+  // 6. ¿Qué zona tiene más críticos?
+  if (tiene("mas riesgo", "mas critic", "peor zona", "zona mas")) {
+    const conteo = new Map<string, number>();
+    for (const r of c.resultados) {
+      const zona = c.inmueblePorId.get(r.id_inmueble)?.id_zona;
+      if (r.nivel === "critico" && zona) conteo.set(zona, (conteo.get(zona) ?? 0) + 1);
+    }
+    const top = [...conteo].sort((a, b) => b[1] - a[1]).slice(0, 3);
+    return {
+      texto: top.length
+        ? `Zonas con más inmuebles en riesgo crítico:\n${top.map(([id, k], i) => `${i + 1}. **${id} · ${nombreZona(c.zonas, id)}**: ${n(k)} críticos.`).join("\n")}`
+        : "No hay inmuebles en riesgo crítico con los datos vigentes.",
+      fuente: "plantilla",
+      herramientas: [{ nombre: "indicadores", resumen: "críticos por zona" }],
+      acciones: [{ etiqueta: "Ver la lista priorizada", ruta: "#/territorio" }],
+    };
+  }
+
+  // 7. Ficha para la familia
+  if (tiene("ficha", "familia", "qr", "imprimir")) {
+    return {
+      texto:
+        "Abre un inmueble en el mapa o en la lista y usa **Ficha para la familia**: es una hoja en lenguaje claro con su nivel, por qué, qué hacer y a quién llamar. " +
+        "Se imprime o se comparte con un enlace o un QR; la familia la abre sin cuenta y no lleva datos personales.",
+      fuente: "plantilla",
+      herramientas: [],
+      acciones: [{ etiqueta: "Ir al mapa", ruta: "#/territorio" }],
+    };
+  }
+
+  if (tiene("hola", "buenas", "buenos dias", "que puedes", "ayuda", "quien eres")) {
+    return {
+      texto: "Hola, soy el asistente de Cauce. Respondo con las cifras del plan y de los datos vigentes, y te ayudo a usar la app. Prueba con una de estas preguntas:",
+      fuente: "plantilla",
+      herramientas: [],
+      acciones: [],
+    };
+  }
+
+  return {
+    texto:
+      "Todavía no sé responder eso con los datos de ejemplo. Puedo decirte qué zonas atender primero, cuántos críticos bajan con el plan, cuándo fue la última carga, cómo cargar datos o cómo se calcula el riesgo.",
+    fuente: "plantilla",
+    herramientas: [],
+    acciones: [],
+  };
+}
+
+function sinDatos(): RespuestaAsistente {
+  return { texto: "Todavía estoy cargando el plan. Intenta de nuevo en un momento.", fuente: "plantilla", herramientas: [], acciones: [] };
+}
+
+/** Pregunta al asistente. En real, al servidor (QVAC con herramientas del motor); en mock, aquí mismo. */
+export async function preguntar(pregunta: string, historial: MensajeAsistente[], vista: string, c: ContextoAsistente): Promise<RespuestaAsistente> {
+  if (MODO === "real") {
+    const token = localStorage.getItem("cauce.token");
+    const r = await fetch(`${PREFIJO_API}/ia/preguntar`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ pregunta, historial, vista }),
+    });
+    if (!r.ok) throw new Error(`${r.status} al preguntar`);
+    return (await r.json()) as RespuestaAsistente;
+  }
+  // Una pausa corta para que se note que "piensa" (la respuesta local es instantánea).
+  await new Promise((ok) => setTimeout(ok, 650));
+  return responderLocal(pregunta, c);
+}
