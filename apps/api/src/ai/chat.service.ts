@@ -127,7 +127,7 @@ export class ChatService {
         { role: "assistant", content: turno.texto },
         {
           role: "user",
-          content: `Tu respuesta trae cifras que no están en los datos consultados: ${ajenas.join(", ")}. ${obligarConsulta ? "No has hecho ninguna consulta: haz ahora la que corresponda y responde con sus cifras." : "Reescríbela usando solo cifras que estén en las consultas, sin calcular nada; si te falta un dato, consúltalo."}`,
+          content: `Tu respuesta trae cifras que no están en los datos consultados: ${ajenas.join(", ")}. ${obligarConsulta ? "No has hecho ninguna consulta: haz ahora la que corresponda y responde con sus cifras." : "Reescríbela usando solo cifras que estén en las consultas, sin calcular nada; si te falta un dato, consúltalo."} Responde de nuevo a la pregunta original como si fuera la primera vez: sin disculparte y sin mencionar esta corrección.`,
         },
       );
     }
