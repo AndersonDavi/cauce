@@ -7,3 +7,4 @@ export * from "./formato";
 export * from "./iconos";
 export * from "./navegacion";
 export * from "./flujo";
+export * from "./amenazas";

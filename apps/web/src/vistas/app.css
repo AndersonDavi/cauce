@@ -100,6 +100,38 @@
 .mapa {
   position: relative;
   min-height: 0;
+  /* Las reglas de espacio dependen del ancho del mapa, no de la ventana: el panel lateral le quita espacio. */
+  container: mapa / inline-size;
+}
+.mapa .maplibregl-ctrl-top-right {
+  transition: transform var(--medio) ease;
+}
+.mapa:has(.detalle) .maplibregl-ctrl-top-right {
+  transform: translateX(calc(-360px - var(--esp-3)));
+}
+/* Con la ficha de un inmueble abierta, las leyendas sobran y se encimarían con ella. */
+.mapa:has(.detalle) .mapa__leyendas {
+  display: none;
+}
+@container mapa (max-width: 760px) {
+  .detalle {
+    left: var(--esp-3);
+    right: 56px;
+    width: auto;
+  }
+  /* Mapa angosto: la ficha va a lo ancho y el zoom se queda en su sitio, a su derecha. */
+  .mapa:has(.detalle) .maplibregl-ctrl-top-right {
+    transform: none;
+  }
+  .mapa__leyendas {
+    left: var(--esp-3);
+    bottom: var(--esp-3);
+  }
+  .mapa__leyendas .ui-leyenda {
+    padding: var(--esp-2);
+    gap: 3px;
+    font-size: 11px;
+  }
 }
 .mapa__controles {
   position: absolute;
@@ -269,12 +301,15 @@
 }
 
 /* Detalle "por qué" */
+/* Debajo de la fila de controles del mapa (Plano/3D/Satélite y Simular amenazas), pegada al borde derecho; mientras
+   está abierta, los botones de zoom se corren a su izquierda para no quedar debajo ni pegados. */
 .detalle {
   position: absolute;
-  top: var(--esp-4);
-  right: 56px;
+  top: 64px;
+  right: var(--esp-3);
+  z-index: 3;
   width: 360px;
-  max-height: calc(100% - 2 * var(--esp-4));
+  max-height: calc(100% - 64px - var(--esp-4));
   overflow-y: auto;
   padding: var(--esp-4);
   border-radius: var(--radio-l);
@@ -661,3 +696,14 @@
   box-shadow: var(--sombra);
   cursor: pointer;
 }
+
+.detalle__amenaza,
+.publico__cabecera > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lista__detalle .ui-amenaza {
+  vertical-align: -2px;
+}
+

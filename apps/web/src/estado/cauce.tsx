@@ -38,6 +38,8 @@ interface EstadoCauce {
   setFiltros: (f: Filtros) => void;
   /** Ids que pasan los filtros. */
   visibles: Set<string>;
+  /** Zonas con algún inmueble que pasa los filtros; null sin filtros (se ven todas). */
+  zonasVisibles: Set<string> | null;
   seleccion: string | null;
   seleccionar: (id: string | null) => void;
   rol: Rol;
@@ -122,6 +124,10 @@ export function CauceProvider({ children }: { children: ReactNode }) {
     () => new Set(resultados.filter((r) => pasaFiltros(inmueblePorId.get(r.id_inmueble)!, r.nivel, filtros)).map((r) => r.id_inmueble)),
     [resultados, inmueblePorId, filtros],
   );
+  const zonasVisibles = useMemo(() => {
+    if (Object.values(filtros).every((v) => !v)) return null;
+    return new Set([...visibles].map((id) => inmueblePorId.get(id)!.id_zona));
+  }, [filtros, visibles, inmueblePorId]);
   const indicadores = useMemo(() => (datos ? calcularIndicadores(datos, resultados.filter((r) => visibles.has(r.id_inmueble))) : null), [datos, resultados, visibles]);
 
   const ids = useMemo(() => ({ id_plan: "simulacion", id_carga: datos?.carga.id_carga ?? "", autor: sesion?.usuario || "planeacion", fecha: new Date().toISOString() }), [datos, sesion]);
@@ -146,6 +152,7 @@ export function CauceProvider({ children }: { children: ReactNode }) {
     filtros,
     setFiltros,
     visibles,
+    zonasVisibles,
     seleccion,
     seleccionar: setSeleccion,
     rol,

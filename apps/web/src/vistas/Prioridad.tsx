@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { NIVELES } from "@cauce/contrato";
-import { Boton, ChipNivel, Cifra, COLOR_NIVEL, ETIQUETA_AMENAZA, ETIQUETA_NIVEL, numero, Punto, Tarjeta, unDecimal } from "../ui";
+import { Boton, ChipNivel, Cifra, COLOR_NIVEL, ETIQUETA_AMENAZA, ETIQUETA_NIVEL, IconoAmenaza, numero, Punto, Tarjeta, unDecimal } from "../ui";
 import { useCauce } from "../estado/cauce";
 import { Filtros } from "./Filtros";
 
@@ -61,7 +61,7 @@ export function Prioridad() {
                   {inm.barrio} · <span className="lista__id">{inm.id_inmueble}</span>
                 </span>
                 <span className="lista__detalle">
-                  {ETIQUETA_AMENAZA[inm.tipo_amenaza]} {inm.nivel_amenaza} · {inm.num_personas} pers.{vulnerables ? ` · ${vulnerables} vulnerables` : ""}
+                  <IconoAmenaza tipo={inm.tipo_amenaza} tamano={13} /> {ETIQUETA_AMENAZA[inm.tipo_amenaza]} {inm.nivel_amenaza} · {inm.num_personas} pers.{vulnerables ? ` · ${vulnerables} vulnerables` : ""}
                 </span>
               </span>
               <span className="lista__puntaje">{unDecimal(r.puntaje)}</span>

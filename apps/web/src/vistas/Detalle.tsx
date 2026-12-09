@@ -1,7 +1,7 @@
 // Panel "por qué": qué variables subieron el puntaje de un inmueble.
 
 import type { Contribucion, Factor } from "@cauce/contrato";
-import { Barra, Boton, ChipNivel, COLOR_FACTOR, ETIQUETA_AMENAZA, ETIQUETA_FACTOR, numero, unDecimal } from "../ui";
+import { Barra, Boton, ChipNivel, COLOR_AMENAZA, COLOR_FACTOR, ETIQUETA_AMENAZA, ETIQUETA_FACTOR, IconoAmenaza, numero, unDecimal } from "../ui";
 import { useCauce } from "../estado/cauce";
 
 const FACTORES: Factor[] = ["amenaza", "fisica", "social"];
@@ -61,7 +61,8 @@ export function Detalle() {
               </span>
               <strong>{unDecimal(valorFactor[f] * 100)} %</strong>
             </div>
-            <Barra valor={valorFactor[f]} color={COLOR_FACTOR[f]} etiqueta={ETIQUETA_FACTOR[f]} />
+            {/* La amenaza va en el color de su tipo (inundación azul, deslizamiento café, incendio naranja). */}
+            <Barra valor={valorFactor[f]} color={f === "amenaza" ? COLOR_AMENAZA[inm.tipo_amenaza] : COLOR_FACTOR[f]} etiqueta={ETIQUETA_FACTOR[f]} />
             <ul className="detalle__variables">
               {contribuciones.map((c: Contribucion) => (
                 <li key={c.variable} className={c.aporte === 0 ? "detalle__variable detalle__variable--nula" : "detalle__variable"}>
@@ -79,7 +80,9 @@ export function Detalle() {
 
       <section className="detalle__factor">
         <div className="detalle__factor-cabecera">
-          <span>{ETIQUETA_AMENAZA[inm.tipo_amenaza]}</span>
+          <span className="detalle__amenaza">
+            <IconoAmenaza tipo={inm.tipo_amenaza} tamano={18} /> {ETIQUETA_AMENAZA[inm.tipo_amenaza]}
+          </span>
           <span className="detalle__peso">{inm.fuente_amenaza}</span>
         </div>
         {inm.marcas.length > 0 && (

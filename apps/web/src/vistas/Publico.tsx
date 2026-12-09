@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { NIVELES, type NivelRiesgo } from "@cauce/contrato";
-import { COLOR_AMENAZA, COLOR_NIVEL, ETIQUETA_AMENAZA, numero, Punto } from "../ui";
+import { COLOR_AMENAZA, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, numero } from "../ui";
 import { useCauce } from "../estado/cauce";
 
 export function Publico() {
@@ -34,7 +34,7 @@ export function Publico() {
             <li key={id} className="publico__zona">
               <div className="publico__cabecera">
                 <span>
-                  <Punto color={COLOR_AMENAZA[z.tipo]} /> <strong>{z.nombre}</strong>
+                  <IconoAmenaza tipo={z.tipo} tamano={18} /> <strong>{z.nombre}</strong>
                 </span>
                 <span className="publico__sub">{ETIQUETA_AMENAZA[z.tipo]} · {z.localidad.replace("Localidad ", "")}</span>
               </div>

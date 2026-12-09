@@ -6,6 +6,7 @@ import {
   COLOR_NIVEL,
   ETIQUETA_NIVEL,
   Esqueleto,
+  IconoAmenaza,
   IconoCargar,
   IconoLuna,
   IconoMapa,
@@ -61,6 +62,7 @@ function Territorio({ publico }: { publico: boolean }) {
   const [pestana, setPestana] = useState<Pestana>("prioridad");
   const [modo, setModo] = useState<ModoMapa>(() => (localStorage.getItem("cauce.modoMapa") as ModoMapa | null) ?? "plano");
   const [abierto, setAbierto] = useState(() => localStorage.getItem("cauce.panel") !== "cerrado");
+  const [animar, setAnimar] = useState(() => localStorage.getItem("cauce.animar") !== "no");
   const conPlan = !publico && c.vistaMapa === "despues";
 
   const cambiarModo = (m: ModoMapa) => {
@@ -113,11 +115,12 @@ function Territorio({ publico }: { publico: boolean }) {
             inmuebles={c.datos.inmuebles}
             resultadoPorId={conPlan ? c.despuesPorId : c.resultadoPorId}
             visibles={c.visibles}
+            zonasVisibles={c.zonasVisibles}
             seleccion={c.seleccion}
             onSeleccion={c.seleccionar}
             tema={c.tema}
             modo={modo}
-            cortes={c.parametros.cortes}
+            animar={animar}
             encuadre={c.filtros.id_zona || null}
             soloZonas={publico}
           />
@@ -140,15 +143,32 @@ function Territorio({ publico }: { publico: boolean }) {
               { valor: "satelite", etiqueta: "Satélite" },
             ]}
           />
+          {modo === "3d" && (
+            <Boton
+              variante={animar ? "primario" : "secundario"}
+              tamano="s"
+              aria-pressed={animar}
+              title="Simulación ilustrativa, no un modelo físico: el agua sube desde el cauce, la tierra se desliza en la ladera y el fuego arde en la cobertura vegetal"
+              onClick={() => {
+                localStorage.setItem("cauce.animar", animar ? "no" : "si");
+                setAnimar(!animar);
+              }}
+            >
+              <IconoAmenaza tipo="inundacion" tamano={14} />
+              <IconoAmenaza tipo="deslizamiento" tamano={14} />
+              <IconoAmenaza tipo="incendio_forestal" tamano={14} />
+              Simular amenazas
+            </Boton>
+          )}
         </div>
         <div className="mapa__leyendas">
-          {!publico && <Leyenda titulo="Riesgo (hexágonos e inmuebles)" filas={(["critico", "alto", "medio", "bajo"] as const).map((n) => ({ color: COLOR_NIVEL[n], etiqueta: ETIQUETA_NIVEL[n] }))} />}
+          {!publico && <Leyenda titulo="Riesgo" filas={(["critico", "alto", "medio", "bajo"] as const).map((n) => ({ color: COLOR_NIVEL[n], etiqueta: ETIQUETA_NIVEL[n] }))} />}
           <Leyenda
-            titulo="Amenaza (borde de la zona)"
+            titulo="Amenaza"
             filas={[
-              { color: COLOR_AMENAZA.inundacion, etiqueta: "Inundación", forma: "area" },
-              { color: COLOR_AMENAZA.deslizamiento, etiqueta: "Deslizamiento", forma: "area" },
-              { color: COLOR_AMENAZA.incendio_forestal, etiqueta: "Incendio", forma: "area" },
+              { color: COLOR_AMENAZA.inundacion, etiqueta: "Inundación", icono: <IconoAmenaza tipo="inundacion" tamano={16} /> },
+              { color: COLOR_AMENAZA.deslizamiento, etiqueta: "Deslizamiento", icono: <IconoAmenaza tipo="deslizamiento" tamano={16} /> },
+              { color: COLOR_AMENAZA.incendio_forestal, etiqueta: "Incendio", icono: <IconoAmenaza tipo="incendio_forestal" tamano={16} /> },
               { color: COLOR_AMENAZA.inundacion, etiqueta: "Cauce", forma: "linea" },
             ]}
           />

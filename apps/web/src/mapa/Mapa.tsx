@@ -1,17 +1,18 @@
 // Mapa con MapLibre. Tres vistas: plano, 3D (relieve, cielo, edificios de OSM y cada inmueble extruido) y satélite.
-// De lejos, el riesgo va agregado en hexágonos (color = nivel medio, altura en 3D = riesgo acumulado); de cerca,
-// cada inmueble. La amenaza se lee por el borde y la etiqueta de cada zona.
+// De lejos, el riesgo se ve como mapa de calor por bandas; de cerca, cada inmueble (en 3D, una caja con sus pisos,
+// siempre por encima de los efectos de las amenazas). La amenaza se lee por el borde y la etiqueta de cada zona.
 // Patrón de Paradero (MIT): las capas propias se montan de nuevo en cada "style.load" al cambiar de tema.
 // Mapas base de OpenFreeMap (OSM, sin clave), relieve de Terrain Tiles (AWS Open Data) e imágenes de Esri.
 
 import { useEffect, useMemo, useRef } from "react";
-import maplibregl, { type ExpressionSpecification, type GeoJSONSource, type LngLatBoundsLike, type Map as MapaML } from "maplibre-gl";
+import maplibregl, { type ExpressionSpecification, type FilterSpecification, type GeoJSONSource, type LngLatBoundsLike, type Map as MapaML } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import type { Feature, FeatureCollection, Inmueble, NivelRiesgo, ParametrosModelo, Punto as PuntoGeo, ResultadoInmueble, ZonasGeoJSON } from "@cauce/contrato";
-import { nivelDe } from "@cauce/motor";
+import type { Feature, FeatureCollection, Inmueble, NivelRiesgo, Punto as PuntoGeo, ResultadoInmueble, ZonasGeoJSON } from "@cauce/contrato";
 import { COLOR_AMENAZA, COLOR_NIVEL } from "../ui";
 import type { Tema } from "../estado/cauce";
-import { etiquetasZonas, hexagonos, huellas } from "./hexagonos";
+import { etiquetasZonas, huellas } from "./geometrias";
+import { CAPAS_AMENAZAS_3D, cuadroAmenazas3d, datosAmenazas3d, hayAmenazasEnVista, montarAmenazas3d, type DatosAmenazas3d } from "./amenazas3d";
+import { apariencia, filtroEscena } from "./escena3d";
 
 export type ModoMapa = "plano" | "3d" | "satelite";
 
@@ -22,8 +23,8 @@ const ESTILOS: Record<Tema, string> = {
 const RELIEVE = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 const SATELITE = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 
-/** Zoom en el que los hexágonos dan paso a los inmuebles. */
-const Z_CAMBIO = 14.3;
+/** Zoom en el que el mapa de calor da paso a los inmuebles. */
+const Z_CAMBIO = 13.6;
 
 interface PropsPunto {
   id: string;
@@ -37,15 +38,18 @@ export interface MapaProps {
   inmuebles: Inmueble[];
   resultadoPorId: Map<string, ResultadoInmueble>;
   visibles: Set<string>;
-  cortes: ParametrosModelo["cortes"];
+  /** Zonas que pasan los filtros; null sin filtros. Las demás no se pintan (zonas, cauces, etiquetas, efectos). */
+  zonasVisibles: Set<string> | null;
   seleccion: string | null;
   onSeleccion: (id: string | null) => void;
   tema: Tema;
   modo: ModoMapa;
   /** Zona a encuadrar (filtro de zona); null encuadra todo. */
   encuadre: string | null;
-  /** Vista pública: solo zonas, sin inmuebles ni hexágonos. */
+  /** Vista pública: solo zonas, sin inmuebles ni mapa de calor. */
   soloZonas: boolean;
+  /** En 3D: agua que sube, tierra que se desliza y llamas. */
+  animar: boolean;
 }
 
 const colorPorTipo = (): ExpressionSpecification => ["match", ["get", "tipo_amenaza"], "inundacion", COLOR_AMENAZA.inundacion, "deslizamiento", COLOR_AMENAZA.deslizamiento, COLOR_AMENAZA.incendio_forestal];
@@ -82,12 +86,27 @@ function limites(zonas: ZonasGeoJSON, id_zona: string | null): LngLatBoundsLike 
 
 interface Datos {
   puntos: ReturnType<typeof puntos>;
-  hexagonos: ReturnType<typeof hexagonos>;
   huellas: ReturnType<typeof huellas>;
   etiquetas: ReturnType<typeof etiquetasZonas>;
 }
 
-function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string>) {
+/** Capas que se filtran por zona y su filtro original (se guarda la primera vez que se ve cada capa). */
+const CAPAS_POR_ZONA = ["zona-media", "zona-alta", "zona-borde", "cauce", "zona-etiqueta", "agua", "lodo", "brasas"];
+const filtroOriginal = new Map<string, FilterSpecification | undefined>();
+
+function filtrarZonas(m: MapaML, zonas: Set<string> | null) {
+  filtroEscena.zonas = zonas;
+  for (const id of CAPAS_POR_ZONA) {
+    if (!m.getLayer(id)) continue;
+    if (!filtroOriginal.has(id)) filtroOriginal.set(id, m.getFilter(id) ?? undefined);
+    const original = filtroOriginal.get(id);
+    const porZona = ["in", ["get", "id_zona"], ["literal", [...(zonas ?? [])]]] as FilterSpecification;
+    m.setFilter(id, zonas ? (original ? (["all", original, porZona] as FilterSpecification) : porZona) : (original ?? null));
+  }
+  m.triggerRepaint();
+}
+
+function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string>, d3: DatosAmenazas3d) {
   if (m.getSource("zonas")) return;
   const oscuro = p.tema === "oscuro";
   const fondo = oscuro ? "#09090B" : "#FFFFFF";
@@ -125,7 +144,6 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
   }
 
   m.addSource("zonas", { type: "geojson", data: p.zonas as never });
-  m.addSource("hexagonos", { type: "geojson", data: d.hexagonos as never, promoteId: "id" });
   m.addSource("huellas", { type: "geojson", data: d.huellas as never, promoteId: "id" });
   m.addSource("inmuebles", { type: "geojson", data: d.puntos as never, promoteId: "id" });
   m.addSource("etiquetas", { type: "geojson", data: d.etiquetas as never });
@@ -137,25 +155,34 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
   m.addLayer({ id: "zona-borde", type: "line", source: "zonas", filter: zona, layout: { "line-join": "round" }, paint: { "line-color": colorPorTipo(), "line-width": ["match", ["get", "nivel_amenaza"], "alta", 2.2, 1.2], "line-opacity": 0.95, "line-dasharray": ["match", ["get", "nivel_amenaza"], "alta", ["literal", [1]], ["literal", [2, 2]]] } });
   m.addLayer({ id: "cauce", type: "line", source: "zonas", filter: ["==", ["get", "elemento"], "cauce"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#5b8def", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 2, 16, 6] } });
 
-  // Hexágonos (lejos): planos en plano y satélite; columnas en 3D.
+  // Lejos: mapa de calor con bandas nítidas (como curvas de nivel) en los colores de riesgo.
+  // El radio crece con el zoom en base 2 para cubrir siempre el mismo terreno.
+  const banda = (desde: number, color: string): (number | string)[] => [desde - 0.012, color, desde + 0.012, color];
   m.addLayer({
-    id: "hex",
-    type: "fill",
-    source: "hexagonos",
-    maxzoom: Z_CAMBIO + 0.6,
-    paint: { "fill-color": colorPorNivel(), "fill-opacity": ["interpolate", ["linear"], ["zoom"], Z_CAMBIO - 0.6, 0.88, Z_CAMBIO + 0.4, 0], "fill-outline-color": fondo },
-  });
-  m.addLayer({
-    id: "hex-3d",
-    type: "fill-extrusion",
-    source: "hexagonos",
-    maxzoom: Z_CAMBIO + 1,
-    layout: { visibility: "none" },
+    id: "calor",
+    type: "heatmap",
+    source: "inmuebles",
+    maxzoom: Z_CAMBIO + 0.8,
     paint: {
-      "fill-extrusion-color": colorPorNivel(),
-      "fill-extrusion-height": ["+", 25, ["*", 1.6, ["get", "suma"]]],
-      "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], Z_CAMBIO, 0.9, Z_CAMBIO + 0.9, 0],
-      "fill-extrusion-vertical-gradient": true,
+      "heatmap-weight": ["*", ["get", "visible"], ["interpolate", ["linear"], ["get", "puntaje"], 0, 0, 20, 0.18, 35, 0.5, 50, 1, 80, 1.6]],
+      "heatmap-radius": ["interpolate", ["exponential", 2], ["zoom"], 10, 5, 13, 34, 15, 130],
+      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 10, 0.55, 15, 0.3],
+      "heatmap-color": [
+        "interpolate",
+        ["linear"],
+        ["heatmap-density"],
+        0,
+        "rgba(0,0,0,0)",
+        0.05,
+        "rgba(0,0,0,0)",
+        ...banda(0.07, COLOR_NIVEL.bajo + "99"),
+        ...banda(0.26, COLOR_NIVEL.medio + "CC"),
+        ...banda(0.48, COLOR_NIVEL.alto + "E6"),
+        ...banda(0.72, COLOR_NIVEL.critico),
+        1,
+        COLOR_NIVEL.critico,
+      ] as unknown as ExpressionSpecification,
+      "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], Z_CAMBIO - 0.6, 0.9, Z_CAMBIO + 0.6, 0],
     },
   });
 
@@ -179,11 +206,13 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
     id: "inmuebles-3d",
     type: "fill-extrusion",
     source: "huellas",
-    minzoom: Z_CAMBIO,
+    minzoom: Z_CAMBIO - 0.4,
     layout: { visibility: "none" },
     filter: ["==", ["get", "visible"], 1],
-    paint: { "fill-extrusion-color": colorPorNivel(), "fill-extrusion-height": ["get", "alto"], "fill-extrusion-base": 0, "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], Z_CAMBIO, 0, Z_CAMBIO + 0.8, 0.95] },
+    paint: { "fill-extrusion-color": colorPorNivel(), "fill-extrusion-height": ["get", "alto"], "fill-extrusion-base": 0, "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], Z_CAMBIO - 0.4, 0, Z_CAMBIO + 0.4, 1] },
   });
+  // Los efectos se dibujan antes que los inmuebles: los inmuebles quedan siempre por encima.
+  montarAmenazas3d(m, d3, "inmuebles-3d");
   m.addLayer({
     id: "inmueble-foco",
     type: "circle",
@@ -192,7 +221,11 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
     paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 10, 17, 20], "circle-color": "transparent", "circle-stroke-color": oscuro ? "#FAFAFA" : "#09090B", "circle-stroke-width": 2.5, "circle-pitch-alignment": "map" },
   });
 
-  // Etiqueta de cada zona en el color de su amenaza.
+  // Etiqueta de cada zona: su nombre en el color de la amenaza.
+  agregarEtiquetas(m, fondo);
+}
+
+function agregarEtiquetas(m: MapaML, fondo: string) {
   m.addLayer({
     id: "zona-etiqueta",
     type: "symbol",
@@ -201,19 +234,21 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
     layout: {
       "text-field": ["format", ["upcase", ["match", ["get", "tipo_amenaza"], "inundacion", "Inundación", "deslizamiento", "Deslizamiento", "Incendio"]], { "font-scale": 0.72 }, "\n", {}, ["get", "nombre"], {}],
       "text-font": ["Noto Sans Bold"],
-      "text-size": ["interpolate", ["linear"], ["zoom"], 11, 11, 15, 15],
+      "text-size": ["interpolate", ["linear"], ["zoom"], 11, 10, 15, 13],
       "text-letter-spacing": 0.02,
       "text-line-height": 1.15,
-      "text-allow-overlap": false,
-      "text-variable-anchor": ["top", "bottom", "left", "right"],
-      "text-radial-offset": 1.2,
+      "text-anchor": "bottom",
+      "text-offset": [0, -0.5],
     },
     paint: { "text-color": colorPorTipo(), "text-halo-color": fondo, "text-halo-width": 2, "text-halo-blur": 0.5 },
   });
 }
 
+/** Último modo pedido por mapa, para que un relieve diferido no se active si ya se salió del 3D. */
+const ultimoModoTres = new WeakMap<MapaML, boolean>();
+
 function aplicarModo(m: MapaML, p: MapaProps, base: Map<string, string>, animar: boolean) {
-  if (!m.getLayer("hex")) return;
+  if (!m.getLayer("calor")) return;
   const tres = p.modo === "3d";
   const sat = p.modo === "satelite";
   const ver = (id: string, si: boolean) => m.getLayer(id) && m.setLayoutProperty(id, "visibility", si ? "visible" : "none");
@@ -228,13 +263,21 @@ function aplicarModo(m: MapaML, p: MapaProps, base: Map<string, string>, animar:
   ver("satelite", sat);
   ver("sombras", !sat);
   ver("edificios-3d", tres);
-  ver("hex", !tres && !p.soloZonas);
-  ver("hex-3d", tres && !p.soloZonas);
+  ver("calor", !p.soloZonas);
   ver("inmuebles", !tres && !p.soloZonas);
   ver("inmuebles-3d", tres && !p.soloZonas);
   ver("inmueble-foco", !p.soloZonas);
+  for (const id of CAPAS_AMENAZAS_3D) ver(id, tres && p.animar);
 
-  m.setTerrain(tres ? { source: "relieve-terreno", exaggeration: 2.2 } : null);
+  // El relieve se activa después del primer cuadro dibujado con el estilo nuevo: activarlo durante "style.load"
+  // rompe el render de MapLibre. (No se espera a "idle": la animación de amenazas no deja que el mapa quede quieto.)
+  const ponerRelieve = () => {
+    if (m.getSource("relieve-terreno") && ultimoModoTres.get(m)) m.setTerrain({ source: "relieve-terreno", exaggeration: 2.2 });
+  };
+  ultimoModoTres.set(m, tres);
+  if (!tres) m.setTerrain(null);
+  else m.once("render", () => requestAnimationFrame(ponerRelieve));
+  m.triggerRepaint();
   if (tres) {
     m.setSky({
       "sky-color": p.tema === "oscuro" ? "#0b0b10" : "#cfe1f2",
@@ -257,20 +300,24 @@ export function Mapa(props: MapaProps) {
   const contenedor = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaML | null>(null);
   const capasBase = useRef(new Map<string, string>());
+  const temaMontado = useRef(props.tema);
+  apariencia.oscuro = props.tema === "oscuro";
   const ultimas = useRef(props);
   ultimas.current = props;
 
   const datos = useMemo<Datos>(
     () => ({
       puntos: puntos(props.inmuebles, props.resultadoPorId, props.visibles),
-      hexagonos: hexagonos(props.inmuebles, props.resultadoPorId, props.visibles, (x) => nivelDe(x, props.cortes)),
       huellas: huellas(props.inmuebles, props.resultadoPorId, props.visibles),
       etiquetas: etiquetasZonas(props.zonas),
     }),
-    [props.inmuebles, props.resultadoPorId, props.visibles, props.cortes, props.zonas],
+    [props.inmuebles, props.resultadoPorId, props.visibles, props.zonas],
   );
   const ultimosDatos = useRef(datos);
   ultimosDatos.current = datos;
+  const amenazas3d = useMemo(() => datosAmenazas3d(props.zonas, props.inmuebles), [props.zonas, props.inmuebles]);
+  const ultimasAmenazas = useRef(amenazas3d);
+  ultimasAmenazas.current = amenazas3d;
 
   // Crear una sola vez.
   useEffect(() => {
@@ -285,9 +332,12 @@ export function Mapa(props: MapaProps) {
       dragRotate: false,
     });
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
+    // Créditos plegados en el botón "i": MapLibre los abre al cargar y tapan las leyendas en mapas angostos.
+    m.once("load", () => m.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"));
     m.on("style.load", () => {
-      montarCapas(m, ultimas.current, ultimosDatos.current, capasBase.current);
+      montarCapas(m, ultimas.current, ultimosDatos.current, capasBase.current, ultimasAmenazas.current);
       aplicarModo(m, ultimas.current, capasBase.current, false);
+      filtrarZonas(m, ultimas.current.zonasVisibles);
     });
     m.once("load", () => {
       const b = limites(ultimas.current.zonas, null);
@@ -299,11 +349,7 @@ export function Mapa(props: MapaProps) {
     };
     m.on("click", "inmuebles", elegir);
     m.on("click", "inmuebles-3d", elegir);
-    // Un clic en un hexágono acerca la cámara a sus inmuebles.
-    const acercar = (e: maplibregl.MapLayerMouseEvent) => m.easeTo({ center: e.lngLat, zoom: Z_CAMBIO + 1.6, duration: 900 });
-    m.on("click", "hex", acercar);
-    m.on("click", "hex-3d", acercar);
-    for (const capa of ["inmuebles", "inmuebles-3d", "hex", "hex-3d"]) {
+    for (const capa of ["inmuebles", "inmuebles-3d"]) {
       m.on("mouseenter", capa, () => (m.getCanvas().style.cursor = "pointer"));
       m.on("mouseleave", capa, () => (m.getCanvas().style.cursor = ""));
     }
@@ -323,7 +369,12 @@ export function Mapa(props: MapaProps) {
 
   // Tema: otro mapa base; las capas vuelven en "style.load".
   useEffect(() => {
-    mapa.current?.setStyle(ESTILOS[props.tema]);
+    const m = mapa.current;
+    if (!m || temaMontado.current === props.tema) return;
+    temaMontado.current = props.tema;
+    // Con el relieve activo, cambiar de estilo deja al terreno sin su fuente y rompe el render.
+    m.setTerrain(null);
+    m.setStyle(ESTILOS[props.tema]);
   }, [props.tema]);
 
   // Vista: plano, 3D o satélite.
@@ -331,13 +382,44 @@ export function Mapa(props: MapaProps) {
     const m = mapa.current;
     if (m) aplicarModo(m, props, capasBase.current, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.modo, props.soloZonas]);
+  }, [props.modo, props.soloZonas, props.animar]);
 
-  // Datos: niveles, filtros y cortes.
+  // Simular amenazas: bucle solo en 3D, activado y con la cámara cerca (de lejos no se ven).
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || props.modo !== "3d" || !props.animar) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const quieto = () => cuadroAmenazas3d(m, amenazas3d, 3.2);
+      quieto();
+      m.once("idle", quieto);
+      return;
+    }
+    let cuadro = 0;
+    let previo = 0;
+    const inicio = performance.now();
+    const bucle = (ahora: number) => {
+      // ~24 cuadros por segundo, también mientras se arrastra. Sin zonas de amenaza en pantalla no se anima: así el mapa
+      // no se redibuja sin necesidad (lo caro es redibujar el 3D, no actualizar los efectos).
+      if (ahora - previo >= 42 && m.getZoom() >= 12.5 && hayAmenazasEnVista(m, amenazas3d, filtroEscena.zonas)) {
+        previo = ahora;
+        cuadroAmenazas3d(m, amenazas3d, (ahora - inicio) / 1000);
+      }
+      cuadro = requestAnimationFrame(bucle);
+    };
+    cuadro = requestAnimationFrame(bucle);
+    return () => cancelAnimationFrame(cuadro);
+  }, [props.modo, props.animar, amenazas3d]);
+
+  // Zonas filtradas.
+  useEffect(() => {
+    const m = mapa.current;
+    if (m?.getLayer("zona-media")) filtrarZonas(m, props.zonasVisibles);
+  }, [props.zonasVisibles]);
+
+  // Datos: niveles y filtros.
   useEffect(() => {
     const m = mapa.current;
     (m?.getSource("inmuebles") as GeoJSONSource | undefined)?.setData(datos.puntos as never);
-    (m?.getSource("hexagonos") as GeoJSONSource | undefined)?.setData(datos.hexagonos as never);
     (m?.getSource("huellas") as GeoJSONSource | undefined)?.setData(datos.huellas as never);
   }, [datos]);
 

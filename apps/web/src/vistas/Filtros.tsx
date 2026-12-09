@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { NIVELES } from "@cauce/contrato";
-import { Boton, ETIQUETA_AMENAZA, ETIQUETA_NIVEL, Selector } from "../ui";
+import { Boton, COLOR_NIVEL, ETIQUETA_AMENAZA, ETIQUETA_NIVEL, IconoAmenaza, Punto, Selector } from "../ui";
+import type { TipoAmenaza } from "@cauce/contrato";
 import { FILTROS_VACIOS, useCauce, type Filtros as TipoFiltros } from "../estado/cauce";
 
 const unicos = (v: string[]) => [...new Set(v)].sort((a, b) => a.localeCompare(b, "es"));
@@ -16,7 +17,10 @@ export function Filtros() {
     return {
       localidades: unicos(inmuebles.map((i) => i.localidad)).map((v) => ({ valor: v, etiqueta: v.replace("Localidad ", "") })),
       barrios: unicos(enLocalidad.map((i) => i.barrio)).map((v) => ({ valor: v, etiqueta: v })),
-      zonas: unicos(enLocalidad.map((i) => i.id_zona)).map((v) => ({ valor: v, etiqueta: `${v} · ${nombreZona.get(v) ?? ""}` })),
+      zonas: unicos(enLocalidad.map((i) => i.id_zona)).map((v) => {
+        const tipo = enLocalidad.find((i) => i.id_zona === v)!.tipo_amenaza;
+        return { valor: v, etiqueta: `${v} · ${nombreZona.get(v) ?? ""}`, icono: <IconoAmenaza tipo={tipo} tamano={16} /> };
+      }),
     };
   }, [inmuebles, datos, filtros.localidad]);
 
@@ -31,13 +35,13 @@ export function Filtros() {
       <Selector
         etiqueta="Amenaza"
         valor={filtros.tipo_amenaza}
-        opciones={Object.entries(ETIQUETA_AMENAZA).map(([valor, etiqueta]) => ({ valor, etiqueta }))}
+        opciones={Object.entries(ETIQUETA_AMENAZA).map(([valor, etiqueta]) => ({ valor, etiqueta, icono: <IconoAmenaza tipo={valor as TipoAmenaza} tamano={16} /> }))}
         onCambio={(v) => cambiar({ tipo_amenaza: v as TipoFiltros["tipo_amenaza"] })}
       />
       <Selector
         etiqueta="Nivel de riesgo"
         valor={filtros.nivel}
-        opciones={[...NIVELES].reverse().map((n) => ({ valor: n, etiqueta: ETIQUETA_NIVEL[n] }))}
+        opciones={[...NIVELES].reverse().map((n) => ({ valor: n, etiqueta: ETIQUETA_NIVEL[n], icono: <Punto color={COLOR_NIVEL[n]} /> }))}
         onCambio={(v) => cambiar({ nivel: v as TipoFiltros["nivel"] })}
         todas="Todos"
       />

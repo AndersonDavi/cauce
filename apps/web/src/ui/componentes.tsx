@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import type { NivelRiesgo } from "@cauce/contrato";
 import { COLOR_NIVEL, ETIQUETA_NIVEL } from "./colores";
 
@@ -51,31 +51,133 @@ export function Segmentado<T extends string>({ opciones, valor, onCambio, lleno,
 
 // ---------- Selector ----------
 
+export interface OpcionSelector {
+  valor: string;
+  etiqueta: string;
+  /** Ícono opcional a la izquierda (p. ej. la insignia de una amenaza). */
+  icono?: ReactNode;
+}
+
+/**
+ * Desplegable propio (no el nativo del sistema): mismo aspecto en todos los navegadores, ícono por opción y manejo
+ * con teclado (flechas, Inicio/Fin, Enter, Esc y saltar escribiendo la primera letra). Patrón combobox + listbox.
+ */
 export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas", obligatorio, error }: {
   etiqueta: string;
   valor: string;
-  opciones: { valor: string; etiqueta: string }[];
+  opciones: OpcionSelector[];
   onCambio: (v: string) => void;
   todas?: string | null;
   obligatorio?: boolean;
   error?: string;
 }) {
+  const id = useId();
+  const raiz = useRef<HTMLDivElement>(null);
+  const listaRef = useRef<HTMLUListElement>(null);
+  const lista: OpcionSelector[] = todas !== null ? [{ valor: "", etiqueta: todas }, ...opciones] : opciones;
+  const indiceActual = Math.max(0, lista.findIndex((o) => o.valor === valor));
+  const actual = lista[indiceActual];
+  const [abierto, setAbierto] = useState(false);
+  const [activo, setActivo] = useState(indiceActual);
+
+  // Cerrar al hacer clic afuera.
+  useEffect(() => {
+    if (!abierto) return;
+    const fuera = (e: PointerEvent) => {
+      if (!raiz.current?.contains(e.target as Node)) setAbierto(false);
+    };
+    document.addEventListener("pointerdown", fuera);
+    return () => document.removeEventListener("pointerdown", fuera);
+  }, [abierto]);
+
+  // Mantener visible la opción activa al moverse con el teclado.
+  useEffect(() => {
+    if (abierto) listaRef.current?.children[activo]?.scrollIntoView({ block: "nearest" });
+  }, [abierto, activo]);
+
+  const abrir = () => {
+    setActivo(indiceActual);
+    setAbierto(true);
+  };
+  const elegir = (i: number) => {
+    const o = lista[i];
+    if (o) onCambio(o.valor);
+    setAbierto(false);
+  };
+  const teclado = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const ultimo = lista.length - 1;
+    if (!abierto && ["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) {
+      e.preventDefault();
+      abrir();
+      return;
+    }
+    if (!abierto) return;
+    if (e.key === "ArrowDown") setActivo((i) => Math.min(ultimo, i + 1));
+    else if (e.key === "ArrowUp") setActivo((i) => Math.max(0, i - 1));
+    else if (e.key === "Home") setActivo(0);
+    else if (e.key === "End") setActivo(ultimo);
+    else if (e.key === "Enter" || e.key === " ") elegir(activo);
+    else if (e.key === "Escape" || e.key === "Tab") {
+      setAbierto(false);
+      if (e.key === "Tab") return;
+    } else if (e.key.length === 1) {
+      const letra = e.key.toLowerCase();
+      const desde = lista.findIndex((o, i) => i > activo && o.etiqueta.toLowerCase().startsWith(letra));
+      const i = desde >= 0 ? desde : lista.findIndex((o) => o.etiqueta.toLowerCase().startsWith(letra));
+      if (i >= 0) setActivo(i);
+    } else return;
+    e.preventDefault();
+  };
+
   return (
-    <label className={clases("ui-campo", error && "ui-campo--error")}>
-      <span className="ui-campo__etiqueta">
+    <div ref={raiz} className={clases("ui-campo", "ui-desplegable", error && "ui-campo--error", abierto && "ui-desplegable--abierto")}>
+      <span className="ui-campo__etiqueta" id={`${id}-etiqueta`}>
         {etiqueta}
         {obligatorio && <span className="ui-campo__obligatorio"> *</span>}
       </span>
-      <select className="ui-select" value={valor} onChange={(e) => onCambio(e.target.value)} aria-label={etiqueta} aria-invalid={!!error}>
-        {todas !== null && <option value="">{todas}</option>}
-        {opciones.map((o) => (
-          <option key={o.valor} value={o.valor}>
-            {o.etiqueta}
-          </option>
-        ))}
-      </select>
+      <button
+        type="button"
+        className="ui-select"
+        role="combobox"
+        aria-haspopup="listbox"
+        aria-expanded={abierto}
+        aria-controls={`${id}-lista`}
+        aria-labelledby={`${id}-etiqueta`}
+        aria-activedescendant={abierto ? `${id}-${activo}` : undefined}
+        aria-invalid={!!error}
+        aria-required={obligatorio}
+        onClick={() => (abierto ? setAbierto(false) : abrir())}
+        onKeyDown={teclado}
+      >
+        {actual?.icono}
+        <span className={clases("ui-select__texto", actual?.valor === "" && "ui-select__texto--vacio")}>{actual?.etiqueta}</span>
+      </button>
+      {abierto && (
+        <ul ref={listaRef} id={`${id}-lista`} role="listbox" aria-labelledby={`${id}-etiqueta`} className="ui-lista">
+          {lista.map((o, i) => (
+            <li
+              key={o.valor || "__todas"}
+              id={`${id}-${i}`}
+              role="option"
+              aria-selected={o.valor === valor}
+              className={clases("ui-lista__opcion", i === activo && "ui-lista__opcion--activa")}
+              onPointerEnter={() => setActivo(i)}
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() => elegir(i)}
+            >
+              {o.icono}
+              <span className="ui-lista__texto">{o.etiqueta}</span>
+              {o.valor === valor && (
+                <svg className="ui-lista__marca" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M5 12.5 10 17 19 7" />
+                </svg>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {error && <span className="ui-campo__error">{error}</span>}
-    </label>
+    </div>
   );
 }
 
@@ -130,13 +232,15 @@ export function Esqueleto({ ancho = "100%", alto = 14, style }: { ancho?: number
   return <div className="ui-esqueleto" style={{ width: ancho, height: alto, ...style }} aria-hidden />;
 }
 
-export function Leyenda({ titulo, filas }: { titulo: string; filas: { color: string; etiqueta: ReactNode; forma?: "punto" | "area" | "linea" }[] }) {
+export function Leyenda({ titulo, filas }: { titulo: string; filas: { color: string; etiqueta: ReactNode; forma?: "punto" | "area" | "linea"; icono?: ReactNode }[] }) {
   return (
     <div className="ui-leyenda">
       <span className="ui-leyenda__titulo">{titulo}</span>
       {filas.map((f, i) => (
         <span key={i} className="ui-leyenda__fila">
-          {f.forma === "area" ? (
+          {f.icono ? (
+            f.icono
+          ) : f.forma === "area" ? (
             <span className="ui-muestra" style={{ background: f.color, opacity: 0.45, outline: `1.5px solid ${f.color}` }} />
           ) : f.forma === "linea" ? (
             <span className="ui-muestra" style={{ height: 3, background: f.color }} />
