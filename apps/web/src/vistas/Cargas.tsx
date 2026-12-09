@@ -2,9 +2,9 @@
 // (reporte de calidad) y llevar el historial de versiones. Cada carga es una versión; se compara con la anterior y se
 // puede pasar a trabajar con ella.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Carga, ConjuntoDatos, Hallazgo, TipoHallazgo } from "@cauce/contrato";
-import { Boton, Chip, Cifra, Esqueleto, Pasos, Segmentado, Tarjeta, ZonaArchivo, numero, type Paso } from "../ui";
+import { Boton, Chip, Cifra, Esqueleto, IconoCosto, IconoEvento, IconoHogar, IconoInmueble, IconoZona, Pasos, Segmentado, Tarjeta, ZonaArchivo, numero, type Paso } from "../ui";
 import { hogaresVigentesMock, listarCargas, MODO, registrosDe, subirCarga, type DatosConjunto, type ModoCarga, type VersionCarga } from "../api/cliente";
 import { diferenciaCargas, plantillaCsv } from "../carga/limpieza";
 import {
@@ -107,6 +107,7 @@ const CONJUNTOS: Record<ConjuntoDatos, Conjunto> = {
   },
 };
 const ORDEN: ConjuntoDatos[] = ["inmuebles", "hogares", "zonas", "eventos", "costos"];
+const ICONO: Record<ConjuntoDatos, () => ReactNode> = { inmuebles: IconoInmueble, hogares: IconoHogar, zonas: IconoZona, eventos: IconoEvento, costos: IconoCosto };
 
 const TITULO_HALLAZGO: Record<TipoHallazgo, string> = {
   fila_invalida: "Filas inválidas",
@@ -403,7 +404,12 @@ export function Cargas() {
           const v = vigenteDe(x);
           return (
             <button key={x} type="button" role="tab" aria-selected={x === conjunto} className="carga__conjunto" onClick={() => cambiarConjunto(x)}>
-              <strong>{CONJUNTOS[x].etiqueta}</strong>
+              <span className="carga__conjunto-cab">
+                <span className="carga__conjunto-icono" aria-hidden>
+                  {ICONO[x]()}
+                </span>
+                <strong>{CONJUNTOS[x].etiqueta}</strong>
+              </span>
               <span>{v ? `${numero(v.carga.registros ?? registrosDe(v))} ${CONJUNTOS[x].varios}` : "Sin datos"}</span>
               <span className="carga__conjunto-version">{v ? `${v.carga.id_carga} · vigente` : "—"}</span>
             </button>

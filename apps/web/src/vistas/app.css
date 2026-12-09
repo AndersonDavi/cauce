@@ -1035,6 +1035,32 @@
 .carga__conjunto strong {
   font-size: 15px;
 }
+.carga__conjunto-cab {
+  display: flex !important;
+  align-items: center;
+  gap: var(--esp-2);
+  margin-bottom: 2px;
+  color: var(--texto) !important;
+  overflow: visible !important;
+}
+.carga__conjunto-icono {
+  display: grid !important;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radio-m);
+  background: var(--relleno);
+  color: var(--texto) !important;
+}
+.carga__conjunto-icono svg {
+  width: 18px;
+  height: 18px;
+}
+.carga__conjunto[aria-selected="true"] .carga__conjunto-icono {
+  background: var(--tinta);
+  color: var(--sobre-tinta) !important;
+}
 .carga__conjunto span {
   font-size: var(--texto-xs);
   color: var(--apagado);

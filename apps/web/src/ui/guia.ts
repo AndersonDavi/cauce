@@ -20,7 +20,14 @@ const marcarVista = (usuario: string, pantalla: string) => localStorage.setItem(
 export function mostrarGuia(pantalla: string, pasos: PasoGuia[], usuario: string, forzar = false): void {
   if (!pasos.length || (!forzar && guiaVista(usuario, pantalla))) return;
   // Los pasos cuyo elemento no está en pantalla (por ejemplo, un panel plegado) se saltan.
-  const visibles = pasos.filter((p) => !p.elemento || document.querySelector(p.elemento));
+  const visibles = pasos.filter((p) => {
+    if (!p.elemento) return true;
+    const el = document.querySelector(p.elemento);
+    if (!el) return false;
+    // Un panel plegado sigue en la página pero sin ancho: señalarlo mostraría una barrita vacía.
+    const r = el.getBoundingClientRect();
+    return r.width > 40 && r.height > 20 && getComputedStyle(el).visibility !== "hidden";
+  });
   if (!visibles.length) return;
   let noMostrar = false;
   let terminada = false;

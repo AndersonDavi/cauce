@@ -17,6 +17,38 @@ export const IconoMapa = () => (
   </Icono>
 );
 
+/** Íconos de los conjuntos de datos (Cargar datos). */
+export const IconoInmueble = () => (
+  <Icono>
+    <path d="M4 11 12 4l8 7" />
+    <path d="M6 9.5V20h12V9.5M10 20v-5h4v5" />
+  </Icono>
+);
+export const IconoHogar = () => (
+  <Icono>
+    <circle cx="9" cy="8" r="3" />
+    <path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.5M17.5 14a5 5 0 0 1 3 5" />
+  </Icono>
+);
+export const IconoZona = () => (
+  <Icono>
+    <path d="m5 7 6-3 8 3 1 9-7 4-8-3Z" />
+    <path d="M9 10.5c1.5-1 4-1 5 .5s.5 3.5-1.5 4" strokeDasharray="2 2" />
+  </Icono>
+);
+export const IconoEvento = () => (
+  <Icono>
+    <path d="M12 3 2.5 20h19Z" />
+    <path d="M12 10v4M12 17h.01" />
+  </Icono>
+);
+export const IconoCosto = () => (
+  <Icono>
+    <ellipse cx="12" cy="7" rx="7" ry="3" />
+    <path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5" />
+  </Icono>
+);
+
 export const IconoGuia = () => (
   <Icono width="18" height="18">
     <circle cx="12" cy="12" r="9" />
