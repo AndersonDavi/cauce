@@ -19,7 +19,7 @@ services:
       context: .
       dockerfile: infra/api.Dockerfile
     environment:
-      ALMACEN: ${ALMACEN:-memoria}
+      ALMACEN: ${ALMACEN:-postgres}
       DATABASE_URL: postgres://cauce:${POSTGRES_PASSWORD:-}@db:5432/cauce
       SECRETO_SESION: ${SECRETO_SESION:-}
       CLAVE_DEMO: ${CLAVE_DEMO:-cauce-demo}
@@ -34,7 +34,7 @@ services:
 
   db:
     # Sin "ports": la base no sale de la red de Docker.
-    image: ${IMAGEN_POSTGIS:-postgis/postgis:17-3.5}
+    image: ${IMAGEN_POSTGIS:-postgis/postgis:17-3.5-alpine}
     environment:
       POSTGRES_DB: cauce
       POSTGRES_USER: cauce

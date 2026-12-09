@@ -12,6 +12,8 @@ RUN npm ci --workspace @cauce/web --include-workspace-root --no-audit --no-fund
 COPY tsconfig.base.json ./
 COPY packages packages
 COPY apps/web apps/web
+# La vista "Cargar datos" ofrece el sample del reto como archivos de ejemplo para descargar.
+COPY data/sample data/sample
 
 # real: el front llama a /api/v1. mock: datos de ejemplo, sin API.
 ARG VITE_API=real
