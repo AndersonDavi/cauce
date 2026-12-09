@@ -1183,7 +1183,8 @@ button.ui-insignia-ia:hover {
   place-items: center;
   width: 60px;
   height: 60px;
-  border: 1px solid var(--borde);
+  /* Borde claro que lo separa del mapa también en modo oscuro (ahí --borde casi no se ve). */
+  border: 1px solid color-mix(in srgb, var(--texto) 28%, transparent);
   border-radius: 50%;
   background: var(--elevada);
   color: var(--texto);
