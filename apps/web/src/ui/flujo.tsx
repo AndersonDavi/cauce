@@ -1,5 +1,6 @@
 // Fondo de marca: partículas que siguen un campo de corrientes y dejan estelas, como agua sobre un territorio.
-// - Las tres amenazas tienen su física: el agua fluye más rápido, la tierra se desliza hacia abajo y el fuego sube.
+// - Unas pocas partículas de color son las amenazas y no siguen la corriente: el agua serpentea como un río,
+//   la tierra cae acelerando como un deslizamiento y el fuego sube como brasas que se apagan.
 // - El mouse revuelve las partículas cercanas; un clic deja caer una gota que empuja hacia afuera.
 // - Cada tanto, un pulso de emergencia sacude una zona.
 // Canvas puro, sin dependencias. Con "reducir movimiento" se dibuja una sola vez y queda quieto.
@@ -12,9 +13,13 @@ interface Particula {
   x: number;
   y: number;
   vida: number;
+  vidaMax: number;
   tipo: Tipo;
   color: string;
   grosor: number;
+  vx: number;
+  vy: number;
+  fase: number;
 }
 
 interface Onda {
@@ -28,16 +33,19 @@ interface Onda {
 }
 
 const COLORES: Record<Exclude<Tipo, "base">, string[]> = {
-  agua: ["#5b8def", "#2f6fde"],
-  tierra: ["#b8823a", "#9a6a2f"],
-  fuego: ["#f2994a", "#e5533d"],
+  agua: ["#5b8def", "#7aa5ff"],
+  tierra: ["#c08a3e", "#a87332"],
+  fuego: ["#ffd166"],
 };
 
-/** Proporción de partículas de cada amenaza; el resto son líneas claras. */
+/** El fuego cambia de color al envejecer: de brasa amarilla a rojo. */
+const BRASA = ["#ffd166", "#f2994a", "#e5533d", "#a3123a"];
+
+/** Proporción de partículas de cada amenaza (escasas a propósito); el resto son líneas claras. */
 const MEZCLA: [Tipo, number][] = [
-  ["agua", 0.045],
-  ["tierra", 0.03],
-  ["fuego", 0.025],
+  ["agua", 0.006],
+  ["tierra", 0.005],
+  ["fuego", 0.005],
 ];
 
 const elegir = <T,>(v: T[]): T => v[Math.floor(Math.random() * v.length)]!;
@@ -67,13 +75,20 @@ export function Flujo({ className, densidad = 1, interactivo = true }: { classNa
         }
         azar -= p;
       }
+      const vida =
+        tipo === "agua" ? 420 + Math.random() * 360 : tipo === "tierra" ? 160 + Math.random() * 140 : tipo === "fuego" ? 70 + Math.random() * 90 : 60 + Math.random() * 260;
       return {
         x: Math.random() * ancho,
-        y: Math.random() * alto,
-        vida: tipo === "fuego" ? 40 + Math.random() * 90 : 60 + Math.random() * 260,
+        // La tierra nace arriba para tener ladera por donde caer; el fuego, abajo para subir.
+        y: tipo === "tierra" ? Math.random() * alto * 0.5 : tipo === "fuego" ? alto * (0.45 + Math.random() * 0.55) : Math.random() * alto,
+        vida,
+        vidaMax: vida,
         tipo,
         color: tipo === "base" ? "rgba(250,250,250,0.55)" : elegir(COLORES[tipo]),
-        grosor: (tipo !== "base" ? 1.3 : Math.random() < 0.1 ? 1.4 : 0.7) * dpr,
+        grosor: (tipo === "base" ? (Math.random() < 0.1 ? 1.4 : 0.7) : 2.2) * dpr,
+        vx: tipo === "agua" ? (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random()) * dpr : tipo === "tierra" ? (Math.random() - 0.5) * 1.4 * dpr : 0,
+        vy: tipo === "fuego" ? -(1.2 + Math.random() * 1.4) * dpr : tipo === "tierra" ? 0.3 * dpr : 0,
+        fase: Math.random() * Math.PI * 2,
       };
     };
 
@@ -85,6 +100,7 @@ export function Flujo({ className, densidad = 1, interactivo = true }: { classNa
       canvas.height = alto;
       ctx.fillStyle = "#09090b";
       ctx.fillRect(0, 0, ancho, alto);
+      ctx.lineCap = "round";
       const n = Math.min(2400, Math.floor(((r.width * r.height) / 600) * densidad));
       particulas = Array.from({ length: n }, nueva);
     };
@@ -121,17 +137,25 @@ export function Flujo({ className, densidad = 1, interactivo = true }: { classNa
         const a = angulo(p.x, p.y, t);
         let dx = Math.cos(a) * v;
         let dy = Math.sin(a) * v;
+        p.fase += 0.045;
 
-        // Física de cada amenaza.
+        // Las amenazas no siguen la corriente: cada una tiene su movimiento.
         if (p.tipo === "agua") {
-          dx *= 1.7;
-          dy *= 1.7;
+          // Río: avanza de lado y serpentea; la corriente apenas lo desvía.
+          dx = p.vx + dx * 0.25;
+          dy = Math.sin(p.fase) * 1.4 * dpr + dy * 0.25;
         } else if (p.tipo === "tierra") {
-          dy += 0.9 * dpr;
-          dx *= 0.6;
+          // Deslizamiento: cae y acelera por la ladera, con un leve temblor.
+          p.vy = Math.min(5 * dpr, p.vy + 0.045 * dpr);
+          dx = p.vx + (Math.random() - 0.5) * 0.6 * dpr;
+          dy = p.vy;
         } else if (p.tipo === "fuego") {
-          dy -= 1.1 * dpr;
-          dx += (Math.random() - 0.5) * 1.2 * dpr;
+          // Brasa: sube titilando y cambia de amarillo a rojo hasta apagarse.
+          dx = Math.sin(p.fase * 2.3) * 1.1 * dpr + (Math.random() - 0.5) * 0.8 * dpr;
+          dy = p.vy;
+          const edad = 1 - p.vida / p.vidaMax;
+          p.color = BRASA[Math.min(BRASA.length - 1, Math.floor(edad * BRASA.length))]!;
+          p.grosor = (2.4 - edad * 1.8) * dpr;
         }
 
         // El mouse revuelve: giro alrededor del cursor y un leve empuje.
@@ -162,6 +186,16 @@ export function Flujo({ className, densidad = 1, interactivo = true }: { classNa
         const nx = p.x + dx;
         const ny = p.y + dy;
         ctx.strokeStyle = p.color;
+        if (p.tipo !== "base") {
+          // Halo suave para que las amenazas se distingan de la corriente.
+          ctx.globalAlpha = 0.18;
+          ctx.lineWidth = p.grosor * 3.5;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(nx, ny);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
         ctx.lineWidth = p.grosor;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
