@@ -14,6 +14,8 @@ RUN npm ci --workspace @cauce/api --include-workspace-root --no-audit --no-fund
 COPY tsconfig.base.json ./
 COPY packages packages
 COPY apps/api apps/api
+# La limpieza de datos es la misma del front (ver apps/api/src/limpieza/referencia.ts).
+COPY apps/web/src/carga apps/web/src/carga
 COPY data/sample data/sample
 
 ENV NODE_ENV=production \
