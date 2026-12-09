@@ -631,6 +631,11 @@
   background: var(--tinta);
   color: var(--sobre-tinta);
 }
+/* "Imprimir plan" sobre la caja oscura de la meta: a su ancho y con el texto del botón, no el blanco de la caja. */
+.plan__meta .ui-boton {
+  align-self: flex-start;
+  color: var(--texto);
+}
 .plan__meta .ui-segmentado {
   margin-top: var(--esp-2);
   background: rgba(127, 127, 127, 0.25);

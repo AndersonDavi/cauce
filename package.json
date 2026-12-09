@@ -15,6 +15,7 @@
     "test": "vitest run",
     "mock": "tsx apps/web/scripts/generar-mock.ts",
     "resultados": "tsx apps/web/scripts/generar-resultados.ts",
+    "plan": "tsx apps/web/scripts/generar-plan.ts",
     "dev": "npm run dev -w @cauce/web",
     "dev:api": "npm run dev -w @cauce/api",
     "build": "npm run build -w @cauce/web"

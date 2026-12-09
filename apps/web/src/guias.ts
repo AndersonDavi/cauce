@@ -5,7 +5,7 @@ import type { PasoGuia } from "./ui";
 export const GUIAS: Record<string, PasoGuia[]> = {
   territorio: [
     { titulo: "Bienvenido a Cauce", texto: "Aquí ves el riesgo de cada inmueble en zona de amenaza y armas el plan para bajarlo. Te muestro lo principal en unos pasos." },
-    { elemento: '[aria-label="Sección"]', titulo: "Prioridad, plan y datos", texto: "Prioridad: los inmuebles del más urgente al menos urgente. Plan: con un presupuesto, qué zonas atender y cuántos críticos bajan. Datos: cómo se calcula." },
+    { elemento: '[aria-label="Sección"]', titulo: "Prioridad, plan y datos", texto: "Prioridad: los inmuebles del más urgente al menos urgente. Plan: con un presupuesto, qué zonas atender y cuántos críticos bajan («Imprimir plan» lo saca como documento). Datos: cómo se calcula." },
     { elemento: ".lista", titulo: "Lista de prioridad", texto: "Haz clic en un inmueble para ver por qué tiene su puntaje y generar la ficha para la familia. «Descargar CSV» baja los resultados: puntaje, nivel y posición de cada inmueble." },
     { elemento: ".mapa__controles", titulo: "Vista y capas", texto: "Cambia entre plano, 3D y satélite. En «Capas» eliges qué se ve: relieve, edificios, mapa de calor, zonas y cauces." },
     { elemento: ".mapa__leyendas", titulo: "Leyendas", texto: "Colores del nivel de riesgo y del tipo de amenaza." },
