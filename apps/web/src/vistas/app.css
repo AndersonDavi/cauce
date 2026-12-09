@@ -289,7 +289,10 @@
   font-size: var(--texto-s);
 }
 .lista__mas {
-  margin-top: var(--esp-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  margin-top: var(--esp-1);
 }
 .vacio {
   color: var(--apagado);
