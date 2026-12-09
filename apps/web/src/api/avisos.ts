@@ -39,6 +39,27 @@ async function llamar<T>(metodo: "GET" | "POST", ruta: string, cuerpo?: unknown)
   return r.status === 204 ? (undefined as T) : ((await r.json().catch(() => undefined)) as T);
 }
 
+/**
+ * ¿Hay avisos en la API? En modo real se pregunta una vez: si la API todavía no tiene las rutas de notificaciones (404),
+ * la bandeja funciona en el navegador, igual que con los datos de ejemplo, y la vista lo dice.
+ */
+let enApi: Promise<boolean> | null = null;
+function usarApi(): Promise<boolean> {
+  if (MODO !== "real") return Promise.resolve(false);
+  enApi ??= (async () => {
+    const token = localStorage.getItem("cauce.token");
+    const r = await fetch(`${PREFIJO_API}/notificaciones`, { headers: token ? { Authorization: `Bearer ${token}` } : {} }).catch(() => null);
+    const hay = r?.status !== 404;
+    if (!hay) enApi = Promise.resolve(false);
+    return hay;
+  })();
+  return enApi;
+}
+/** true cuando la API no tiene avisos y la bandeja vive en este navegador. */
+export async function avisosLocales(): Promise<boolean> {
+  return MODO === "real" && !(await usarApi());
+}
+
 // ---------- Mock ----------
 
 const CLAVE = "cauce.avisos";
@@ -134,14 +155,14 @@ export function reiniciarAvisosMock(): void {
 // ---------- Funciones que usa la vista ----------
 
 export async function listarNotificaciones(ctx: ContextoAvisos): Promise<NotificacionVista[]> {
-  if (MODO === "real") return [...(await llamar<Notificacion[]>("GET", "/notificaciones")), ...leerDescartadasReal()];
+  if (await usarApi()) return [...(await llamar<Notificacion[]>("GET", "/notificaciones")), ...leerDescartadasReal()];
   await espera(120);
   const b = bandejaMock(ctx.datos);
   return [...b.notificaciones, ...b.descartadas];
 }
 
 export async function listarAlertas(ctx: ContextoAvisos): Promise<AlertaLluvia[]> {
-  if (MODO === "real") return llamar<AlertaLluvia[]>("GET", "/alertas");
+  if (await usarApi()) return llamar<AlertaLluvia[]>("GET", "/alertas");
   return alertasDeLluvia(ctx.datos.zonas, ctx.datos.estaciones, ctx.datos.lluvia);
 }
 
@@ -150,7 +171,7 @@ export async function listarAlertas(ctx: ContextoAvisos): Promise<AlertaLluvia[]
  * avisos y por su canal preferido. En real el servidor elige los hogares: el navegador no los recibe.
  */
 export async function crearBorrador(ctx: ContextoAvisos, borrador: BorradorAviso): Promise<Notificacion[]> {
-  if (MODO === "real") {
+  if (await usarApi()) {
     return Promise.all(
       borrador.canales.map((canal) =>
         llamar<Notificacion>("POST", "/notificaciones", {
@@ -192,7 +213,7 @@ export async function crearBorrador(ctx: ContextoAvisos, borrador: BorradorAviso
  * (enviada por Telegram o correo, simulada por SMS, WhatsApp o llamada); en mock todo queda como simulada.
  */
 export async function aprobarAviso(ctx: ContextoAvisos, ids: string[], mensaje: string): Promise<Notificacion[]> {
-  if (MODO === "real") return Promise.all(ids.map((id) => llamar<Notificacion>("POST", `/notificaciones/${encodeURIComponent(id)}/aprobar`, { id, mensaje })));
+  if (await usarApi()) return Promise.all(ids.map((id) => llamar<Notificacion>("POST", `/notificaciones/${encodeURIComponent(id)}/aprobar`, { id, mensaje })));
   await espera(380);
   const b = bandejaMock(ctx.datos);
   const ahora = new Date().toISOString();
@@ -222,7 +243,7 @@ const leerDescartadasReal = (): NotificacionVista[] => {
 export async function descartarAviso(ctx: ContextoAvisos, filas: NotificacionVista[]): Promise<void> {
   const ahora = new Date().toISOString();
   const marcadas: NotificacionVista[] = filas.map((n) => ({ ...n, estado: "descartada", descartada_por: ctx.usuario, fecha_descarte: ahora }));
-  if (MODO === "real") {
+  if (await usarApi()) {
     await Promise.all(filas.map((n) => llamar<void>("POST", `/notificaciones/${encodeURIComponent(n.id_notificacion)}/descartar`, { id: n.id_notificacion })));
     localStorage.setItem(CLAVE_DESCARTADAS, JSON.stringify([...leerDescartadasReal(), ...marcadas].slice(-200)));
     return;

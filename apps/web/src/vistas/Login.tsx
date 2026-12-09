@@ -2,11 +2,28 @@
 // (modo real) valida usuario y clave con POST /auth/login y guarda el token.
 
 import { useState, type FormEvent } from "react";
-import { Boton, CampoTexto, Flujo, Marca, Selector } from "../ui";
+import { Aviso, Boton, CampoTexto, Flujo, Marca, Selector } from "../ui";
 import { useCauce, type SesionLocal } from "../estado/cauce";
 import { verificarClaveMock } from "../api/perfil";
 import { ingresar, MODO } from "../api/cliente";
 import "./login.css";
+
+/**
+ * Atajo de cuentas de prueba, solo para probar en local. Se muestra únicamente si se cumplen las tres cosas: build de
+ * desarrollo (vite dev; en un build de producción esto ni se incluye), la página se abre en localhost y las variables
+ * VITE_CUENTAS_PRUEBA (usuarios separados por coma) y VITE_CLAVE_PRUEBA están puestas en apps/web/.env, que no se sube.
+ * Ni usuarios ni clave van escritos en el código.
+ */
+const PRUEBA = (() => {
+  if (!import.meta.env.DEV) return null;
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  const usuarios = String(import.meta.env.VITE_CUENTAS_PRUEBA ?? "")
+    .split(",")
+    .map((u) => u.trim())
+    .filter(Boolean);
+  const clave = String(import.meta.env.VITE_CLAVE_PRUEBA ?? "");
+  return local && usuarios.length && clave ? { usuarios, clave } : null;
+})();
 
 const ROLES: { valor: SesionLocal["rol"]; etiqueta: string }[] = [
   { valor: "planeacion", etiqueta: "Planeación" },
@@ -21,6 +38,12 @@ export function Login() {
   const [rol, setRol] = useState<SesionLocal["rol"]>("planeacion");
 
   const [error, setError] = useState<string | undefined>();
+  // La sesión venció (la guardia de cauce.tsx la cerró): se avisa una vez.
+  const [vencida] = useState(() => {
+    const v = sessionStorage.getItem("cauce.sesion-vencida") === "1";
+    sessionStorage.removeItem("cauce.sesion-vencida");
+    return v;
+  });
 
   const entrar = async (e: FormEvent) => {
     e.preventDefault();
@@ -57,8 +80,31 @@ export function Login() {
       <form className="login__tarjeta" onSubmit={(e) => void entrar(e)} noValidate>
         <div>
           <h2 className="login__titulo">Ingresar</h2>
-          <p className="login__nota">Acceso de prueba: puedes entrar con los campos vacíos.</p>
+          {MODO === "real" && PRUEBA ? (
+            <p className="login__nota">
+              Solo en local · cuentas de prueba:{" "}
+              {PRUEBA.usuarios.map((x, i) => (
+                <span key={x}>
+                  {i > 0 && " · "}
+                  <button
+                    type="button"
+                    className="login__prueba"
+                    onClick={() => {
+                      setUsuario(x);
+                      setClave(PRUEBA.clave);
+                      setError(undefined);
+                    }}
+                  >
+                    {x}
+                  </button>
+                </span>
+              ))}
+            </p>
+          ) : MODO !== "real" ? (
+            <p className="login__nota">Acceso de prueba: puedes entrar con los campos vacíos.</p>
+          ) : null}
         </div>
+        {vencida && <Aviso>Tu sesión venció. Vuelve a entrar.</Aviso>}
         <CampoTexto etiqueta="Usuario" valor={usuario} onCambio={setUsuario} autoComplete="username" placeholder="nombre.apellido" />
         <CampoTexto
           id="login-clave"
@@ -72,7 +118,8 @@ export function Login() {
           autoComplete="current-password"
           error={error}
         />
-        <Selector etiqueta="Rol" valor={rol} onCambio={(v) => setRol(v as SesionLocal["rol"])} opciones={ROLES} todas={null} />
+        {/* Con la API el rol lo dice el servidor según la cuenta; con los datos de ejemplo se elige. */}
+        {MODO !== "real" && <Selector etiqueta="Rol" valor={rol} onCambio={(v) => setRol(v as SesionLocal["rol"])} opciones={ROLES} todas={null} />}
         <Boton variante="primario" type="submit" bloque>
           Entrar
         </Boton>

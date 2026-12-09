@@ -45,6 +45,24 @@ async function json<T>(url: string): Promise<T> {
 }
 
 /**
+ * Guardia de sesión (modo real): si la API responde 401 a una llamada que llevaba token (venció, o la API se reinició),
+ * se avisa una vez para volver al ingreso. Envuelve fetch en un solo lugar en vez de revisarlo en cada llamada.
+ */
+export function vigilarSesion(alVencer: () => void): () => void {
+  if (MODO !== "real") return () => {};
+  const original = window.fetch;
+  window.fetch = async (entrada, init) => {
+    const r = await original(entrada, init);
+    const url = typeof entrada === "string" ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+    if (r.status === 401 && url.includes(PREFIJO_API) && !url.includes("/auth/login") && localStorage.getItem("cauce.token")) alVencer();
+    return r;
+  };
+  return () => {
+    window.fetch = original;
+  };
+}
+
+/**
  * Ingreso con la API (modo real): POST /auth/login. Guarda el token de sesión que usan las demás llamadas y devuelve el
  * rol que dice el servidor (no el que se elige en el formulario).
  */

@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { PARAMETROS_POR_DEFECTO, type ConjuntoDatos, type Inmueble, type NivelRiesgo, type ParametrosModelo, type ParametrosPlan, type ResultadoInmueble, type TipoAmenaza, type Usuario } from "@cauce/contrato";
 import { calcularIndicadores, EFECTOS_POR_DEFECTO, generarPlan, PARAMETROS_PLAN_POR_DEFECTO, reponderar, type ResultadoPlan } from "@cauce/motor";
 import { cargarPerfil } from "../api/perfil";
-import { cargarDatos, hogaresVigentesMock, MODO, puntuarMock, usarHogaresMock, type DatosApp, type VersionCarga } from "../api/cliente";
+import { cargarDatos, hogaresVigentesMock, MODO, puntuarMock, usarHogaresMock, vigilarSesion, type DatosApp, type VersionCarga } from "../api/cliente";
 
 export interface Filtros {
   localidad: string;
@@ -123,6 +123,15 @@ export function CauceProvider({ children }: { children: ReactNode }) {
     setSesion(null);
     setSeleccion(null);
   }, []);
+  // Con la API: si la sesión vence (o la API se reinicia), de vuelta al ingreso con un aviso.
+  useEffect(
+    () =>
+      vigilarSesion(() => {
+        sessionStorage.setItem("cauce.sesion-vencida", "1");
+        cerrarSesion();
+      }),
+    [cerrarSesion],
+  );
 
   const [historial, setHistorial] = useState<VersionCarga[]>([]);
   const [vigentes, setVigentes] = useState<Record<ConjuntoDatos, string>>({ inmuebles: "", hogares: "", zonas: "", eventos: "", costos: "" });

@@ -25,7 +25,7 @@ import {
   VistaPreviaCanal,
 } from "../ui";
 import { hogaresVigentesMock, MODO, type DatosApp } from "../api/cliente";
-import { contextoDeZona, type BorradorAviso } from "../api/avisos";
+import { avisosLocales, contextoDeZona, type BorradorAviso } from "../api/avisos";
 import { useAvisos } from "../estado/avisos";
 import { useCauce } from "../estado/cauce";
 import { desglosePorCanal, destinatariosHogares, type EstadoAviso, type GrupoAviso } from "../avisos/grupos";
@@ -434,6 +434,11 @@ export function Avisos() {
   const [pestana, setPestana] = useState<Pestana>("por_aprobar");
   const [nuevo, setNuevo] = useState(false);
   const [resultado, setResultado] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
+  // Con la API, pero sin rutas de avisos todavía: la bandeja vive en este navegador y se dice.
+  const [locales, setLocales] = useState(false);
+  useEffect(() => {
+    void avisosLocales().then(setLocales);
+  }, []);
   const [errorGrupo, setErrorGrupo] = useState<{ clave: string; texto: string } | null>(null);
   // Solo planeación aprueba: los demás roles ven la bandeja, sin acciones.
   const puedeAprobar = c.sesion?.rol === "planeacion";
@@ -513,6 +518,7 @@ export function Avisos() {
         </p>
         {!puedeAprobar && <Aviso>Solo planeación puede aprobar, descartar y crear avisos. Tu rol puede ver la bandeja.</Aviso>}
         {resultado && <Aviso tipo={resultado.tipo}>{resultado.texto}</Aviso>}
+        {locales && <Aviso>La API todavía no tiene avisos: la bandeja funciona en este navegador, con los datos vigentes, y no envía nada.</Aviso>}
 
         {a.error ? (
           <Aviso tipo="error">No se pudieron cargar los avisos: {a.error}</Aviso>
