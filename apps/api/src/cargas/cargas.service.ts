@@ -8,6 +8,7 @@ import { CONFIG, type Config } from "../config.js";
 import { extensionDe, leerFilas, leerTexto } from "../limpieza/archivo.js";
 import type { ArchivoSubido } from "../limpieza/archivo.tipos.js";
 import type { Limpia, ModoCarga } from "./cargas.tipos.js";
+import { asegurarHogares, asegurarZonas } from "../limpieza/resguardo.js";
 import { CLAVE, diferenciaCargas, fusionarPor, limpiarCostos, limpiarEventos, limpiarHogares, limpiarInmuebles, limpiarZonas } from "../limpieza/referencia.js";
 
 /** Sample del reto en el orden en que se puede cargar: los inmuebles necesitan zonas y los hogares, inmuebles. */
@@ -127,8 +128,9 @@ export class CargasService implements OnApplicationBootstrap {
       case "zonas": {
         if (!["geojson", "json"].includes(extensionDe(archivo.nombre))) throw new ErrorApi(400, "Las zonas van en un archivo GeoJSON (.geojson o .json)");
         const l = limpiarZonas(leerTexto(archivo));
-        const features = mezclar(l.datos.features, (await this.almacen.vigente("zonas"))?.datos.features, CLAVE.zonas);
-        return { ...l, version: { conjunto, datos: { type: "FeatureCollection", features } } };
+        const seguras = asegurarZonas(l.datos, l.hallazgos);
+        const features = mezclar(seguras.zonas.features, (await this.almacen.vigente("zonas"))?.datos.features, CLAVE.zonas);
+        return { ...l, hallazgos: seguras.hallazgos, validos: seguras.zonas.features.length, version: { conjunto, datos: { type: "FeatureCollection", features } } };
       }
       case "inmuebles": {
         const zonas = await this.vigenteRequerido("zonas", "las zonas de amenaza");
@@ -138,7 +140,8 @@ export class CargasService implements OnApplicationBootstrap {
       case "hogares": {
         const inmuebles = await this.vigenteRequerido("inmuebles", "los inmuebles");
         const l = limpiarHogares(await leerFilas(archivo), inmuebles);
-        return { ...l, version: { conjunto, datos: mezclar(l.datos, (await this.almacen.vigente("hogares"))?.datos, CLAVE.hogares) } };
+        const seguros = asegurarHogares(l.datos, l.hallazgos);
+        return { ...l, hallazgos: seguros.hallazgos, version: { conjunto, datos: mezclar(seguros.hogares, (await this.almacen.vigente("hogares"))?.datos, CLAVE.hogares) } };
       }
       case "eventos": {
         const zonas = await this.vigenteRequerido("zonas", "las zonas de amenaza");
