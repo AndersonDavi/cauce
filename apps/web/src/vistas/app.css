@@ -42,11 +42,6 @@
   border-radius: var(--radio-pill);
   background: var(--relleno);
 }
-.barra__usuario {
-  margin-left: auto;
-  font-size: var(--texto-xs);
-  color: var(--apagado);
-}
 .barra__acciones {
   margin-left: auto;
   display: flex;
@@ -240,7 +235,8 @@
 }
 .lista__fila {
   display: grid;
-  grid-template-columns: 34px 1fr auto auto;
+  /* La posición ocupa lo justo para tres cifras (hasta 999), pegada a la izquierda: sin hueco antes del número. */
+  grid-template-columns: 3ch minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--esp-3);
   padding: var(--esp-2) var(--esp-3);
@@ -262,7 +258,8 @@
 .lista__posicion {
   font-size: var(--texto-xs);
   color: var(--tenue);
-  text-align: right;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
 }
 .lista__cuerpo {
   display: flex;
@@ -292,7 +289,10 @@
   font-size: var(--texto-s);
 }
 .lista__mas {
-  margin-top: var(--esp-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  margin-top: var(--esp-1);
 }
 .vacio {
   color: var(--apagado);
@@ -536,16 +536,34 @@
     border-right: 0;
     border-top: 1px solid var(--separador);
   }
+  .barra {
+    padding: var(--esp-2) var(--esp-3);
+  }
   .barra__carga,
   .barra__sub {
     display: none;
   }
+  /* La ficha del inmueble sube desde abajo como una hoja a todo el ancho (el mapa es muy bajo para contenerla). */
   .detalle {
-    top: var(--esp-3);
-    right: 56px;
-    left: var(--esp-3);
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
     width: auto;
-    max-height: calc(100% - 2 * var(--esp-3) - 52px);
+    max-height: 74vh;
+    z-index: 30;
+    border-radius: var(--radio-l) var(--radio-l) 0 0;
+    padding-bottom: calc(var(--esp-4) + env(safe-area-inset-bottom));
+    box-shadow: 0 -16px 40px -12px rgba(9, 9, 11, 0.35);
+    animation: detalle-subir var(--medio) var(--curva);
+  }
+  .mapa:has(.detalle) .maplibregl-ctrl-top-right {
+    transform: none;
+  }
+  /* Con el panel abierto el mapa queda bajo: las leyendas lo taparían. */
+  .cuerpo:not(.cuerpo--plegado) .mapa__leyendas {
+    display: none;
   }
 }
 
@@ -915,7 +933,22 @@
 }
 @media (max-width: 900px) {
   .carga {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--esp-3);
+    gap: var(--esp-3);
+  }
+  .carga > *,
+  .carga__columna > * {
+    min-width: 0;
+  }
+  .carga__usar {
+    flex-wrap: wrap;
+  }
+  .carga__hallazgo {
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+  .carga__hallazgo-cabecera {
+    flex-wrap: wrap;
   }
   .carga__cifras {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -936,4 +969,96 @@
 .carga__conjuntos {
   grid-column: 1 / -1;
   max-width: 720px;
+}
+
+@keyframes detalle-subir {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .detalle {
+    animation: none;
+  }
+}
+
+/* Mi perfil */
+.perfil {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--esp-4);
+  max-width: 1040px;
+  padding: var(--esp-5, 24px);
+  overflow-y: auto;
+}
+.perfil__tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+.perfil__tarjeta h2 {
+  margin: 0;
+  font-size: var(--texto-l);
+}
+.perfil__foto {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-4);
+}
+.perfil__foto-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+.perfil__foto-acciones .perfil__nota {
+  flex-basis: 100%;
+}
+.perfil__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+.perfil__rol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+.perfil__nota {
+  margin: 0;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+.perfil__pie {
+  grid-column: 1 / -1;
+}
+.perfil__acciones {
+  display: flex;
+  justify-content: flex-end;
+}
+.perfil__aviso {
+  margin: 0;
+  padding: var(--esp-2) var(--esp-3);
+  border-radius: var(--radio-m);
+  font-size: var(--texto-s);
+}
+.perfil__aviso--ok {
+  background: color-mix(in srgb, var(--senal-ok) 14%, transparent);
+  color: var(--senal-ok);
+}
+.perfil__aviso--error {
+  background: color-mix(in srgb, var(--senal-alerta) 14%, transparent);
+  color: var(--senal-alerta);
+}
+@media (max-width: 900px) {
+  .perfil {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--esp-3);
+    gap: var(--esp-3);
+  }
+  .perfil__acciones .ui-boton {
+    flex: 1;
+  }
 }

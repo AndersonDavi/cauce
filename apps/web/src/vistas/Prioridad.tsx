@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { NIVELES } from "@cauce/contrato";
-import { Boton, ChipNivel, Cifra, COLOR_NIVEL, ETIQUETA_AMENAZA, ETIQUETA_NIVEL, IconoAmenaza, numero, Punto, Tarjeta, unDecimal } from "../ui";
+import { ChipNivel, Esqueleto, Cifra, COLOR_NIVEL, ETIQUETA_AMENAZA, ETIQUETA_NIVEL, IconoAmenaza, numero, Punto, Tarjeta, unDecimal } from "../ui";
 import { useCauce } from "../estado/cauce";
 import { Filtros } from "./Filtros";
 
@@ -42,6 +42,17 @@ export function Prioridad() {
   const lista = useMemo(() => resultados.filter((r) => visibles.has(r.id_inmueble)), [resultados, visibles]);
   useEffect(() => setMostrar(PAGINA), [filtros]);
 
+  // Scroll infinito: cuando el final de la lista se acerca a la vista (400 px antes), se suman otros 50.
+  const final = useRef<HTMLDivElement>(null);
+  const hayMas = lista.length > mostrar;
+  useEffect(() => {
+    const el = final.current;
+    if (!el || !hayMas) return;
+    const io = new IntersectionObserver((e) => e[0]?.isIntersecting && setMostrar((m) => m + PAGINA), { rootMargin: "400px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hayMas, mostrar]);
+
   return (
     <div className="prioridad ui-aparecer">
       <Filtros />
@@ -69,10 +80,11 @@ export function Prioridad() {
             </button>
           );
         })}
-        {lista.length > mostrar && (
-          <Boton variante="secundario" className="lista__mas" onClick={() => setMostrar((m) => m + PAGINA)}>
-            Mostrar {Math.min(PAGINA, lista.length - mostrar)} más
-          </Boton>
+        {hayMas && (
+          <div ref={final} className="lista__mas" aria-hidden>
+            <Esqueleto alto={48} />
+            <Esqueleto alto={48} />
+          </div>
         )}
         {lista.length === 0 && <p className="vacio">Ningún inmueble cumple los filtros.</p>}
       </div>

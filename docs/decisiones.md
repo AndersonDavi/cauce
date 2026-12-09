@@ -16,6 +16,10 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
   alguien decide usar la nueva; el historial muestra qué cambió frente a la anterior. En modo mock la limpieza corre en
   el navegador con el mismo módulo que genera los datos de ejemplo (`apps/web/src/carga/limpieza.ts`), solo con CSV;
   en real la hace `POST /cargas` y acepta también XLSX.
+- **Perfil básico de usuario: nombre, correo, foto y contraseña.** El rol no se edita (lo asigna el administrador
+  de datos). La foto se recorta en cuadrado y se reduce en el navegador antes de subirla, así pesa poco. Mientras el back
+  lo implementa, el perfil vive en el navegador y la contraseña solo como huella SHA-256; la cuenta de prueba entra sin
+  contraseña hasta que se fija una.
 - **Se cargan los cinco conjuntos del reto, cada uno con su historial.** Inmuebles, hogares, zonas, eventos y costos
   cambian con el tiempo (visitas, SISBÉN, POT, emergencias, presupuesto), así que todos se pueden subir con la misma
   limpieza, reporte y versiones. Usar una versión vuelve a puntuar (o, en costos, a presupuestar el plan). Los hogares

@@ -4,6 +4,7 @@
 import { useState, type FormEvent } from "react";
 import { Boton, CampoTexto, Flujo, Marca, Selector } from "../ui";
 import { useCauce, type SesionLocal } from "../estado/cauce";
+import { verificarClaveMock } from "../api/perfil";
 import "./login.css";
 
 const ROLES: { valor: SesionLocal["rol"]; etiqueta: string }[] = [
@@ -18,8 +19,16 @@ export function Login() {
   const [clave, setClave] = useState("");
   const [rol, setRol] = useState<SesionLocal["rol"]>("planeacion");
 
-  const entrar = (e: FormEvent) => {
+  const [error, setError] = useState<string | undefined>();
+
+  const entrar = async (e: FormEvent) => {
     e.preventDefault();
+    // Con los datos de ejemplo se entra sin contraseña, salvo que la cuenta ya tenga una (se fija en Mi perfil).
+    if (!(await verificarClaveMock(usuario, clave))) {
+      setError("Contraseña incorrecta.");
+      document.getElementById("login-clave")?.focus();
+      return;
+    }
     iniciarSesion({ usuario: usuario.trim(), rol });
   };
 
@@ -34,13 +43,24 @@ export function Login() {
         <p className="login__lema">El territorio ya sabe dónde está el riesgo. Cauce le dice por dónde empezar.</p>
       </section>
 
-      <form className="login__tarjeta" onSubmit={entrar} noValidate>
+      <form className="login__tarjeta" onSubmit={(e) => void entrar(e)} noValidate>
         <div>
           <h2 className="login__titulo">Ingresar</h2>
           <p className="login__nota">Acceso de prueba: puedes entrar con los campos vacíos.</p>
         </div>
         <CampoTexto etiqueta="Usuario" valor={usuario} onCambio={setUsuario} autoComplete="username" placeholder="nombre.apellido" />
-        <CampoTexto etiqueta="Contraseña" tipo="password" valor={clave} onCambio={setClave} autoComplete="current-password" />
+        <CampoTexto
+          id="login-clave"
+          etiqueta="Contraseña"
+          tipo="password"
+          valor={clave}
+          onCambio={(v) => {
+            setClave(v);
+            setError(undefined);
+          }}
+          autoComplete="current-password"
+          error={error}
+        />
         <Selector etiqueta="Rol" valor={rol} onCambio={(v) => setRol(v as SesionLocal["rol"])} opciones={ROLES} todas={null} />
         <Boton variante="primario" type="submit" bloque>
           Entrar

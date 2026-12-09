@@ -60,6 +60,14 @@ export const IconoPanel = () => (
   </Icono>
 );
 
+export const IconoMas = () => (
+  <Icono>
+    <circle cx="5" cy="12" r="1.4" fill="currentColor" />
+    <circle cx="12" cy="12" r="1.4" fill="currentColor" />
+    <circle cx="19" cy="12" r="1.4" fill="currentColor" />
+  </Icono>
+);
+
 export const IconoSalir = () => (
   <Icono>
     <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4" />

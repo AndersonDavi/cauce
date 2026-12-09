@@ -4,7 +4,7 @@
 import type { Carga, DiferenciaCargas } from "./calidad.js";
 import type { Hogar, InmueblesGeoJSON, Inmueble, LecturaLluvia, EstacionLluvia, EventoHistorico, CostoReferencia, ZonasGeoJSON } from "./dominio.js";
 import type { FilaResultados, Indicadores, ParametrosModelo, ResultadoInmueble } from "./modelo.js";
-import type { AlertaLluvia, EntradaAuditoria, Notificacion, ResumenZonaPublico, Rol, Sesion, Usuario, Visita } from "./operacion.js";
+import type { AlertaLluvia, CambioClave, CambiosPerfil, EntradaAuditoria, Notificacion, ResumenZonaPublico, Rol, Sesion, Usuario, Visita } from "./operacion.js";
 import type { ParametrosPlan, Plan } from "./plan.js";
 
 export const PREFIJO_API = "/api/v1";
@@ -20,7 +20,7 @@ export interface FiltrosInmuebles {
 }
 
 interface Ruta<Req, Res> {
-  metodo: "GET" | "POST" | "PUT";
+  metodo: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   ruta: string;
   roles: Rol[];
   /** Solo para tipar; no existe en tiempo de ejecución. */
@@ -35,6 +35,11 @@ export const RUTAS = {
   // Sesión
   login: ruta<{ usuario: string; clave: string }, Sesion>("POST", "/auth/login", ["publico"]),
   yo: ruta<void, Usuario>("GET", "/auth/yo", FUNCIONARIOS),
+  // Perfil propio: nombre y correo; la foto va como multipart (campo `foto`, JPG/PNG/WebP, máx. 2 MB).
+  actualizarPerfil: ruta<CambiosPerfil, Usuario>("PATCH", "/auth/yo", FUNCIONARIOS),
+  subirFoto: ruta<FormData, Usuario>("PUT", "/auth/yo/foto", FUNCIONARIOS),
+  quitarFoto: ruta<void, Usuario>("DELETE", "/auth/yo/foto", FUNCIONARIOS),
+  cambiarClave: ruta<CambioClave, void>("POST", "/auth/yo/clave", FUNCIONARIOS),
 
   // Vista pública (sin login, solo agregados)
   publicoZonas: ruta<void, ResumenZonaPublico[]>("GET", "/publico/zonas", ["publico"]),
