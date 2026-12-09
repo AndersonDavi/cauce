@@ -82,7 +82,6 @@ export function Asistente() {
     <>
       {abierto && (
         <PanelAsistente
-          nombre="Cauce"
           mensajes={mensajes}
           pensando={pensando}
           sugerencias={sugerencias}

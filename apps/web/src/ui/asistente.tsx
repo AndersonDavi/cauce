@@ -4,6 +4,7 @@
 
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Mascota, type EstadoMascota } from "./mascota";
+import { NOMBRE_ASISTENTE } from "./nombre-asistente";
 import { InsigniaIA } from "./componentes";
 import { bloqueMatematico, conMatematicas, Latex, prepararMatematicas } from "./formula";
 import { BarraPesos, EscalaCortes } from "./graficas-chat";
@@ -95,15 +96,15 @@ function Texto({ texto }: { texto: string }) {
 
 export function BotonAsistente({ abierto, onClick, estado, aviso }: { abierto: boolean; onClick: () => void; estado: EstadoMascota; aviso?: string }) {
   return (
-    <button type="button" className="ui-asistente__boton" aria-expanded={abierto} aria-label={abierto ? "Cerrar el asistente" : "Abrir el asistente de Cauce"} onClick={onClick}>
+    <button type="button" className="ui-asistente__boton" aria-expanded={abierto} aria-label={abierto ? "Cerrar el asistente" : `Abrir el chat con ${NOMBRE_ASISTENTE}`} onClick={onClick}>
       <Mascota estado={estado} tamano={32} />
       {aviso && !abierto && <span className="ui-asistente__globo">{aviso}</span>}
     </button>
   );
 }
 
-export function PanelAsistente({ nombre, mensajes, pensando, sugerencias, fuente, onEnviar, onAccion, onCerrar, onReiniciar, alerta, saliendo }: {
-  nombre: string;
+export function PanelAsistente({ nombre = NOMBRE_ASISTENTE, mensajes, pensando, sugerencias, fuente, onEnviar, onAccion, onCerrar, onReiniciar, alerta, saliendo }: {
+  nombre?: string;
   mensajes: MensajeChat[];
   pensando: boolean;
   sugerencias: string[];
