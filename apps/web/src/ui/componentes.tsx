@@ -1,4 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { createPortal } from "react-dom";
 import type { NivelRiesgo } from "@cauce/contrato";
 import { COLOR_NIVEL, ETIQUETA_NIVEL } from "./colores";
 
@@ -11,10 +12,17 @@ export interface BotonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   tamano?: "m" | "s";
   /** Ocupa todo el ancho (formularios). */
   bloque?: boolean;
+  /** React 19 pasa `ref` como una propiedad más; sirve para devolver el foco a un botón. */
+  ref?: Ref<HTMLButtonElement>;
 }
 
 export function Boton({ variante = "secundario", tamano = "m", bloque, className, type = "button", ...resto }: BotonProps) {
   return <button type={type} className={clases("ui-boton", `ui-boton--${variante}`, tamano === "s" && "ui-boton--s", bloque && "ui-boton--bloque", className)} {...resto} />;
+}
+
+/** Enlace con la forma de un botón: acciones que navegan (abrir en otra pestaña, llamar con tel:). */
+export function BotonEnlace({ variante = "secundario", tamano = "m", bloque, className, ...resto }: Pick<BotonProps, "variante" | "tamano" | "bloque"> & AnchorHTMLAttributes<HTMLAnchorElement>) {
+  return <a className={clases("ui-boton", `ui-boton--${variante}`, tamano === "s" && "ui-boton--s", bloque && "ui-boton--bloque", className)} {...resto} />;
 }
 
 // ---------- Segmentado ----------
@@ -59,6 +67,54 @@ export function Segmentado<T extends string>({ opciones, valor, onCambio, lleno,
 
 // ---------- Selector ----------
 
+/** Margen mínimo entre la lista del desplegable y el borde de la ventana. */
+const MARGEN_LISTA = 8;
+const SEPARACION_LISTA = 4;
+const ALTO_MAXIMO_LISTA = 280;
+const ALTO_MINIMO_LISTA = 120;
+
+/**
+ * Ubica la lista (position: fixed) respecto del campo: alineada a su borde izquierdo, o al derecho si así se saldría
+ * de la ventana, y hacia arriba cuando abajo no hay espacio. Escribe los estilos directo en el nodo para no
+ * re-renderizar al hacer scroll.
+ */
+function ubicarLista(campo: HTMLElement, lista: HTMLElement) {
+  // Hay pantallas con tema propio: la lista, al salir a <body>, conserva el de la zona donde está el campo.
+  const tema = campo.closest<HTMLElement>("[data-tema]")?.dataset.tema;
+  if (tema) lista.dataset.tema = tema;
+  const r = campo.getBoundingClientRect();
+  const ancho = document.documentElement.clientWidth;
+  const alto = document.documentElement.clientHeight;
+  // Se mide el tamaño natural pegada al borde izquierdo (si no, al desplazarla a la derecha el ancho se encogería).
+  lista.style.left = "0px";
+  lista.style.width = "";
+  lista.style.minWidth = `${r.width}px`;
+  lista.style.maxHeight = `${ALTO_MAXIMO_LISTA}px`;
+  // Hacia arriba: offsetWidth redondea hacia abajo y el texto más largo quedaba cortado por un píxel ("…").
+  const w = Math.ceil(lista.getBoundingClientRect().width);
+  const h = lista.offsetHeight;
+  lista.style.width = `${w}px`;
+
+  let izquierda = r.left;
+  if (izquierda + w > ancho - MARGEN_LISTA) izquierda = r.right - w;
+  izquierda = Math.max(MARGEN_LISTA, Math.min(izquierda, ancho - MARGEN_LISTA - w));
+  lista.style.left = `${izquierda}px`;
+
+  const abajo = alto - r.bottom - SEPARACION_LISTA - MARGEN_LISTA;
+  const arriba = r.top - SEPARACION_LISTA - MARGEN_LISTA;
+  const haciaArriba = h > abajo && arriba > abajo;
+  const disponible = Math.max(ALTO_MINIMO_LISTA, haciaArriba ? arriba : abajo);
+  lista.style.maxHeight = `${Math.min(ALTO_MAXIMO_LISTA, disponible)}px`;
+  lista.classList.toggle("ui-lista--arriba", haciaArriba);
+  if (haciaArriba) {
+    lista.style.top = "auto";
+    lista.style.bottom = `${alto - r.top + SEPARACION_LISTA}px`;
+  } else {
+    lista.style.bottom = "auto";
+    lista.style.top = `${r.bottom + SEPARACION_LISTA}px`;
+  }
+}
+
 export interface OpcionSelector {
   valor: string;
   etiqueta: string;
@@ -70,7 +126,17 @@ export interface OpcionSelector {
  * Desplegable propio (no el nativo del sistema): mismo aspecto en todos los navegadores, ícono por opción y manejo
  * con teclado (flechas, Inicio/Fin, Enter, Esc y saltar escribiendo la primera letra). Patrón combobox + listbox.
  */
-export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas", obligatorio, error }: {
+/** Más de estas opciones y el desplegable trae buscador. */
+const OPCIONES_SIN_BUSCADOR = 7;
+
+/** Para buscar sin importar tildes ni mayúsculas: "Ñaña Peña" → "nana pena". */
+const sinTildes = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas", obligatorio, error, buscador }: {
   etiqueta: string;
   valor: string;
   opciones: OpcionSelector[];
@@ -78,25 +144,59 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
   todas?: string | null;
   obligatorio?: boolean;
   error?: string;
+  /** Muestra un buscador arriba de la lista. Por defecto, solo con más de 7 opciones. */
+  buscador?: boolean;
 }) {
   const id = useId();
   const raiz = useRef<HTMLDivElement>(null);
+  const campoRef = useRef<HTMLButtonElement>(null);
+  const cajaRef = useRef<HTMLDivElement>(null);
   const listaRef = useRef<HTMLUListElement>(null);
-  const lista: OpcionSelector[] = todas !== null ? [{ valor: "", etiqueta: todas }, ...opciones] : opciones;
+  const buscarRef = useRef<HTMLInputElement>(null);
+  const completa: OpcionSelector[] = todas !== null ? [{ valor: "", etiqueta: todas }, ...opciones] : opciones;
+  const conBuscador = buscador ?? opciones.length > OPCIONES_SIN_BUSCADOR;
+  const [consulta, setConsulta] = useState("");
+  // Con algo escrito, solo las opciones que lo contienen (sin la de "Todas").
+  const lista = consulta.trim()
+    ? opciones.filter((o) => sinTildes(o.etiqueta).includes(sinTildes(consulta.trim())))
+    : completa;
+  const actual = completa.find((o) => o.valor === valor) ?? completa[0];
   const indiceActual = Math.max(0, lista.findIndex((o) => o.valor === valor));
-  const actual = lista[indiceActual];
   const [abierto, setAbierto] = useState(false);
   const [activo, setActivo] = useState(indiceActual);
 
-  // Cerrar al hacer clic afuera.
+  // Cerrar al hacer clic afuera (la lista vive en un portal, fuera de la raíz del campo).
   useEffect(() => {
     if (!abierto) return;
     const fuera = (e: PointerEvent) => {
-      if (!raiz.current?.contains(e.target as Node)) setAbierto(false);
+      const destino = e.target as Node;
+      if (!raiz.current?.contains(destino) && !cajaRef.current?.contains(destino)) setAbierto(false);
     };
     document.addEventListener("pointerdown", fuera);
     return () => document.removeEventListener("pointerdown", fuera);
   }, [abierto]);
+
+  // La lista es position: fixed (así nunca ensancha ni desborda el panel que hace scroll): se ubica al abrir y se
+  // reubica al hacer scroll en cualquier contenedor o al cambiar el tamaño de la ventana.
+  useLayoutEffect(() => {
+    if (!abierto) return;
+    const colocar = () => {
+      if (campoRef.current && cajaRef.current) ubicarLista(campoRef.current, cajaRef.current);
+    };
+    colocar();
+    window.addEventListener("scroll", colocar, true);
+    window.addEventListener("resize", colocar);
+    return () => {
+      window.removeEventListener("scroll", colocar, true);
+      window.removeEventListener("resize", colocar);
+    };
+  }, [abierto, lista.length]);
+
+  // Al abrir con buscador, el foco va a la caja de búsqueda; al cerrar se limpia lo escrito.
+  useEffect(() => {
+    if (abierto && conBuscador) buscarRef.current?.focus({ preventScroll: true });
+    if (!abierto) setConsulta("");
+  }, [abierto, conBuscador]);
 
   // Mantener visible la opción activa al moverse con el teclado.
   useEffect(() => {
@@ -111,6 +211,24 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
     const o = lista[i];
     if (o) onCambio(o.valor);
     setAbierto(false);
+    if (conBuscador) campoRef.current?.focus({ preventScroll: true });
+  };
+
+  // Teclado dentro del buscador: flechas e Intro mueven y eligen en la lista; Escape cierra y vuelve al campo.
+  const tecladoBuscar = (e: KeyboardEvent<HTMLInputElement>) => {
+    const ultimo = lista.length - 1;
+    if (e.key === "ArrowDown") setActivo((i) => Math.min(ultimo, i + 1));
+    else if (e.key === "ArrowUp") setActivo((i) => Math.max(0, i - 1));
+    else if (e.key === "Enter") {
+      if (lista.length) elegir(activo);
+    } else if (e.key === "Escape") {
+      setAbierto(false);
+      campoRef.current?.focus({ preventScroll: true });
+    } else if (e.key === "Tab") {
+      setAbierto(false);
+      return;
+    } else return;
+    e.preventDefault();
   };
   const teclado = (e: KeyboardEvent<HTMLButtonElement>) => {
     const ultimo = lista.length - 1;
@@ -128,6 +246,11 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
     else if (e.key === "Escape" || e.key === "Tab") {
       setAbierto(false);
       if (e.key === "Tab") return;
+    } else if (e.key.length === 1 && conBuscador) {
+      // Con buscador, empezar a escribir abre la búsqueda con esa letra.
+      setConsulta(e.key);
+      setActivo(0);
+      buscarRef.current?.focus({ preventScroll: true });
     } else if (e.key.length === 1) {
       const letra = e.key.toLowerCase();
       const desde = lista.findIndex((o, i) => i > activo && o.etiqueta.toLowerCase().startsWith(letra));
@@ -144,6 +267,7 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
         {obligatorio && <span className="ui-campo__obligatorio"> *</span>}
       </span>
       <button
+        ref={campoRef}
         type="button"
         className="ui-select"
         role="combobox"
@@ -160,30 +284,63 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
         {actual?.icono}
         <span className={clases("ui-select__texto", actual?.valor === "" && "ui-select__texto--vacio")}>{actual?.etiqueta}</span>
       </button>
-      {abierto && (
-        <ul ref={listaRef} id={`${id}-lista`} role="listbox" aria-labelledby={`${id}-etiqueta`} className="ui-lista">
-          {lista.map((o, i) => (
-            <li
-              key={o.valor || "__todas"}
-              id={`${id}-${i}`}
-              role="option"
-              aria-selected={o.valor === valor}
-              className={clases("ui-lista__opcion", i === activo && "ui-lista__opcion--activa")}
-              onPointerEnter={() => setActivo(i)}
-              onPointerDown={(e) => e.preventDefault()}
-              onClick={() => elegir(i)}
-            >
-              {o.icono}
-              <span className="ui-lista__texto">{o.etiqueta}</span>
-              {o.valor === valor && (
-                <svg className="ui-lista__marca" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M5 12.5 10 17 19 7" />
+      {abierto &&
+        createPortal(
+          <div ref={cajaRef} className={clases("ui-lista", conBuscador && "ui-lista--buscador")}>
+            {conBuscador && (
+              <div className="ui-lista__buscar">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                  <circle cx="11" cy="11" r="6.5" />
+                  <path d="m16 16 4.5 4.5" />
                 </svg>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+                <input
+                  ref={buscarRef}
+                  type="search"
+                  value={consulta}
+                  placeholder={`Buscar ${etiqueta.toLowerCase()}…`}
+                  aria-label={`Buscar ${etiqueta.toLowerCase()}`}
+                  aria-controls={`${id}-lista`}
+                  aria-activedescendant={lista.length ? `${id}-${activo}` : undefined}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(e) => {
+                    setConsulta(e.target.value);
+                    setActivo(0);
+                  }}
+                  onKeyDown={tecladoBuscar}
+                />
+              </div>
+            )}
+            <ul ref={listaRef} id={`${id}-lista`} role="listbox" aria-labelledby={`${id}-etiqueta`} className="ui-lista__opciones">
+            {lista.length === 0 && (
+              <li className="ui-lista__vacio" role="presentation">
+                Sin resultados para «{consulta.trim()}»
+              </li>
+            )}
+            {lista.map((o, i) => (
+              <li
+                key={o.valor || "__todas"}
+                id={`${id}-${i}`}
+                role="option"
+                aria-selected={o.valor === valor}
+                className={clases("ui-lista__opcion", i === activo && "ui-lista__opcion--activa")}
+                onPointerEnter={() => setActivo(i)}
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={() => elegir(i)}
+              >
+                {o.icono}
+                <span className="ui-lista__texto">{o.etiqueta}</span>
+                {o.valor === valor && (
+                  <svg className="ui-lista__marca" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M5 12.5 10 17 19 7" />
+                  </svg>
+                )}
+              </li>
+            ))}
+            </ul>
+          </div>,
+          document.body,
+        )}
       {error && <span className="ui-campo__error">{error}</span>}
     </div>
   );
@@ -217,9 +374,9 @@ export function Punto({ color }: { color: string }) {
   return <span className="ui-punto" style={{ background: color }} aria-hidden />;
 }
 
-export function ChipNivel({ nivel, children }: { nivel: NivelRiesgo; children?: ReactNode }) {
+export function ChipNivel({ nivel, children, grande }: { nivel: NivelRiesgo; children?: ReactNode; /** Para fichas y titulares: más alto y con el nivel como protagonista. */ grande?: boolean }) {
   return (
-    <span className="ui-chip">
+    <span className={clases("ui-chip", grande && "ui-chip--grande")}>
       <Punto color={COLOR_NIVEL[nivel]} />
       {children ?? ETIQUETA_NIVEL[nivel]}
     </span>
@@ -378,6 +535,81 @@ export function CampoTexto({ etiqueta, valor, onCambio, tipo = "text", obligator
   );
 }
 
+// ---------- Área de texto ----------
+
+/** Como CampoTexto pero de varias líneas. `ayuda` va debajo (un contador, una nota) y deja paso al error. */
+export function AreaTexto({ etiqueta, valor, onCambio, filas = 4, obligatorio, error, placeholder, ayuda, id, disabled }: {
+  etiqueta: string;
+  valor: string;
+  onCambio: (v: string) => void;
+  filas?: number;
+  obligatorio?: boolean;
+  error?: string;
+  placeholder?: string;
+  ayuda?: ReactNode;
+  id?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <label className={clases("ui-campo", error && "ui-campo--error")}>
+      <span className="ui-campo__etiqueta">
+        {etiqueta}
+        {obligatorio && <span className="ui-campo__obligatorio"> *</span>}
+      </span>
+      <textarea
+        disabled={disabled}
+        id={id}
+        className="ui-input ui-area"
+        rows={filas}
+        value={valor}
+        placeholder={placeholder}
+        onChange={(e) => onCambio(e.target.value)}
+        aria-invalid={!!error}
+        aria-required={obligatorio}
+      />
+      {ayuda && <span className="ui-campo__ayuda">{ayuda}</span>}
+      {error && <span className="ui-campo__error">{error}</span>}
+    </label>
+  );
+}
+
+// ---------- Casillas (varias opciones a la vez) ----------
+
+/** Opciones que se prenden y apagan, como etiquetas. Para elegir uno o más (canales, días…). */
+export function CampoCasillas<T extends string>({ etiqueta, opciones, valor, onCambio, obligatorio, error }: {
+  etiqueta: string;
+  opciones: { valor: T; etiqueta: ReactNode }[];
+  valor: T[];
+  onCambio: (v: T[]) => void;
+  obligatorio?: boolean;
+  error?: string;
+}) {
+  return (
+    <fieldset className={clases("ui-campo", "ui-casillas", error && "ui-campo--error")}>
+      <legend className="ui-campo__etiqueta">
+        {etiqueta}
+        {obligatorio && <span className="ui-campo__obligatorio"> *</span>}
+      </legend>
+      <div className="ui-casillas__opciones">
+        {opciones.map((o) => (
+          <label key={o.valor} className="ui-casilla">
+            <input
+              type="checkbox"
+              className="ui-casilla__input"
+              checked={valor.includes(o.valor)}
+              onChange={(e) => onCambio(e.target.checked ? [...valor, o.valor] : valor.filter((v) => v !== o.valor))}
+              aria-invalid={!!error}
+              aria-required={obligatorio}
+            />
+            <span className="ui-casilla__texto">{o.etiqueta}</span>
+          </label>
+        ))}
+      </div>
+      {error && <span className="ui-campo__error">{error}</span>}
+    </fieldset>
+  );
+}
+
 // ---------- Archivo ----------
 
 const tamanoArchivo = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB`);
@@ -519,5 +751,52 @@ export function Pasos({ pasos, etiqueta }: { pasos: Paso[]; etiqueta: string }) 
         </li>
       ))}
     </ol>
+  );
+}
+
+// ---------- Aviso ----------
+
+/** Mensaje en línea tras una acción: guardado (ok), error o información. Los errores se anuncian al lector de pantalla. */
+export function Aviso({ tipo = "info", children }: { tipo?: "ok" | "error" | "info"; children: ReactNode }) {
+  return (
+    <p className={clases("ui-aviso", `ui-aviso--${tipo}`, "ui-aparecer")} role={tipo === "error" ? "alert" : "status"}>
+      {children}
+    </p>
+  );
+}
+
+// ---------- Insignia de IA ----------
+
+/**
+ * De dónde salió un texto: redactado por la IA local (QVAC, en el equipo de la entidad) o por la plantilla de respaldo.
+ * Las cifras nunca las pone la IA: salen del motor.
+ */
+export function InsigniaIA({ fuente, modelo, equipo, onClick }: { fuente: "qvac" | "plantilla"; modelo?: string; equipo?: string; onClick?: () => void }) {
+  const texto = fuente === "qvac" ? ["IA local · QVAC", modelo, equipo].filter(Boolean).join(" · ") : "Plantilla";
+  const titulo = fuente === "qvac" ? "Redactado por un modelo que corre en el equipo de la entidad; ningún dato sale a la nube." : "QVAC no respondió: texto de plantilla con las mismas cifras.";
+  const contenido = (
+    <>
+      {fuente === "qvac" ? (
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <rect x="5" y="5" width="14" height="14" rx="2" />
+          <path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4" />
+        </svg>
+      ) : (
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3" />
+        </svg>
+      )}
+      {texto}
+    </>
+  );
+  const clase = clases("ui-insignia-ia", fuente === "plantilla" && "ui-insignia-ia--plantilla");
+  return onClick ? (
+    <button type="button" className={clase} title={titulo} onClick={onClick}>
+      {contenido}
+    </button>
+  ) : (
+    <span className={clase} title={titulo}>
+      {contenido}
+    </span>
   );
 }

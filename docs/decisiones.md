@@ -14,6 +14,29 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
   siempre explícita (`@Inject`). No se escriben DTO como clases: los tipos siguen saliendo de `@cauce/contrato`.
 - **Almacén con dos implementaciones.** En memoria para desarrollo y tests; Postgres con PostGIS en el compose. Los
   servicios hablan con una interfaz, así que la base no publica puertos y la demo no depende de ella para arrancar.
+- **Ficha para la familia: pública, con código y QR, y sin datos personales.** Se abre en `#/ficha/<codigo>` sin
+  cuenta y sin el marco de la app, y se puede imprimir en una hoja. Por la Ley 1581 solo lleva la vivienda y su riesgo
+  (dirección aproximada, barrio, nivel, razones, qué hacer, medida del plan): nada de nombres, teléfonos, composición del
+  hogar ni SISBÉN. Por eso las razones salen solo de la amenaza y la vulnerabilidad física, nunca de la social (que se
+  calcula con los hogares), y lo que se imputó no se afirma. Los contactos son solo las líneas nacionales 123, 119 y 144;
+  el punto de encuentro queda vacío hasta tener el dato y la hoja manda a preguntar en la Junta de Acción Comunal. El QR
+  se dibuja en el navegador (`qrcode-generator`, SVG en línea, negro sobre blanco) para no mandar el enlace a un servicio
+  externo. En mock el código sale del id del inmueble (8 caracteres en base 36) para que el enlace siga sirviendo en el
+  mismo navegador; ese código se puede deducir del id, así que el servidor real debe generarlos al azar y sin relación
+  con el id, porque quien tiene el código ve la dirección y el riesgo de esa vivienda.
+- **Avisos semiautomáticos: el sistema redacta, una persona aprueba.** Cauce detecta las alertas (la lluvia de una
+  estación pasa el umbral de una zona) y deja un borrador con texto de plantilla; alguien de planeación lo revisa, puede
+  corregir el texto y lo aprueba con un clic (con una confirmación en línea, no un `confirm()` del navegador). Nada sale
+  sin esa aprobación y queda anotado quién lo aprobó y cuándo (`aprobada_por`, `fecha_aprobacion`); lo descartado también
+  queda en el historial. Solo planeación aprueba, descarta y crea avisos; los otros roles ven la bandeja y la consulta
+  pública no la ve. Quién recibe qué: una alerta a la zona va a todos, sin lista de personas, por los canales elegidos
+  (SMS, WhatsApp, llamada, Telegram, correo); un mensaje a hogares solo va a los que tienen `acepta_notificaciones` y por
+  su canal preferido (SMS, WhatsApp o llamada; quien pidió "visita presencial" no se avisa desde aquí). Los teléfonos se
+  muestran siempre enmascarados. En modo real, Telegram y correo salen de verdad y el resto queda como simulado; en mock
+  todo queda simulado. En mock la bandeja vive en el navegador y los borradores salen de reproducir la lluvia de
+  ejemplo (un borrador por zona que pasó su umbral, las seis que más lo pasaron). En real el navegador nunca recibe los
+  hogares: el servidor elige los destinatarios. El contrato manda una notificación por canal y por hogar; la bandeja las
+  junta en un solo aviso para quien aprueba (`apps/web/src/avisos/grupos.ts`).
 - **Cargar datos: cada carga es una versión.** Se sube el archivo de inmuebles, se limpia y queda un reporte de qué se
   corrigió (filas inválidas o repetidas, coordenadas invertidas, barrios mal escritos, vacíos imputados con la moda de la
   zona) y qué se marcó para vigilar (construcciones nuevas, predios sin visita). La versión vigente no cambia hasta que
@@ -54,6 +77,15 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
   cámara lejos.
 - **Tres vistas del mapa: plano, 3D y satélite.** El 3D usa relieve real exagerado ×2,2, cielo y los edificios de OSM
   en gris para dar contexto urbano.
+- **Contorno rojo de la selección en el mapa.** Con un filtro de zona, localidad o barrio, el mapa dibuja una línea roja
+  a rayas sobre el terreno, encima del calor y de los rellenos de zona y debajo de los inmuebles. Con zona, es el borde
+  exterior de su polígono de amenaza media. Con localidad o barrio (sin zona), es el casco convexo, con 60 m de holgura,
+  de los polígonos de las zonas que pertenecen a esa localidad y ese barrio (si ninguna lo declara, de las zonas con
+  inmuebles que pasan los filtros). Sin esos filtros no se dibuja. Se actualiza al cambiar los filtros y se monta de nuevo
+  con el tema y la vista (2D, 3D, satélite). Geometría en `src/mapa/geometrias.ts`.
+- **Las listas de los desplegables salen del panel.** La lista de `Selector` va en un portal con `position: fixed`,
+  ubicada según el campo: alineada a su borde derecho si no cabe a la derecha y hacia arriba si no cabe abajo. Así no
+  ensancha ni desborda el panel con scroll.
 - **Nombre provisional "Cauce".** Se decide el nombre final más adelante; la marca y el fondo de flujo están en `src/ui`.
 - **El navegador no recibe datos de hogares.** El motor simula pesos, cortes y medidas a partir de los factores A, Vf,
   Vs y E de cada resultado (`aplicarEfecto`, `reponderar`), así que en modo real el front solo necesita

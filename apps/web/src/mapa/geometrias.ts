@@ -1,6 +1,7 @@
-// Geometrías derivadas para el mapa: huellas de los inmuebles (cajas en 3D) y puntos de etiqueta de las zonas.
+// Geometrías derivadas para el mapa: huellas de los inmuebles (cajas en 3D), puntos de etiqueta de las zonas y el contorno
+// de lo que cubren los filtros de zona, localidad o barrio.
 
-import type { FeatureCollection, Inmueble, NivelRiesgo, Poligono, Posicion, ResultadoInmueble, TipoAmenaza } from "@cauce/contrato";
+import type { FeatureCollection, Inmueble, Linea, NivelRiesgo, Poligono, Posicion, ResultadoInmueble, TipoAmenaza, ZonasGeoJSON } from "@cauce/contrato";
 
 const M_POR_GRADO_LAT = 110_540;
 
@@ -45,4 +46,89 @@ export function etiquetasZonas(zonas: { features: { geometry: { type: string; co
       };
     });
   return { type: "FeatureCollection" as const, features };
+}
+
+// ---------- Contorno de la selección ----------
+
+const M_POR_GRADO_LON_EN_ECUADOR = 111_320;
+/** Puntos con que se aproxima el círculo de relleno alrededor de cada vértice del casco. */
+const PASOS_CIRCULO = 16;
+
+/** Casco convexo (cadena monótona de Andrew) en sentido antihorario y sin repetir el primer punto. Con menos de 3 puntos distintos devuelve los que haya. */
+export function cascoConvexo(puntos: Posicion[]): Posicion[] {
+  const orden = [...puntos].sort((a, b) => a[0] - b[0] || a[1] - b[1]).filter((p, i, v) => i === 0 || p[0] !== v[i - 1]![0] || p[1] !== v[i - 1]![1]);
+  if (orden.length < 3) return orden;
+  const giro = (o: Posicion, a: Posicion, b: Posicion) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const mitad = (v: Posicion[]) => {
+    const h: Posicion[] = [];
+    for (const p of v) {
+      while (h.length >= 2 && giro(h[h.length - 2]!, h[h.length - 1]!, p) <= 0) h.pop();
+      h.push(p);
+    }
+    h.pop();
+    return h;
+  };
+  return [...mitad(orden), ...mitad([...orden].reverse())];
+}
+
+/**
+ * Casco convexo de los puntos ensanchado `margenM` metros: es el casco de un círculo alrededor de cada vértice del casco
+ * (suma de Minkowski), con la longitud corregida por la latitud para que el margen sea el mismo hacia todos lados.
+ * Devuelve un anillo cerrado, o null sin puntos.
+ */
+export function cascoConMargen(puntos: Posicion[], margenM: number): Posicion[] | null {
+  if (puntos.length === 0) return null;
+  const vertices = cascoConvexo(puntos);
+  const lat0 = vertices.reduce((s, p) => s + p[1], 0) / vertices.length;
+  const dLat = margenM / M_POR_GRADO_LAT;
+  const dLon = margenM / (M_POR_GRADO_LON_EN_ECUADOR * Math.cos((lat0 * Math.PI) / 180));
+  const alrededor: Posicion[] = [];
+  for (const [x, y] of vertices) {
+    for (let k = 0; k < PASOS_CIRCULO; k++) {
+      const a = (2 * Math.PI * k) / PASOS_CIRCULO;
+      alrededor.push([x + dLon * Math.cos(a), y + dLat * Math.sin(a)]);
+    }
+  }
+  const anillo = cascoConvexo(alrededor);
+  return [...anillo, anillo[0]!];
+}
+
+export interface SeleccionZona {
+  localidad: string;
+  barrio: string;
+  id_zona: string;
+}
+
+/** Holgura del contorno de una localidad o un barrio alrededor de sus zonas. */
+export const MARGEN_CONTORNO_M = 60;
+
+const vertices = (g: ZonasGeoJSON["features"][number]["geometry"]): Posicion[] => (g.type === "Polygon" ? g.coordinates.flat() : g.coordinates);
+
+/**
+ * Línea que delimita lo que cubre la selección, o una colección vacía sin filtro de zona, localidad ni barrio:
+ * - zona: el borde exterior de su polígono de amenaza media (si hubiera varios polígonos, el casco de todos);
+ * - localidad y/o barrio, sin zona: el casco convexo, con 60 m de holgura, de los polígonos de las zonas que pertenecen
+ *   a esa localidad y a ese barrio. Si ninguna zona lo declara, se usan las `respaldo` (las que tienen inmuebles que pasan los filtros).
+ */
+export function contornoSeleccion(zonas: ZonasGeoJSON, sel: SeleccionZona, respaldo: Set<string> | null = null): FeatureCollection<Linea, { origen: "zona" | "area" }> {
+  const vacio: FeatureCollection<Linea, { origen: "zona" | "area" }> = { type: "FeatureCollection", features: [] };
+  const linea = (coordinates: Posicion[], origen: "zona" | "area") => ({ type: "FeatureCollection" as const, features: [{ type: "Feature" as const, geometry: { type: "LineString" as const, coordinates }, properties: { origen } }] });
+  const poligonos = zonas.features.filter((f) => f.properties.elemento === "zona" && f.geometry.type === "Polygon");
+
+  if (sel.id_zona) {
+    const propios = poligonos.filter((f) => f.properties.id_zona === sel.id_zona);
+    const exteriores = propios.filter((f) => f.properties.nivel_amenaza === "media");
+    const usados = exteriores.length ? exteriores : propios;
+    if (usados.length === 0) return vacio;
+    if (usados.length === 1) return linea((usados[0]!.geometry as Poligono).coordinates[0]!, "zona");
+    const casco = cascoConMargen(usados.flatMap((f) => vertices(f.geometry)), 0)!;
+    return linea(casco, "zona");
+  }
+
+  if (!sel.localidad && !sel.barrio) return vacio;
+  const pertenece = (f: (typeof poligonos)[number]) => (!sel.localidad || f.properties.localidad === sel.localidad) && (!sel.barrio || f.properties.barrios.includes(sel.barrio));
+  let delArea = poligonos.filter(pertenece);
+  if (delArea.length === 0 && respaldo) delArea = poligonos.filter((f) => respaldo.has(f.properties.id_zona));
+  const casco = cascoConMargen(delArea.flatMap((f) => vertices(f.geometry)), MARGEN_CONTORNO_M);
+  return casco ? linea(casco, "area") : vacio;
 }

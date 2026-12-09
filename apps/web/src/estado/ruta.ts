@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-export type Ruta = "territorio" | "publico" | "cargas" | "sistema" | "perfil";
+export type Ruta = "territorio" | "publico" | "cargas" | "avisos" | "sistema" | "perfil";
 
-const RUTAS: Ruta[] = ["territorio", "publico", "cargas", "sistema", "perfil"];
+const RUTAS: Ruta[] = ["territorio", "publico", "cargas", "avisos", "sistema", "perfil"];
 
 function leer(): Ruta {
   const r = location.hash.replace(/^#\/?/, "") as Ruta;
