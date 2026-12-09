@@ -83,7 +83,8 @@ function ubicarLista(campo: HTMLElement, lista: HTMLElement) {
   lista.style.width = "";
   lista.style.minWidth = `${r.width}px`;
   lista.style.maxHeight = `${ALTO_MAXIMO_LISTA}px`;
-  const w = lista.offsetWidth;
+  // Hacia arriba: offsetWidth redondea hacia abajo y el texto más largo quedaba cortado por un píxel ("…").
+  const w = Math.ceil(lista.getBoundingClientRect().width);
   const h = lista.offsetHeight;
   lista.style.width = `${w}px`;
 
