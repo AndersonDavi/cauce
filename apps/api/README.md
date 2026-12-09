@@ -51,6 +51,8 @@ El token va en `Authorization: Bearer <token>` y dura 8 horas.
 | Auditoría | `GET /auditoria` |
 | Pública | `GET /publico/zonas`, `GET /publico/zonas.geojson` (sin sesión, solo agregados por zona) |
 | Lluvia | `GET /lluvia/estaciones`, `GET /lluvia` (`id_estacion`, `desde` y `hasta` opcionales) |
+| Alertas | `GET /alertas` (también sin sesión: no trae datos de personas) |
+| Notificaciones | `GET /notificaciones`, `POST /notificaciones`, `POST /notificaciones/:id/aprobar`, `POST /notificaciones/:id/descartar` |
 | IA | `POST /ia/redactar` (`tipo`: `zona`, `ficha_familia` o `mensaje`; `id`; `canal` opcional), `POST /ia/preguntar` (`pregunta`, `historial` y `vista`) |
 
 Quién puede usar cada ruta no se decide aquí: lo dice `RUTAS` en `@cauce/contrato`. Un guardia global lo lee; una ruta
@@ -69,10 +71,12 @@ src/auth/                ingreso, perfil y guardia de roles
 src/uploads/             cargas por conjunto, versiones y reporte de calidad
 src/model/               puntajes, niveles e indicadores con @cauce/motor
 src/plans/               planes por zona con @cauce/motor: simular, guardar como borrador y aprobar
-src/audit/               quién hizo qué: cargas, cambios de pesos y planes
+src/audit/               quién hizo qué: cargas, cambios de pesos, planes y avisos
 src/data/                zonas, inmuebles, eventos y costos vigentes
 src/public/              vista pública agregada
 src/rain/                estaciones y lluvia horaria del sample
+src/alerts/              alertas: la lluvia que pasa el umbral de cada zona
+src/notifications/       bandeja de avisos: borradores, aprobación, descarte y envío por canal
 src/ai/                  QVAC: redacción (hechos del motor, plantillas) y asistente (herramientas de consulta), con revisión de cifras
 src/health/              estado de la API
 src/common/              formato de errores
@@ -99,6 +103,21 @@ test/                    tests con Vitest y supertest (test/ayudas.ts arma una A
 - Con el sample y los pesos por defecto, el plan parte de 109 inmuebles críticos; con presupuesto de sobra bajan todos.
 - La auditoría registra cada carga (la inicial, a nombre de `sistema`), cada cambio de pesos y cada plan guardado o
   aprobado, con quién y cuándo. El detalle nunca lleva datos de hogares.
+
+## Alertas y avisos
+
+- `GET /alertas` reproduce la lluvia horaria del sample y deja una alerta por zona cuya estación pasó su umbral, con
+  la lectura más alta. Con el sample son 10 zonas. La vista pública marca esas zonas con `alerta_activa`.
+- Los avisos son semiautomáticos: cada alerta deja borradores (SMS y WhatsApp, y Telegram y correo si están
+  configurados) con el texto de la plantilla, y nada sale hasta que planeación lo aprueba. Al aprobar se puede corregir
+  el texto; queda quién y cuándo. Un borrador descartado sale de la bandeja pero no se borra.
+- Un aviso a hogares lo crea planeación para una zona y un canal; el servidor elige los hogares que aceptaron avisos
+  (`acepta_notificaciones`) y prefieren ese canal. El navegador nunca recibe la lista de hogares.
+- Envío: Telegram y correo (Brevo) salen de verdad si están configurados, y solo los avisos a toda la zona, hacia un
+  grupo y un buzón de prueba. SMS, WhatsApp, llamada y todo aviso a un hogar quedan simulados: los datos son sintéticos
+  y no hay teléfonos reales. Si Telegram o Brevo fallan, el aviso queda como `fallida`.
+- La detección de alertas, las plantillas y la elección de hogares son las de `apps/web/src/avisos` (las mismas del
+  modo mock).
 
 ## Almacén
 
@@ -134,6 +153,8 @@ Secretos solo por variables de entorno (`.env`, nunca en el repo). `.env.example
 - `SECRETO_SESION`: firma de los tokens. Sin él se genera uno al arrancar y las sesiones se pierden al reiniciar.
 - `CLAVE_DEMO`: clave de los usuarios de prueba.
 - `ALMACEN` y `DATABASE_URL`: dónde se guardan los datos.
+- `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`; `BREVO_API_KEY`, `CORREO_REMITENTE` y `CORREO_DESTINO`: avisos reales
+  (opcionales; sin ellos esos canales quedan simulados).
 
 La redacción usa un servidor de inferencia de QVAC por HTTP (API compatible con OpenAI): el que presta la organización
 del reto o uno propio con `qvac serve --openai`. Variables: `QVAC_URL`, `QVAC_API_KEY` (token Bearer) y `QVAC_MODELO`.

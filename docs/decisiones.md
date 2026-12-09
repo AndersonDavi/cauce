@@ -4,6 +4,10 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
 
 ## 2026-12-09
 
+- **Avisos reales solo a la zona y a destinos de prueba.** El servidor envía por Telegram y correo (Brevo) los avisos a
+  toda la zona, a un grupo y a un buzón de prueba configurados en el `.env`. Los avisos a hogares y los de SMS,
+  WhatsApp y llamada quedan simulados: los hogares son sintéticos y sus teléfonos vienen enmascarados, así que no hay a
+  quién escribir. Las alertas del servidor no tienen tope (con el sample son 10 zonas); el demo del front muestra seis.
 - **El almacén en Postgres usa TypeORM con migraciones.** Es lo que espera encontrar quien conoce NestJS y deja el
   esquema versionado. Las entidades van con `EntitySchema` (sin decoradores, que necesitan metadatos que `tsx` no
   emite) y nunca con `synchronize`: cada cambio es una migración. Las geometrías se guardan como GeoJSON en columnas
