@@ -352,10 +352,12 @@ export function Mapa(props: MapaProps) {
       center: [-74.81, 10.98],
       zoom: 11.5,
       maxPitch: 78,
-      attributionControl: { compact: true },
+      attributionControl: false,
       dragRotate: false,
     });
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
+    // Créditos arriba, bajo el zoom: abajo a la derecha quedaban detrás del botón del asistente.
+    m.addControl(new maplibregl.AttributionControl({ compact: true }), "top-right");
     // Créditos plegados en el botón "i": MapLibre los abre al cargar y tapan las leyendas en mapas angostos.
     m.once("load", () => m.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"));
     m.on("style.load", () => {

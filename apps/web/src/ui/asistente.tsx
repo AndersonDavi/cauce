@@ -103,7 +103,7 @@ export function BotonAsistente({ abierto, onClick, estado, aviso }: { abierto: b
   );
 }
 
-export function PanelAsistente({ nombre = NOMBRE_ASISTENTE, mensajes, pensando, sugerencias, fuente, onEnviar, onAccion, onCerrar, onReiniciar, alerta, saliendo }: {
+export function PanelAsistente({ nombre = NOMBRE_ASISTENTE, mensajes, pensando, sugerencias, fuente, onEnviar, onAccion, onCerrar, onReiniciar, alerta, saliendo, conversacion, conversaciones = [], onAbrirConversacion, onBorrarConversacion }: {
   nombre?: string;
   mensajes: MensajeChat[];
   pensando: boolean;
@@ -117,6 +117,12 @@ export function PanelAsistente({ nombre = NOMBRE_ASISTENTE, mensajes, pensando, 
   alerta?: boolean;
   /** Se está cerrando: el panel vuelve al botón con animación. */
   saliendo?: boolean;
+  /** Conversación abierta: al cambiar, sus mensajes se muestran quietos (sin volver a escribirse). */
+  conversacion?: string;
+  /** Conversaciones guardadas, la más reciente primero. */
+  conversaciones?: { id: string; titulo: string; fecha: string }[];
+  onAbrirConversacion?: (id: string) => void;
+  onBorrarConversacion?: (id: string) => void;
 }) {
   const [borrador, setBorrador] = useState("");
   const [escribiendo, setEscribiendo] = useState<string | null>(null);
@@ -128,6 +134,12 @@ export function PanelAsistente({ nombre = NOMBRE_ASISTENTE, mensajes, pensando, 
   const { alCrecer, volverAlFinal } = useSeguirFinal(scroll);
   // Los mensajes que ya estaban al abrir el panel no vuelven a entrar con animación.
   const previos = useRef(new Set(mensajes.map((m) => m.id)));
+  const conversacionVista = useRef(conversacion);
+  if (conversacionVista.current !== conversacion) {
+    conversacionVista.current = conversacion;
+    previos.current = new Set(mensajes.map((m) => m.id));
+  }
+  const [verLista, setVerLista] = useState(false);
 
   // La última respuesta aparece de a poco (la mascota "habla" mientras tanto).
   useEffect(() => {
@@ -161,10 +173,33 @@ export function PanelAsistente({ nombre = NOMBRE_ASISTENTE, mensajes, pensando, 
           <strong>{nombre}</strong>
           <span>{pensando ? "Pensando…" : escribiendo ? "Escribiendo…" : alerta ? "Hay una alerta de lluvia activa" : "Responde con las cifras del plan"}</span>
         </div>
-        {mensajes.length > 0 && (
-          <button type="button" className="ui-asistente__icono" title="Nueva conversación" aria-label="Nueva conversación" onClick={onReiniciar}>
+        {conversaciones.length > 0 && (
+          <button
+            type="button"
+            className="ui-asistente__icono"
+            title="Conversaciones"
+            aria-label="Conversaciones guardadas"
+            aria-pressed={verLista}
+            onClick={() => setVerLista(!verLista)}
+          >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" />
+              <path d="M3 12a9 9 0 1 0 2.6-6.4M3 4v4h4M12 7v5l3 2" />
+            </svg>
+          </button>
+        )}
+        {(mensajes.length > 0 || verLista) && (
+          <button
+            type="button"
+            className="ui-asistente__icono"
+            title="Nueva conversación"
+            aria-label="Nueva conversación"
+            onClick={() => {
+              setVerLista(false);
+              onReiniciar();
+            }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
             </svg>
           </button>
         )}
@@ -175,7 +210,34 @@ export function PanelAsistente({ nombre = NOMBRE_ASISTENTE, mensajes, pensando, 
         </button>
       </header>
 
-      <div className="ui-asistente__cuerpo" ref={scroll}>
+      {verLista && (
+        <div className="ui-asistente__cuerpo ui-asistente__conversaciones">
+          <p className="ui-asistente__conversaciones-titulo">Conversaciones guardadas en este navegador</p>
+          <ul>
+            {conversaciones.map((x) => (
+              <li key={x.id} className={x.id === conversacion ? "ui-asistente__conversacion ui-asistente__conversacion--actual" : "ui-asistente__conversacion"}>
+                <button
+                  type="button"
+                  className="ui-asistente__conversacion-abrir"
+                  onClick={() => {
+                    onAbrirConversacion?.(x.id);
+                    setVerLista(false);
+                  }}
+                >
+                  <strong>{x.titulo}</strong>
+                  <span>{x.fecha}</span>
+                </button>
+                <button type="button" className="ui-asistente__icono" title="Borrar" aria-label={`Borrar la conversación «${x.titulo}»`} onClick={() => onBorrarConversacion?.(x.id)}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+                  </svg>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="ui-asistente__cuerpo" ref={scroll} hidden={verLista}>
         {mensajes.length === 0 && (
           <div className="ui-asistente__bienvenida">
             <Mascota estado={alerta ? "alerta" : "reposo"} tamano={72} />

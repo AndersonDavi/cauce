@@ -12,37 +12,65 @@ let siguiente = 0;
 // Únicos también entre recargas: la conversación se guarda y vuelve con sus ids.
 const nuevoId = () => `m${Date.now().toString(36)}${++siguiente}`;
 
-// La conversación se guarda en el navegador, una por usuario, y sobrevive a recargar la página o cerrar el chat.
-// "Nueva conversación" la borra. Al servidor solo van los últimos mensajes como contexto.
-const GUARDADOS = 60;
+// Las conversaciones se guardan en el navegador, por usuario, y sobreviven a recargar la página o cerrar el chat. "Nueva
+// conversación" deja la actual en la lista de conversaciones, de donde se puede reabrir o borrar. Al servidor solo van los
+// últimos mensajes de la conversación abierta como contexto.
+const GUARDADOS = 60; // mensajes por conversación
+const CONVERSACIONES = 20;
 const CONTEXTO = 10;
-const llaveChat = (usuario: string) => `cauce.chat.${usuario || "prueba"}`;
-function leerChat(llave: string): MensajeChat[] {
-  try {
-    const m = JSON.parse(localStorage.getItem(llave) ?? "[]") as MensajeChat[];
-    return Array.isArray(m) ? m : [];
-  } catch {
-    return [];
-  }
+interface Conversacion {
+  id: string;
+  actualizada: number;
+  mensajes: MensajeChat[];
 }
+interface Chats {
+  llave: string;
+  actual: string;
+  lista: Conversacion[];
+}
+const llaveChats = (usuario: string) => `cauce.chats.${usuario || "prueba"}`;
+function leerChats(llave: string): Chats {
+  try {
+    const d = JSON.parse(localStorage.getItem(llave) ?? "null") as Omit<Chats, "llave"> | null;
+    if (d && Array.isArray(d.lista)) return { llave, actual: d.actual ?? nuevoId(), lista: d.lista };
+  } catch {
+    // guardado ilegible: se empieza de cero
+  }
+  return { llave, actual: nuevoId(), lista: [] };
+}
+const tituloDe = (c: Conversacion) => {
+  const t = c.mensajes.find((m) => m.de === "usuario")?.texto ?? "Conversación";
+  return t.length > 60 ? `${t.slice(0, 58)}…` : t;
+};
+const fechaDe = (ms: number) => new Date(ms).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 export function Asistente() {
   const c = useCauce();
   const [ruta] = useRuta();
   const [abierto, setAbierto] = useState(false);
-  const llave = llaveChat(c.sesion?.usuario ?? "");
-  // La conversación va junto con la llave de su usuario: si entra otro en el mismo navegador, se lee la suya.
-  const [chat, setChat] = useState(() => ({ llave, mensajes: leerChat(llave) }));
-  if (chat.llave !== llave) setChat({ llave, mensajes: leerChat(llave) });
-  const mensajes = chat.llave === llave ? chat.mensajes : [];
-  const setMensajes = useCallback(
-    (f: MensajeChat[] | ((ms: MensajeChat[]) => MensajeChat[])) => setChat((ch) => ({ ...ch, mensajes: typeof f === "function" ? f(ch.mensajes) : f })),
-    [],
-  );
+  const llave = llaveChats(c.sesion?.usuario ?? "");
+  // Las conversaciones van junto con la llave de su usuario: si entra otro en el mismo navegador, se leen las suyas.
+  const [chats, setChats] = useState<Chats>(() => leerChats(llave));
+  if (chats.llave !== llave) setChats(leerChats(llave));
+  const actual = chats.actual;
+  const mensajes = useMemo(() => (chats.llave === llave ? (chats.lista.find((x) => x.id === actual)?.mensajes ?? []) : []), [chats, llave, actual]);
+  /** Cambia los mensajes de una conversación (la crea si es nueva). Va por id: una respuesta que llega tarde cae en la suya. */
+  const setMensajesDe = useCallback((id: string, f: (ms: MensajeChat[]) => MensajeChat[]) => {
+    setChats((ch) => {
+      const previa = ch.lista.find((x) => x.id === id);
+      const nueva: Conversacion = { id, actualizada: Date.now(), mensajes: f(previa?.mensajes ?? []).slice(-GUARDADOS) };
+      const lista = [nueva, ...ch.lista.filter((x) => x.id !== id)].filter((x) => x.mensajes.length).slice(0, CONVERSACIONES);
+      return { ...ch, lista };
+    });
+  }, []);
   useEffect(() => {
-    if (chat.mensajes.length) localStorage.setItem(chat.llave, JSON.stringify(chat.mensajes.slice(-GUARDADOS)));
-    else localStorage.removeItem(chat.llave);
-  }, [chat]);
+    localStorage.setItem(chats.llave, JSON.stringify({ actual: chats.actual, lista: chats.lista }));
+  }, [chats]);
+  const nuevaConversacion = () => setChats((ch) => ({ ...ch, actual: nuevoId() }));
+  const abrirConversacion = (id: string) => setChats((ch) => ({ ...ch, actual: id }));
+  const borrarConversacion = (id: string) =>
+    setChats((ch) => ({ ...ch, lista: ch.lista.filter((x) => x.id !== id), actual: ch.actual === id ? nuevoId() : ch.actual }));
+  const conversaciones = chats.lista.map((x) => ({ id: x.id, titulo: tituloDe(x), fecha: fechaDe(x.actualizada) }));
   const [pensando, setPensando] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
   // En ventanas angostas no caben el chat y la ficha de un inmueble: al elegir un inmueble el chat se guarda (la conversación
@@ -77,6 +105,8 @@ export function Asistente() {
     async (texto: string) => {
       if (!c.datos) return;
       const historial = mensajes.filter((m) => !m.error).slice(-CONTEXTO).map((m) => ({ de: m.de, texto: m.texto }));
+      const conversacion = actual;
+      const setMensajes = (f: (ms: MensajeChat[]) => MensajeChat[]) => setMensajesDe(conversacion, f);
       setMensajes((ms) => [...ms, { id: nuevoId(), de: "usuario", texto }]);
       setPensando(true);
       try {
@@ -103,7 +133,7 @@ export function Asistente() {
         setPensando(false);
       }
     },
-    [c, mensajes, ruta],
+    [c, mensajes, ruta, actual, setMensajesDe],
   );
 
   /** Acciones del chat: "#/territorio?pestana=plan" va al mapa y abre esa pestaña del panel. */
@@ -128,7 +158,11 @@ export function Asistente() {
           onAccion={accion}
           onCerrar={cerrar}
           saliendo={saliendo}
-          onReiniciar={() => setMensajes([])}
+          onReiniciar={nuevaConversacion}
+          conversacion={actual}
+          conversaciones={conversaciones}
+          onAbrirConversacion={abrirConversacion}
+          onBorrarConversacion={borrarConversacion}
         />
       )}
       <BotonAsistente abierto={abierto && !saliendo} onClick={() => (abierto ? cerrar() : abrir())} estado={pensando ? "pensando" : "reposo"} />

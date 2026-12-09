@@ -1175,9 +1175,9 @@ button.ui-insignia-ia:hover {
 /* Asistente: botón flotante y panel de chat */
 .ui-asistente__boton {
   position: fixed;
-  /* Arriba de la "i" de créditos del mapa, con aire. */
+  /* En la esquina: los créditos del mapa ("i") están arriba, bajo el zoom. */
   right: 20px;
-  bottom: 56px;
+  bottom: 20px;
   z-index: 60;
   display: grid;
   place-items: center;
@@ -1235,6 +1235,58 @@ button.ui-insignia-ia:hover {
 .ui-asistente > * {
   animation: ui-asistente-contenido 220ms 150ms ease-out backwards;
 }
+/* Lista de conversaciones guardadas: ocupa el cuerpo del chat mientras está abierta. */
+.ui-asistente__cuerpo[hidden] {
+  display: none;
+}
+.ui-asistente__conversaciones-titulo {
+  margin: 0 0 var(--esp-2);
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+.ui-asistente__conversaciones ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ui-asistente__conversacion {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radio-m);
+  animation: ui-asistente-contenido 200ms ease-out backwards;
+}
+.ui-asistente__conversacion:hover,
+.ui-asistente__conversacion--actual {
+  background: var(--relleno);
+}
+.ui-asistente__conversacion-abrir {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--esp-2) var(--esp-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.ui-asistente__conversacion-abrir strong {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-asistente__conversacion-abrir span {
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
 /* Al cerrar (o al abrir una ficha en una ventana angosta) el panel vuelve al círculo del botón, al revés de como brotó. */
 .ui-asistente--saliendo {
   pointer-events: none;
@@ -1248,10 +1300,10 @@ button.ui-insignia-ia:hover {
     opacity: 0;
   }
 }
-/* De un círculo de 60 px (el botón: a 20 px del borde derecho y 56 del inferior) al panel completo. */
+/* De un círculo de 60 px (el botón: a 20 px del borde derecho y del inferior) al panel completo. */
 @keyframes ui-asistente-brotar {
   from {
-    clip-path: inset(calc(100% - 104px) 8px 44px calc(100% - 68px) round 30px);
+    clip-path: inset(calc(100% - 68px) 8px 8px calc(100% - 68px) round 30px);
   }
   to {
     clip-path: inset(0 round var(--radio-l));
