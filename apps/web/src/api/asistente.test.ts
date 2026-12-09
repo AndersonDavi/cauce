@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PARAMETROS_POR_DEFECTO, type ZonasGeoJSON } from "@cauce/contrato";
 import type { ResultadoPlan } from "@cauce/motor";
-import { responderLocal, type ContextoAsistente } from "./asistente";
+import { accionesDeTexto, responderLocal, sugerenciasSiguientes, type ContextoAsistente } from "./asistente";
 
 const zona = (orden: number, id_zona: string, dentro = true) => ({
   orden,
@@ -58,6 +58,31 @@ describe("asistente (respuestas locales)", () => {
     const r = responderLocal("¿Cuántos inmuebles críticos bajarían de nivel?", contexto);
     expect(r.texto).toContain("59 de 109");
     expect(r.texto).toContain("−54 %");
+  });
+
+  it("no da datos de las personas de un inmueble o dirección, pero sí agregados y cómo se calcula", () => {
+    for (const q of ["¿Cuántos menores de 5 viven en INM-00510?", "¿Cuántas personas con discapacidad hay en la Calle 16 # 5-12?", "Dime el SISBÉN de este inmueble", "quienes viven en esa casa"]) {
+      const r = responderLocal(q, contexto);
+      expect(r.texto).toContain("No doy datos de las personas");
+      expect(r.texto).not.toMatch(/\d+ menores/);
+    }
+    expect(responderLocal("¿Qué zonas atiendo primero?", contexto).texto).not.toContain("No doy datos");
+    expect(responderLocal("¿Cómo se calcula el riesgo?", contexto).texto).not.toContain("No doy datos");
+  });
+
+  it("las sugerencias: cuatro en la bienvenida; después, máximo dos que siguen de la respuesta y sin repetir", () => {
+    expect(sugerenciasSiguientes([])).toHaveLength(4);
+    const tras = sugerenciasSiguientes(["¿Cuándo fue la última carga de datos?"], "ultima_carga");
+    expect(tras[0]).toBe("¿Cómo cargo datos nuevos?");
+    expect(tras.length).toBeLessThanOrEqual(2);
+    expect(sugerenciasSiguientes(["¿Cuántos inmuebles críticos bajarían de nivel con el plan?"], "simular_plan")).not.toContain("¿Cuántos inmuebles críticos bajarían de nivel con el plan?");
+    expect(sugerenciasSiguientes(["¿Cómo cargo datos nuevos?"], undefined)).toEqual([]);
+  });
+
+  it("si la respuesta nombra una pantalla y no trae atajos, agrega el botón para ir a ella", () => {
+    expect(accionesDeTexto("En la pestaña «Cargar datos» de la app.")).toEqual([{ etiqueta: "Ir a Cargar datos", ruta: "#/cargas" }]);
+    expect(accionesDeTexto("Ve a Cargar datos", [{ etiqueta: "Ver el plan", ruta: "#/territorio?pestana=plan" }])).toHaveLength(1);
+    expect(accionesDeTexto("Hay 17 críticos en la zona.")).toEqual([]);
   });
 
   it("ignora tildes y mayúsculas, y sin coincidencias ofrece lo que sabe hacer", () => {

@@ -1091,6 +1091,31 @@ button.ui-insignia-ia:hover {
 .ui-mascota--pensando .ui-mascota__ojos {
   animation: ui-mascota-mirar 2.4s steps(1) infinite;
 }
+/* Gestos de reposo: cambian píxeles (mascota.tsx); aquí solo se corre la mirada de a un píxel y no parpadea mientras dura */
+.ui-mascota--gesto .ui-mascota__ojos {
+  animation: none;
+}
+.ui-mascota--gesto-arriba .ui-mascota__mirada {
+  transform: translateY(-1px);
+}
+.ui-mascota--gesto-lados .ui-mascota__mirada {
+  animation: ui-mascota-lados 1.6s steps(1) infinite;
+}
+@keyframes ui-mascota-lados {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  12% {
+    transform: translateX(-1px);
+  }
+  45% {
+    transform: translateX(1px);
+  }
+  80% {
+    transform: translateX(0);
+  }
+}
 .ui-mascota--hablando .ui-mascota__boca-a {
   animation: ui-mascota-boca-a 0.5s steps(1) infinite;
 }
@@ -1141,7 +1166,8 @@ button.ui-insignia-ia:hover {
 }
 @media (prefers-reduced-motion: reduce) {
   .ui-mascota *,
-  .ui-mascota__cuerpo {
+  .ui-mascota__cuerpo,
+  .ui-mascota__mirada {
     animation: none !important;
   }
 }
@@ -1149,15 +1175,16 @@ button.ui-insignia-ia:hover {
 /* Asistente: botón flotante y panel de chat */
 .ui-asistente__boton {
   position: fixed;
-  /* Arriba de la "i" de créditos del mapa, con aire. */
+  /* En la esquina: los créditos del mapa ("i") están arriba, bajo el zoom. */
   right: 20px;
-  bottom: 56px;
+  bottom: 20px;
   z-index: 60;
   display: grid;
   place-items: center;
   width: 60px;
   height: 60px;
-  border: 1px solid var(--borde);
+  /* Borde claro que lo separa del mapa también en modo oscuro (ahí --borde casi no se ve). */
+  border: 1px solid color-mix(in srgb, var(--texto) 28%, transparent);
   border-radius: 50%;
   background: var(--elevada);
   color: var(--texto);
@@ -1189,14 +1216,14 @@ button.ui-insignia-ia:hover {
 }
 .ui-asistente {
   position: fixed;
-  /* Su esquina inferior derecha coincide con el círculo del botón, de donde brota. */
-  right: 20px;
-  bottom: 56px;
+  /* Modal lateral: flota sobre la página a la derecha, a todo el alto, sin cambiar el ancho de nada. Brota del botón. */
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
   z-index: 60;
   display: flex;
   flex-direction: column;
-  width: min(400px, calc(100vw - 40px));
-  height: min(560px, calc(100dvh - 160px));
+  width: min(400px, calc(100vw - 24px));
   border: 1px solid var(--borde);
   border-radius: var(--radio-l);
   background: var(--elevada);
@@ -1208,10 +1235,75 @@ button.ui-insignia-ia:hover {
 .ui-asistente > * {
   animation: ui-asistente-contenido 220ms 150ms ease-out backwards;
 }
-/* De un círculo de 60 px en la esquina (el botón) al panel completo. */
+/* Lista de conversaciones guardadas: ocupa el cuerpo del chat mientras está abierta. */
+.ui-asistente__cuerpo[hidden] {
+  display: none;
+}
+.ui-asistente__conversaciones-titulo {
+  margin: 0 0 var(--esp-2);
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+.ui-asistente__conversaciones ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ui-asistente__conversacion {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radio-m);
+  animation: ui-asistente-contenido 200ms ease-out backwards;
+}
+.ui-asistente__conversacion:hover,
+.ui-asistente__conversacion--actual {
+  background: var(--relleno);
+}
+.ui-asistente__conversacion-abrir {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--esp-2) var(--esp-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.ui-asistente__conversacion-abrir strong {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-asistente__conversacion-abrir span {
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+/* Al cerrar (o al abrir una ficha en una ventana angosta) el panel vuelve al círculo del botón, al revés de como brotó. */
+.ui-asistente--saliendo {
+  pointer-events: none;
+  animation: ui-asistente-brotar 260ms var(--curva) reverse forwards;
+}
+.ui-asistente--saliendo > * {
+  animation: ui-asistente-ocultar 110ms ease-in forwards;
+}
+@keyframes ui-asistente-ocultar {
+  to {
+    opacity: 0;
+  }
+}
+/* De un círculo de 60 px (el botón: a 20 px del borde derecho y del inferior) al panel completo. */
 @keyframes ui-asistente-brotar {
   from {
-    clip-path: inset(calc(100% - 60px) 0 0 calc(100% - 60px) round 30px);
+    clip-path: inset(calc(100% - 68px) 8px 8px calc(100% - 68px) round 30px);
   }
   to {
     clip-path: inset(0 round var(--radio-l));
@@ -1408,6 +1500,25 @@ button.ui-insignia-ia:hover {
   font-family: ui-monospace, monospace;
   font-size: 11px;
 }
+/* Código en las respuestas: bloque entre ``` (se desplaza de lado si es ancho) y `en línea`. */
+.ui-chat__codigo {
+  margin: 0;
+  padding: var(--esp-2) var(--esp-3);
+  border-radius: var(--radio-m);
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  overflow-x: auto;
+  font-family: ui-monospace, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.ui-chat__codigo-linea {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--fondo);
+  font-family: ui-monospace, monospace;
+  font-size: 0.9em;
+}
 .ui-chat__acciones {
   display: flex;
   flex-wrap: wrap;
@@ -1419,40 +1530,25 @@ button.ui-insignia-ia:hover {
   gap: 6px;
   min-height: 36px;
   padding: 0 12px;
-  border: 1px solid var(--borde);
+  /* Acción de la respuesta: botón sólido, distinto de las preguntas sugeridas (contorno). */
+  border: 1px solid var(--tinta);
   border-radius: var(--radio-pill);
-  background: var(--elevada);
-  color: var(--texto);
+  background: var(--tinta);
+  color: var(--sobre-tinta);
   font: inherit;
   font-size: var(--texto-s);
   font-weight: 600;
   cursor: pointer;
+  transition: opacity var(--rapido), transform var(--rapido) var(--curva);
+}
+.ui-chat__accion svg {
+  transition: transform var(--rapido) var(--curva);
 }
 .ui-chat__accion:hover {
-  background: var(--relleno);
+  opacity: 0.88;
 }
-/* Escritorio ancho: el panel abierto es una columna más de la app (ver .app en app.css), con aire y sin tapar nada. */
-@media (min-width: 1100px) {
-  html[data-asistente="abierto"] .ui-asistente {
-    position: relative;
-    inset: auto;
-    width: auto;
-    height: auto;
-    min-height: 0;
-    margin: var(--esp-3) var(--esp-3) var(--esp-3) 0;
-    box-shadow: var(--sombra-suave);
-    transform-origin: right center;
-    animation: ui-asistente-lado var(--medio) var(--curva);
-  }
-  html[data-asistente="abierto"] .ui-asistente__boton {
-    display: none;
-  }
-}
-@keyframes ui-asistente-lado {
-  from {
-    opacity: 0;
-    transform: translateX(16px);
-  }
+.ui-chat__accion:hover svg {
+  transform: translateX(3px);
 }
 /* Celular: el botón va sobre la barra inferior y el panel ocupa el ancho, como una hoja. */
 @media (max-width: 900px) {
@@ -1476,6 +1572,9 @@ button.ui-insignia-ia:hover {
     border-radius: var(--radio-l) var(--radio-l) 0 0;
     transform-origin: bottom center;
     animation: ui-asistente-abrir var(--medio) var(--curva);
+  }
+  .ui-asistente--saliendo {
+    animation: ui-asistente-abrir 200ms var(--curva) reverse forwards;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1632,4 +1731,93 @@ a.ui-boton--primario {
 /* Gráfica dentro de una respuesta del chat ([[escala:…]] o [[pesos:…]]). */
 .ui-chat__grafica {
   margin: 8px 0;
+}
+
+/* Menú de opciones (casillas y atajos), por ejemplo las capas del mapa. */
+.ui-opciones {
+  position: relative;
+}
+.ui-opciones__menu {
+  position: absolute;
+  top: calc(100% + var(--esp-2));
+  left: 0;
+  z-index: 50;
+  min-width: 250px;
+  padding: var(--esp-2);
+  border: 1px solid var(--separador);
+  border-radius: var(--radio-l);
+  background: var(--elevada);
+  box-shadow: 0 18px 48px -12px rgba(9, 9, 11, 0.35);
+  transform-origin: top left;
+  animation: ui-usuario-abrir var(--rapido) var(--curva);
+}
+.ui-opciones__titulo {
+  margin: 4px 8px 6px;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+.ui-opciones__casilla {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: var(--radio-m);
+  font-size: 14px;
+  cursor: pointer;
+}
+.ui-opciones__casilla:hover {
+  background: var(--relleno);
+}
+.ui-opciones__casilla input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--tinta);
+}
+.ui-opciones__atajos {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--separador);
+}
+.ui-opciones__atajo {
+  flex: 1;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: var(--radio-m);
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ui-opciones__atajo:hover {
+  background: var(--relleno);
+}
+
+/* Botón de cerrar: círculo de 36 px con una X dibujada; se marca al pasar el mouse o con el teclado. */
+.ui-boton-cerrar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--apagado);
+  cursor: pointer;
+  transition: background var(--rapido), color var(--rapido);
+}
+.ui-boton-cerrar:hover {
+  background: var(--relleno);
+  color: var(--texto);
+}
+.ui-boton-cerrar:focus-visible {
+  outline: 2px solid var(--tinta);
+  outline-offset: 2px;
 }

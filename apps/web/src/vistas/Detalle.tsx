@@ -1,7 +1,7 @@
 // Panel "por qué": qué variables subieron el puntaje de un inmueble.
 
 import type { Contribucion, Factor } from "@cauce/contrato";
-import { Barra, Boton, ChipNivel, COLOR_AMENAZA, COLOR_FACTOR, ETIQUETA_AMENAZA, ETIQUETA_FACTOR, IconoAmenaza, numero, unDecimal } from "../ui";
+import { Barra, Boton, BotonCerrar, ChipNivel, COLOR_AMENAZA, COLOR_FACTOR, ETIQUETA_AMENAZA, ETIQUETA_FACTOR, IconoAmenaza, numero, unDecimal } from "../ui";
 import { useState } from "react";
 import { useCauce } from "../estado/cauce";
 import { ModalFicha } from "../ficha/ModalFicha";
@@ -16,6 +16,17 @@ const MARCA: Record<string, string> = {
   construccion_nueva: "Construcción nueva (2026) en zona de amenaza",
   sin_visita_tecnica: "Nunca visitado por Gestión del Riesgo",
   valor_corregido: "Algún dato venía ilegible: se usó el valor más común de la zona",
+};
+
+// Datos del hogar: la ficha nunca muestra conteos ni categorías de las personas que viven en un inmueble (menores,
+// adultos mayores, discapacidad, SISBÉN, tenencia): con la dirección al lado, son datos de personas identificables. Solo
+// dice qué variable pesó y cuánto aportó al puntaje. Los números por persona no se muestran ni siquiera a funcionarios.
+const GENERICA: Record<string, string> = {
+  dependientes: "Población dependiente (menores, mayores o con discapacidad)",
+  grupo_sisben: "Condición socioeconómica (SISBÉN)",
+  tenencia: "Tenencia de la vivienda",
+  num_personas: "Personas en el hogar",
+  estrato: "Estrato",
 };
 
 export function Detalle() {
@@ -41,9 +52,7 @@ export function Detalle() {
             {inm.barrio} · {zona ?? inm.id_zona}
           </span>
         </div>
-        <Boton variante="fantasma" tamano="s" onClick={() => seleccionar(null)} aria-label="Cerrar">
-          ✕
-        </Boton>
+        <BotonCerrar onClick={() => seleccionar(null)} etiqueta="Cerrar la ficha" />
       </header>
 
       <div className="detalle__puntaje">
@@ -75,7 +84,7 @@ export function Detalle() {
               {contribuciones.map((c: Contribucion) => (
                 <li key={c.variable} className={c.aporte === 0 ? "detalle__variable detalle__variable--nula" : "detalle__variable"}>
                   <span>
-                    {c.etiqueta}
+                    {c.factor === "social" ? (GENERICA[c.variable] ?? "Dato del hogar") : c.etiqueta}
                     {c.imputado && <span className="detalle__imputado"> · sin dato</span>}
                   </span>
                   <span className="detalle__aporte">+{unDecimal(c.aporte * 100)}</span>

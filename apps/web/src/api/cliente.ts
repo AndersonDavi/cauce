@@ -44,6 +44,43 @@ async function json<T>(url: string): Promise<T> {
   return (await r.json()) as T;
 }
 
+/**
+ * Guardia de sesión (modo real): si la API responde 401 a una llamada que llevaba token (venció, o la API se reinició),
+ * se avisa una vez para volver al ingreso. Envuelve fetch en un solo lugar en vez de revisarlo en cada llamada.
+ */
+export function vigilarSesion(alVencer: () => void): () => void {
+  if (MODO !== "real") return () => {};
+  const original = window.fetch;
+  window.fetch = async (entrada, init) => {
+    const r = await original(entrada, init);
+    const url = typeof entrada === "string" ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+    if (r.status === 401 && url.includes(PREFIJO_API) && !url.includes("/auth/login") && localStorage.getItem("cauce.token")) alVencer();
+    return r;
+  };
+  return () => {
+    window.fetch = original;
+  };
+}
+
+/**
+ * Ingreso con la API (modo real): POST /auth/login. Guarda el token de sesión que usan las demás llamadas y devuelve el
+ * rol que dice el servidor (no el que se elige en el formulario).
+ */
+export async function ingresar(usuario: string, clave: string): Promise<{ usuario: string; rol: "planeacion" | "campo" | "admin_datos" }> {
+  const r = await fetch(`${PREFIJO_API}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ usuario: usuario.trim(), clave }),
+  });
+  if (!r.ok) {
+    const cuerpo = (await r.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(r.status === 401 ? "Usuario o contraseña incorrectos." : (cuerpo?.error ?? `${r.status} al ingresar`));
+  }
+  const d = (await r.json()) as { token: string; usuario: { rol: "planeacion" | "campo" | "admin_datos" } };
+  localStorage.setItem("cauce.token", d.token);
+  return { usuario: usuario.trim(), rol: d.usuario.rol };
+}
+
 /** Hogares del modo mock: el navegador hace de servidor y los necesita para puntuar una carga nueva. */
 let hogaresMock: Hogar[] = [];
 

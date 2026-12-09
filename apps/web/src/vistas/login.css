@@ -106,3 +106,16 @@
     display: none;
   }
 }
+
+/* Cuentas de prueba en modo real: un clic llena usuario y clave. */
+.login__prueba {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}

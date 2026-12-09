@@ -1,5 +1,5 @@
-// Animaciones del chat de IA, portadas del chat de Cashew (Flutter) a la web. Un solo color: heredan el color del texto.
-// - PensandoIA: cubo de Rubik en pixel art que se va armando (gira filas y columnas) y la etiqueta con un brillo que la barre.
+// Animaciones del chat de IA, portadas del chat de Cashew (Flutter) a la web.
+// - PensandoIA: cubo de Rubik en 3D que se desordena y se resuelve girando sus capas, y la etiqueta con un brillo que la barre.
 // - EntradaMensaje: cada mensaje nuevo entra con fade, sube un poco y crece de 96 % a 100 % (una sola vez al montarse).
 // - TextoEnVivo: escribe el texto de a poco, llegue por streaming o de golpe; velocidad adaptativa.
 // - useSeguirFinal: el chat baja solo mientras se escribe, salvo que la persona haya subido a leer.
@@ -10,52 +10,127 @@ import "./animaciones-chat.css";
 
 const quieto = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-// Cubo de Rubik en pixel art: una cara de 3x3 piezas con tres tonos (opacidades de un solo color). Cada paso gira una fila
-// o una columna una pieza, como armando el cubo; los pasos son discretos (sin interpolar) para que se lea como pixel art.
-const TONOS = [1, 0.5, 0.16];
-const INICIAL = [
-  [0, 1, 2],
-  [1, 2, 0],
-  [2, 0, 1],
+// Cubo de Rubik en 3D (en perspectiva: se ven arriba, frente y derecha) que gira sus capas mientras la IA piensa: primero lo
+// desordena con jugadas al azar y luego las deshace en orden inverso, como si lo resolviera. Son 27 piezas con CSS 3D y cada
+// jugada gira 90° una capa exterior. Para que la capa gire en arco (y no atraviese el cubo), cada pieza guarda su lista de
+// giros y la jugada le antepone uno que pasa de 0° a ±90° con la misma lista detrás: CSS interpola función por función.
+type Eje = "X" | "Y" | "Z";
+type Jugada = { eje: Eje; capa: -1 | 1; sentido: -1 | 1 };
+type Punto = [number, number, number];
+const EJES: Eje[] = ["X", "Y", "Z"];
+const MEZCLA = 7; // jugadas para desordenar (y otras tantas para resolver)
+const GIRO_MS = 240;
+const PASO_MS = 320;
+const CARAS: { cara: string; giro: string; normal: Punto }[] = [
+  { cara: "f", giro: "", normal: [0, 0, 1] },
+  { cara: "b", giro: "rotateY(180deg)", normal: [0, 0, -1] },
+  { cara: "r", giro: "rotateY(90deg)", normal: [1, 0, 0] },
+  { cara: "l", giro: "rotateY(-90deg)", normal: [-1, 0, 0] },
+  { cara: "u", giro: "rotateX(90deg)", normal: [0, -1, 0] },
+  { cara: "d", giro: "rotateX(-90deg)", normal: [0, 1, 0] },
 ];
-const PASO_MS = 360;
+const PIEZAS: Punto[] = [];
+for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) PIEZAS.push([x, y, z]);
 
-/** Aplica la jugada `n`: filas hacia la derecha, columnas hacia abajo, alternando y cambiando de línea. */
-function girar(g: number[][], n: number): number[][] {
-  const sig = g.map((f) => [...f]);
-  const linea = Math.floor(n / 2) % 3;
-  if (n % 2 === 0) {
-    const f = g[linea]!;
-    sig[linea] = [f[2]!, f[0]!, f[1]!];
-  } else {
-    for (let r = 0; r < 3; r++) sig[r]![(linea + 1) % 3] = g[(r + 2) % 3]![(linea + 1) % 3]!;
+/** Gira un punto 90° (sentido ±1) sobre un eje, igual que rotateX/Y/Z de CSS (con y hacia abajo). */
+function rotar([x, y, z]: Punto, eje: Eje, s: number): Punto {
+  if (eje === "X") return [x, -z * s, y * s];
+  if (eje === "Y") return [z * s, y, -x * s];
+  return [-y * s, x * s, z];
+}
+
+function jugadaAlAzar(previa?: Jugada): Jugada {
+  for (;;) {
+    const j: Jugada = { eje: EJES[Math.floor(Math.random() * 3)]!, capa: Math.random() < 0.5 ? -1 : 1, sentido: Math.random() < 0.5 ? -1 : 1 };
+    if (!previa || previa.eje !== j.eje || previa.capa !== j.capa) return j;
   }
-  return sig;
 }
 
 export function PensandoIA({ etiqueta, tamano = 36 }: { etiqueta?: string; tamano?: number }) {
-  const [paso, setPaso] = useState(0);
-  const [grilla, setGrilla] = useState(INICIAL);
+  const piezas = useRef<(HTMLSpanElement | null)[]>([]);
+  // Lado de una pieza: el cubo en perspectiva cabe en `tamano`.
+  const p = Math.round((tamano / 4.4) * 10) / 10;
+  const base = (v: Punto) => `translate3d(${v[0] * p}px, ${v[1] * p}px, ${v[2] * p}px)`;
 
   useEffect(() => {
     if (quieto()) return;
-    const t = setInterval(() => {
-      setPaso((n) => n + 1);
+    const els = piezas.current;
+    let pos: Punto[] = [];
+    let giros: string[][] = [];
+    let mezcla: Jugada[] = [];
+    let paso = 0;
+    const reiniciar = () => {
+      pos = PIEZAS.map((v) => [...v] as Punto);
+      giros = PIEZAS.map((v) => [base(v)]);
+      els.forEach((el, i) => {
+        if (!el) return;
+        el.style.transition = "none";
+        el.style.transform = giros[i]![0]!;
+      });
+      mezcla = [];
+      paso = 0;
+    };
+    const jugar = (j: Jugada) => {
+      const eje = { X: 0, Y: 1, Z: 2 }[j.eje];
+      const enCapa = pos.map((v, i) => (v[eje] === j.capa ? i : -1)).filter((i) => i >= 0);
+      for (const i of enCapa) {
+        const el = els[i];
+        if (!el) continue;
+        el.style.transition = "none";
+        el.style.transform = [`rotate${j.eje}(0deg)`, ...giros[i]!].join(" ");
+      }
+      void els[enCapa[0]!]?.offsetWidth; // fija el estado de partida antes de animar
+      for (const i of enCapa) {
+        giros[i] = [`rotate${j.eje}(${j.sentido * 90}deg)`, ...giros[i]!];
+        pos[i] = rotar(pos[i]!, j.eje, j.sentido);
+        const el = els[i];
+        if (!el) continue;
+        el.style.transition = `transform ${GIRO_MS}ms cubic-bezier(0.45, 0, 0.2, 1)`;
+        el.style.transform = giros[i]!.join(" ");
+      }
+    };
+    reiniciar();
+    const t = window.setInterval(() => {
+      if (paso < MEZCLA) {
+        const j = jugadaAlAzar(mezcla[mezcla.length - 1]);
+        mezcla.push(j);
+        jugar(j);
+      } else if (paso < MEZCLA * 2) {
+        const j = mezcla[MEZCLA * 2 - 1 - paso]!;
+        jugar({ ...j, sentido: j.sentido === 1 ? -1 : 1 });
+      } else if (paso >= MEZCLA * 2 + 2) {
+        // Resuelto: descansa un momento y vuelve a empezar (así las listas de giros no crecen sin fin).
+        reiniciar();
+        return;
+      }
+      paso++;
     }, PASO_MS);
-    return () => clearInterval(t);
-  }, []);
-  useEffect(() => {
-    if (paso > 0) setGrilla((g) => girar(g, paso - 1));
-  }, [paso]);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p]);
 
-  // Cada pieza son 3x3 píxeles con 1 de separación: grilla de 11x11.
   return (
     <span className="ui-pensando" role="status" aria-label={etiqueta ?? "Pensando"}>
-      <svg width={tamano} height={tamano} viewBox="0 0 11 11" shapeRendering="crispEdges" fill="currentColor" aria-hidden>
-        {grilla.map((fila, r) =>
-          fila.map((tono, c) => <rect key={`${r}${c}`} x={c * 4} y={r * 4} width="3" height="3" opacity={TONOS[tono]} />),
-        )}
-      </svg>
+      <span className="ui-rubik" style={{ width: tamano, height: tamano, ["--p" as string]: `${p}px` }} aria-hidden>
+        <span className="ui-rubik__cubo">
+          {PIEZAS.map((v, i) => (
+            <span
+              key={i}
+              ref={(el) => {
+                piezas.current[i] = el;
+              }}
+              className="ui-rubik__pieza"
+              style={{ transform: base(v) }}
+            >
+              {CARAS.map(({ cara, giro, normal }) => {
+                // Solo las caras que dan hacia afuera llevan color; las de adentro son el cuerpo negro.
+                const fuera = normal.some((n, k) => n !== 0 && n === v[k]);
+                return <i key={cara} className={fuera ? `ui-rubik__cara ui-rubik__cara--${cara}` : "ui-rubik__cara"} style={{ transform: `${giro} translateZ(${p / 2}px)` }} />;
+              })}
+            </span>
+          ))}
+        </span>
+      </span>
       {etiqueta && <span className="ui-pensando__etiqueta">{etiqueta}</span>}
     </span>
   );

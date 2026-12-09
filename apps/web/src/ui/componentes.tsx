@@ -21,6 +21,17 @@ export function Boton({ variante = "secundario", tamano = "m", bloque, className
 }
 
 /** Enlace con la forma de un botón: acciones que navegan (abrir en otra pestaña, llamar con tel:). */
+/** Botón redondo de cerrar (fichas, diálogos, paneles): una X dibujada, no el carácter ✕, que cambia según la fuente. */
+export function BotonCerrar({ onClick, etiqueta = "Cerrar" }: { onClick: () => void; etiqueta?: string }) {
+  return (
+    <button type="button" className="ui-boton-cerrar" onClick={onClick} aria-label={etiqueta} title={etiqueta}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+        <path d="M6 6l12 12M18 6 6 18" />
+      </svg>
+    </button>
+  );
+}
+
 export function BotonEnlace({ variante = "secundario", tamano = "m", bloque, className, ...resto }: Pick<BotonProps, "variante" | "tamano" | "bloque"> & AnchorHTMLAttributes<HTMLAnchorElement>) {
   return <a className={clases("ui-boton", `ui-boton--${variante}`, tamano === "s" && "ui-boton--s", bloque && "ui-boton--bloque", className)} {...resto} />;
 }
@@ -768,12 +779,13 @@ export function Aviso({ tipo = "info", children }: { tipo?: "ok" | "error" | "in
 // ---------- Insignia de IA ----------
 
 /**
- * De dónde salió un texto: redactado por la IA local (QVAC, en el equipo de la entidad) o por la plantilla de respaldo.
- * Las cifras nunca las pone la IA: salen del motor.
+ * De dónde salió un texto: redactado con QVAC o por la plantilla de respaldo. QVAC corre en un servidor de inferencia
+ * propio (el de la entidad o, en el reto, el que presta la organización), nunca en una nube de pago; por eso la insignia
+ * dice "QVAC" y no "local". Las cifras nunca las pone la IA: salen del motor.
  */
 export function InsigniaIA({ fuente, modelo, equipo, onClick }: { fuente: "qvac" | "plantilla"; modelo?: string; equipo?: string; onClick?: () => void }) {
-  const texto = fuente === "qvac" ? ["IA local · QVAC", modelo, equipo].filter(Boolean).join(" · ") : "Plantilla";
-  const titulo = fuente === "qvac" ? "Redactado por un modelo que corre en el equipo de la entidad; ningún dato sale a la nube." : "QVAC no respondió: texto de plantilla con las mismas cifras.";
+  const texto = fuente === "qvac" ? ["IA · QVAC", modelo, equipo].filter(Boolean).join(" · ") : "Plantilla";
+  const titulo = fuente === "qvac" ? "Redactado con QVAC, un modelo abierto en un servidor de inferencia propio (no una nube de pago). Las cifras salen del motor de Cauce, no de la IA." : "QVAC no respondió: texto de plantilla con las mismas cifras.";
   const contenido = (
     <>
       {fuente === "qvac" ? (

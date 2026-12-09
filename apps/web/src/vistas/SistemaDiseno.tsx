@@ -36,6 +36,7 @@ import {
   IconoLuna,
   IconoMapa,
   IconoMas,
+  IconoFiltro,
   IconoPanel,
   IconoPerfil,
   IconoPublico,
@@ -46,6 +47,8 @@ import {
   Leyenda,
   Marca,
   Mascota,
+  GESTOS_MASCOTA,
+  type GestoMascota,
   PensandoIA,
   EntradaMensaje,
   TextoEnVivo,
@@ -137,6 +140,7 @@ const ICONOS: [string, ReactNode][] = [
   ["IconoAvisos", <IconoAvisos />],
   ["IconoSistema", <IconoSistema />],
   ["IconoPanel", <IconoPanel />],
+  ["IconoFiltro", <IconoFiltro />],
   ["IconoPerfil", <IconoPerfil />],
   ["IconoMas", <IconoMas />],
   ["IconoSol", <IconoSol />],
@@ -350,7 +354,7 @@ export function SistemaDiseno() {
         <p className="sd__nota">Sin foto, las iniciales sobre el color de tinta del tema. En celular el menú muestra solo la foto y abre con nombre, correo y rol.</p>
       </Seccion>
 
-      <Seccion titulo="Avisos e IA local" nombre="<Aviso> <InsigniaIA>">
+      <Seccion titulo="Avisos e IA (QVAC)" nombre="<Aviso> <InsigniaIA>">
         <div className="sd__formulario">
           <Aviso tipo="ok">Datos guardados.</Aviso>
           <Aviso tipo="error">La contraseña actual no es correcta.</Aviso>
@@ -362,7 +366,7 @@ export function SistemaDiseno() {
           <InsigniaIA fuente="plantilla" />
         </div>
         <p className="sd__nota">
-          La insignia dice de dónde salió un texto: redactado por la IA local (QVAC, en el equipo de la entidad) o por la plantilla de respaldo. Las cifras nunca
+          La insignia dice de dónde salió un texto: redactado con QVAC (un modelo abierto en un servidor de inferencia propio, nunca una nube de pago) o por la plantilla de respaldo. Las cifras nunca
           las pone la IA: salen del motor.
         </p>
       </Seccion>
@@ -516,12 +520,35 @@ export function SistemaDiseno() {
           Hablando alterna :) y :O mientras aparece el texto. Alerta :O tiembla cuando hay una alerta de lluvia. Triste :( para errores y travieso ;P para
           respuestas ligeras.
         </p>
+        <div className="sd__fila sd__fila--ancha">
+          <div className="sd__icono" style={{ minWidth: 120 }}>
+            <Mascota tamano={96} />
+            <code>reposo (al azar)</code>
+          </div>
+          {(Object.keys(GESTOS_MASCOTA) as GestoMascota[]).map((g) => (
+            <div key={g} className="sd__icono" style={{ minWidth: 120 }}>
+              <Mascota gesto={g} tamano={96} />
+              <code>{GESTOS_MASCOTA[g].nombre}</code>
+            </div>
+          ))}
+        </div>
+        <div className="sd__fila">
+          <Mascota tamano={32} />
+          <Mascota tamano={72} />
+          <Mascota tamano={32} gesto="sonrisa" />
+          <Mascota tamano={72} gesto="bostezo" />
+        </div>
+        <p className="sd__nota">
+          Gestos de reposo: cada 4 a 8 segundos la mascota hace uno al azar (nunca el mismo dos veces seguidas) y vuelve a :). Cambian píxeles enteros,
+          así que se leen igual en el botón y la cabecera (32 px) que en la bienvenida (72 px). Con "reducir movimiento" se queda quieta en :).
+          Arriba, cada gesto fijo con <code>gesto=&quot;…&quot;</code>; la primera carita los alterna sola.
+        </p>
       </Seccion>
 
       <Seccion titulo="Animaciones del chat" nombre="<PensandoIA> <EntradaMensaje> <TextoEnVivo>">
         <div className="sd__fila sd__fila--ancha">
           <PensandoIA etiqueta="Pensando…" />
-          <PensandoIA tamano={28} />
+          <PensandoIA tamano={72} />
           <Boton tamano="s" onClick={() => setDemoChat((x) => x + 1)}>
             Repetir mensaje
           </Boton>

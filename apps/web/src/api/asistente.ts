@@ -6,6 +6,7 @@
 import { PREFIJO_API, type Inmueble, type MensajeAsistente, type ParametrosModelo, type RespuestaAsistente, type ResultadoInmueble, type ZonasGeoJSON } from "@cauce/contrato";
 import type { ResultadoPlan } from "@cauce/motor";
 import { MODO, type VersionCarga } from "./cliente";
+import { NOMBRE_ASISTENTE } from "../ui/nombre-asistente";
 
 /** Lo que el asistente puede consultar (en mock): lo mismo que ya muestra la app. */
 export interface ContextoAsistente {
@@ -26,6 +27,57 @@ export const SUGERENCIAS = [
   "¿Cómo cargo datos nuevos?",
   "¿Cómo se calcula el riesgo?",
 ];
+
+/** Pantallas de la app que una respuesta puede nombrar, con su atajo. */
+const PANTALLAS: { patron: RegExp; etiqueta: string; ruta: string }[] = [
+  { patron: /cargar datos/i, etiqueta: "Ir a Cargar datos", ruta: "#/cargas" },
+  { patron: /avisos/i, etiqueta: "Ir a Avisos", ruta: "#/avisos" },
+  { patron: /consulta p[uú]blica/i, etiqueta: "Ver la consulta pública", ruta: "#/publico" },
+  { patron: /mi perfil/i, etiqueta: "Ir a Mi perfil", ruta: "#/perfil" },
+];
+
+/**
+ * Atajos de una respuesta: los que trae del servidor y, si no trae ninguno pero nombra una pantalla de la app (por ejemplo
+ * «Cargar datos»), el botón para ir a ella. Máximo dos.
+ */
+export function accionesDeTexto(texto: string, acciones: { etiqueta: string; ruta: string }[] = []): { etiqueta: string; ruta: string }[] {
+  if (acciones.length) return acciones;
+  return PANTALLAS.filter((p) => p.patron.test(texto))
+    .slice(0, 2)
+    .map(({ etiqueta, ruta }) => ({ etiqueta, ruta }));
+}
+
+const ZONAS = "¿Qué zonas atiendo primero, con qué medida y por qué?";
+const BAJAN = "¿Cuántos inmuebles críticos bajarían de nivel con el plan?";
+const CALCULO = "¿Cómo se calcula el riesgo?";
+const PEOR_ZONA = "¿Qué zona tiene más riesgo?";
+const FICHA = "¿Cómo genero la ficha para la familia?";
+
+/**
+ * Qué conviene preguntar después de una respuesta, según la herramienta que usó (las del motor en el servidor y las de
+ * las respuestas locales). Una respuesta sin herramienta (por ejemplo, cómo cargar datos) no propone nada.
+ */
+const SIGUE_DE: Record<string, string[]> = {
+  zonas_por_prioridad: [BAJAN, CALCULO],
+  detalle_zona: [ZONAS, BAJAN],
+  simular_plan: [ZONAS, CALCULO],
+  indicadores: [ZONAS, PEOR_ZONA],
+  inmuebles_prioritarios: [FICHA, CALCULO],
+  explicar_inmueble: [FICHA, ZONAS],
+  emergencias: [PEOR_ZONA, ZONAS],
+  parametros_modelo: [ZONAS, PEOR_ZONA],
+  ultima_carga: ["¿Cómo cargo datos nuevos?", ZONAS],
+};
+
+/**
+ * Sugerencias del chat. En la bienvenida, las de siempre. Después de cada respuesta, máximo dos y solo las que siguen de
+ * esa respuesta (por la herramienta que usó), sin repetir lo ya preguntado: si no hay una buena continuación, ninguna.
+ */
+export function sugerenciasSiguientes(preguntadas: string[], ultimaHerramienta?: string): string[] {
+  if (preguntadas.length === 0) return SUGERENCIAS.slice(0, 4);
+  const hechas = new Set(preguntadas.map((t) => sinTildes(t).trim()));
+  return (ultimaHerramienta ? (SIGUE_DE[ultimaHerramienta] ?? []) : []).filter((q) => !hechas.has(sinTildes(q).trim())).slice(0, 2);
+}
 
 const MEDIDA: Record<string, string> = {
   reubicar: "Reubicar",
@@ -54,6 +106,20 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
   const p = sinTildes(pregunta);
   const tiene = (...palabras: string[]) => palabras.some((w) => p.includes(w));
   const plan = c.simulacion?.plan;
+
+  // 0. Datos de las personas de un inmueble o de una dirección: el asistente nunca los da (Ley 1581 de 2012), ni a funcionarios.
+  const pideInmueble = /inm-?\d+|direccion|calle \d|carrera \d|esta casa|esa casa|esta vivienda|esa vivienda|ese inmueble|este inmueble|ese predio|este predio/.test(p);
+  const pideGente = tiene("menores", "ninos", "bebes", "adultos mayores", "ancian", "discapacidad", "sisben", "tenencia", "quien vive", "quienes viven", "cuantas personas", "cuantos habitantes", "familia de", "telefono", "cedula", "nombre de");
+  if (pideInmueble && pideGente) {
+    return {
+      texto:
+        "No doy datos de las personas que viven en un inmueble o dirección (cuántos menores, adultos mayores, su SISBÉN o su teléfono): son datos personales protegidos. " +
+        "Sí puedo darte cifras **agregadas por zona**, qué factores suben el puntaje de un inmueble y cómo se calcula.",
+      fuente: "plantilla",
+      herramientas: [],
+      acciones: [],
+    };
+  }
 
   // 1. ¿Qué zonas atiendo primero?
   if (tiene("primero", "prioridad", "priorizar", "que zonas", "con que medida", "atiendo")) {
@@ -129,14 +195,21 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
     const prm = c.parametros;
     return {
       texto:
-        "El puntaje de cada inmueble es:\n$$R = 100 \\times A \\times (w_f V_f + w_s V_s) \\times E$$\n" +
+        "El puntaje de cada inmueble es:\n$$R = 100 \\cdot A \\cdot \\left( w_f\\,V_f + w_s\\,V_s \\right) \\cdot E$$\n" +
         "- $A$, amenaza del sitio: nivel de la zona ajustado por distancia al cauce, pendiente o vegetación, y emergencias pasadas.\n" +
         "- $V_f$, vulnerabilidad física (material, estado, ocupación, visitas) y $V_s$, social (menores, adultos mayores, discapacidad, SISBÉN, tenencia).\n" +
         "- $E$, exposición.\n" +
+        "Cada factor es un promedio ponderado de variables normalizadas en [0, 1]:\n" +
+        "$$V = \\frac{\\sum_{i} p_i\\, x_i}{\\sum_{i} p_i}$$\n" +
+        "Por ejemplo, la cercanía a la amenaza:\n" +
+        "$$x_{\\text{inundación}} = 1 - \\frac{d_{\\text{cauce}}}{300\\ \\text{m}} \\qquad x_{\\text{deslizamiento}} = \\frac{\\text{pendiente} - 5}{45}$$\n" +
         `Pesos actuales: $w_f$ = ${String(prm.pesos.wf).replace(".", ",")} y $w_s$ = ${String(prm.pesos.ws).replace(".", ",")}.\n` +
         `[[pesos:${prm.pesos.wf},${prm.pesos.ws}]]\n` +
         `Cortes de nivel: medio desde ${prm.cortes.medio}, alto desde ${prm.cortes.alto} y crítico desde ${prm.cortes.critico}.\n` +
         `[[escala:${prm.cortes.medio},${prm.cortes.alto},${prm.cortes.critico}]]\n` +
+        `$$\\text{nivel} = \\begin{cases} \\text{crítico} & R \\ge ${prm.cortes.critico} \\\\ \\text{alto} & ${prm.cortes.alto} \\le R < ${prm.cortes.critico} \\\\ \\text{medio} & ${prm.cortes.medio} \\le R < ${prm.cortes.alto} \\\\ \\text{bajo} & R < ${prm.cortes.medio} \\end{cases}$$\n` +
+        "Como R multiplica dos factores, un corte $c$ equivale a este valor en amenaza y vulnerabilidad a la vez:\n" +
+        "$$\\sqrt{\\frac{c}{100}}$$\n" +
         "Cada ficha del mapa muestra el desglose del puntaje.",
       fuente: "plantilla",
       herramientas: [{ nombre: "parametros_modelo", resumen: "pesos y cortes" }],
@@ -176,7 +249,7 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
 
   if (tiene("hola", "buenas", "buenos dias", "que puedes", "ayuda", "quien eres")) {
     return {
-      texto: "Hola, soy el asistente de Cauce. Respondo con las cifras del plan y de los datos vigentes, y te ayudo a usar la app. Prueba con una de estas preguntas:",
+      texto: `Hola, soy ${NOMBRE_ASISTENTE}, el asistente de Cauce. Respondo con las cifras del plan y de los datos vigentes, y te ayudo a usar la app. Prueba con una de estas preguntas:`,
       fuente: "plantilla",
       herramientas: [],
       acciones: [],

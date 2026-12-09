@@ -4,11 +4,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Boton, Esqueleto } from "./componentes";
 import { IconoSalir } from "./iconos";
 
-/** "María Pérez" → "MP". */
+/** "María Pérez" → "MP". Solo cuentan las palabras que empiezan con letra: "Planeación (demo)" → "P". */
 export const iniciales = (nombre: string) =>
   nombre
     .split(/\s+/)
-    .filter(Boolean)
+    .filter((p) => /^\p{L}/u.test(p))
     .slice(0, 2)
     .map((p) => p[0]!.toUpperCase())
     .join("") || "?";
