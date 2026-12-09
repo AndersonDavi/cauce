@@ -1797,3 +1797,27 @@ a.ui-boton--primario {
 .ui-opciones__atajo:hover {
   background: var(--relleno);
 }
+
+/* Botón de cerrar: círculo de 36 px con una X dibujada; se marca al pasar el mouse o con el teclado. */
+.ui-boton-cerrar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--apagado);
+  cursor: pointer;
+  transition: background var(--rapido), color var(--rapido);
+}
+.ui-boton-cerrar:hover {
+  background: var(--relleno);
+  color: var(--texto);
+}
+.ui-boton-cerrar:focus-visible {
+  outline: 2px solid var(--tinta);
+  outline-offset: 2px;
+}

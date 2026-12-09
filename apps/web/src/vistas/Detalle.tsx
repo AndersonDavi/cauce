@@ -1,7 +1,7 @@
 // Panel "por qué": qué variables subieron el puntaje de un inmueble.
 
 import type { Contribucion, Factor } from "@cauce/contrato";
-import { Barra, Boton, ChipNivel, COLOR_AMENAZA, COLOR_FACTOR, ETIQUETA_AMENAZA, ETIQUETA_FACTOR, IconoAmenaza, numero, unDecimal } from "../ui";
+import { Barra, Boton, BotonCerrar, ChipNivel, COLOR_AMENAZA, COLOR_FACTOR, ETIQUETA_AMENAZA, ETIQUETA_FACTOR, IconoAmenaza, numero, unDecimal } from "../ui";
 import { useState } from "react";
 import { useCauce } from "../estado/cauce";
 import { ModalFicha } from "../ficha/ModalFicha";
@@ -52,9 +52,7 @@ export function Detalle() {
             {inm.barrio} · {zona ?? inm.id_zona}
           </span>
         </div>
-        <Boton variante="fantasma" tamano="s" onClick={() => seleccionar(null)} aria-label="Cerrar">
-          ✕
-        </Boton>
+        <BotonCerrar onClick={() => seleccionar(null)} etiqueta="Cerrar la ficha" />
       </header>
 
       <div className="detalle__puntaje">

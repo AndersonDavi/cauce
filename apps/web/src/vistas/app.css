@@ -349,6 +349,10 @@
   flex-direction: column;
   gap: var(--esp-3);
 }
+/* La ficha hace scroll: sus partes no se encogen (el botón "Ficha para la familia" quedaba aplastado). */
+.detalle > * {
+  flex-shrink: 0;
+}
 .detalle__cabecera {
   display: flex;
   justify-content: space-between;

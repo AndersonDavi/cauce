@@ -21,6 +21,17 @@ export function Boton({ variante = "secundario", tamano = "m", bloque, className
 }
 
 /** Enlace con la forma de un botón: acciones que navegan (abrir en otra pestaña, llamar con tel:). */
+/** Botón redondo de cerrar (fichas, diálogos, paneles): una X dibujada, no el carácter ✕, que cambia según la fuente. */
+export function BotonCerrar({ onClick, etiqueta = "Cerrar" }: { onClick: () => void; etiqueta?: string }) {
+  return (
+    <button type="button" className="ui-boton-cerrar" onClick={onClick} aria-label={etiqueta} title={etiqueta}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+        <path d="M6 6l12 12M18 6 6 18" />
+      </svg>
+    </button>
+  );
+}
+
 export function BotonEnlace({ variante = "secundario", tamano = "m", bloque, className, ...resto }: Pick<BotonProps, "variante" | "tamano" | "bloque"> & AnchorHTMLAttributes<HTMLAnchorElement>) {
   return <a className={clases("ui-boton", `ui-boton--${variante}`, tamano === "s" && "ui-boton--s", bloque && "ui-boton--bloque", className)} {...resto} />;
 }
