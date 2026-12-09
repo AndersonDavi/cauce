@@ -167,17 +167,17 @@ los datos o se pasa del largo, sale la plantilla (`fuente: "plantilla"`). Lo mis
 El asistente (`/ia/preguntar`, el chat del front) responde preguntas libres con llamadas a herramientas: el modelo
 decide qué consultar (zonas por prioridad, detalle de una zona, indicadores, inmuebles más urgentes, explicación de un
 inmueble, simulación del plan, emergencias, parámetros del modelo y última carga) y la API ejecuta esas consultas sobre
-los resultados del motor. Las herramientas solo leen, y no devuelven direcciones, coordenadas ni hogares. 
-
-Datos de las personas de un inmueble (Ley 1581): el asistente no los dice. Las variables del hogar que pesan en el
-puntaje salen nombradas sin su valor («Tenencia de la vivienda», no cuál es). El modelo sí recibe el contexto del hogar
-(cuántas personas, menores, adultos mayores, discapacidad y las etiquetas del factor social), en un bloque
-`contexto_reservado`, para entender el caso; tiene la orden de no escribirlo y de negarse aunque le insistan. Eso no
-se deja a su obediencia: la API revisa la respuesta (`revelaPersonas`) y, si trae conteos de personas o categorías del
-hogar de un inmueble, le pide una vez que los quite y, si insiste, la reemplaza por una negativa fija. En una
-respuesta, los conteos de personas solo salen agregados por zona o por plan. La respuesta
+los resultados del motor. Las herramientas solo leen, y no devuelven direcciones, coordenadas ni hogares. La respuesta
 trae el texto en el markdown sencillo que pinta el chat (`docs/contrato.md`), las `herramientas` usadas y `acciones`
 con atajos de la app.
+
+Datos de las personas de un inmueble (Ley 1581, `docs/contrato.md`): no salen de la API hacia el modelo. Las
+herramientas no devuelven cuántas personas viven en un inmueble ni conteos de menores, adultos mayores o discapacidad,
+y las variables del hogar que pesan en el puntaje salen nombradas sin su valor («Tenencia de la vivienda», no cuál
+es). Los conteos de personas solo salen agregados por zona o por plan. El modelo tiene la orden de negarse aunque le
+insistan y, además, la API revisa la respuesta (`revelaPersonas`): si trae conteos de personas o categorías del hogar
+de un inmueble, que solo podrían ser inventados, le pide una vez que los quite y, si insiste, la reemplaza por una
+negativa fija.
 
 - Si la respuesta trae una cifra que no salió de las consultas, se le pide al modelo que la corrija. Si no había
   consultado nada, la siguiente ronda tiene que ser una consulta; si insiste sin consultar, la respuesta se descarta.

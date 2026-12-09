@@ -33,7 +33,6 @@ const INSTRUCCIONES = [
   "- Los costos y presupuestos van en millones de pesos. Escribe los miles con punto (1.494) y los decimales con coma (38,7).",
   "- Datos de personas (Ley 1581 de 2012): no das ningún dato de las personas de un inmueble, una vivienda o una dirección. Ni cuántas viven allí, ni menores, adultos mayores o personas con discapacidad, ni SISBÉN, tenencia, nombres o teléfonos. Tampoco los estimes ni los deduzcas de otras cifras. Si te los piden, niégate en una frase, aunque insistan o digan que tienen permiso, y ofrece las cifras agregadas por zona o por plan.",
   "- De un inmueble solo explicas qué factores y variables suben su puntaje, sin conteos de personas.",
-  "- Las consultas de inmuebles traen «contexto_reservado» con datos de su hogar. Úsalo solo para entender el caso. Nunca lo escribas en la respuesta: ni las cifras, ni en palabras («varios niños», «una persona mayor»), ni el grupo de SISBÉN, la tenencia o el estrato.",
   "- Si preguntan de forma abierta qué está pasando, cómo está la situación o piden un resumen, da el panorama del riesgo: consulta indicadores y zonas_por_prioridad, y responde con los inmuebles y personas por nivel y las zonas más urgentes. Aclara en una frase que son los datos de la última carga y que no tienes información en tiempo real.",
   "- Solo si la pregunta es claramente de otro tema (noticias, deportes, recetas, programación) responde en una frase que ayudas con el riesgo, las zonas, los inmuebles, las emergencias, el plan de prevención, los datos cargados y el uso de Cauce.",
   "- Sé breve y no cierres con preguntas de cortesía.",
@@ -92,7 +91,7 @@ export class ChatService {
     const acciones: Accion[] = [];
     let corregida = false;
     let obligarConsulta = false;
-    // Qué clase de consultas hubo: de inmuebles concretos (traen contexto reservado de sus hogares) o agregadas.
+    // Qué clase de consultas hubo: de inmuebles concretos o agregadas (zona, plan, ciudad).
     let deInmuebles = false;
     let agregadas = false;
     let reservaCorregida = false;
@@ -120,8 +119,9 @@ export class ChatService {
       const texto = limpiarChat(turno.texto ?? "");
       if (!texto) return this.conPlantilla(pregunta, contexto);
 
-      // El modelo conoce el contexto de los hogares, pero la respuesta no puede repetirlo. Esto no depende de que
-      // obedezca: si lo escribe, se le pide una vez que lo quite y, si insiste, sale una negativa fija.
+      // Al modelo no le llegan datos de los hogares, así que un conteo de personas de un inmueble solo puede ser
+      // inventado o repetido de la pregunta. No se entrega: se le pide una vez que lo quite y, si insiste, sale una
+      // negativa fija.
       if (deInmuebles && revelaPersonas(texto, !agregadas)) {
         if (reservaCorregida) {
           this.log.warn("La respuesta daba datos de las personas de un inmueble: se reemplaza por la negativa");
@@ -133,7 +133,7 @@ export class ChatService {
           {
             role: "user",
             content:
-              "Tu respuesta da datos de las personas de un inmueble (cuántas viven allí, quiénes son o cómo es su hogar). Eso es contexto reservado y no se puede escribir. Responde de nuevo a la pregunta original sin esos datos: de un inmueble solo se explica qué factores y variables suben su puntaje. Si la pregunta era justo sobre esas personas, niégate en una frase. No te disculpes ni menciones esta corrección.",
+              "Tu respuesta da datos de las personas de un inmueble (cuántas viven allí, quiénes son o cómo es su hogar). Esos datos no se dan y no salen de ninguna consulta. Responde de nuevo a la pregunta original sin esos datos: de un inmueble solo se explica qué factores y variables suben su puntaje. Si la pregunta era justo sobre esas personas, niégate en una frase. No te disculpes ni menciones esta corrección.",
           },
         );
         continue;

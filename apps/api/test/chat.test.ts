@@ -206,7 +206,7 @@ describe("una pregunta con consultas", () => {
     }
   });
 
-  it("los datos del hogar de un inmueble le llegan al modelo solo como contexto reservado, nunca entre lo que puede citar", async () => {
+  it("al modelo no le llega ningún dato de las personas que viven en un inmueble (Ley 1581, docs/contrato.md)", async () => {
     // Los 15 inmuebles más urgentes y la explicación de cada uno: es donde más pesa el factor social.
     qvac.guion = [
       { consultas: [["inmuebles_prioritarios", { limite: 15 }]] },
@@ -216,14 +216,14 @@ describe("una pregunta con consultas", () => {
     const [urgentes, ...explicaciones] = resultados(qvac.peticiones[2]!);
     expect(explicaciones).toHaveLength(15);
 
-    // Fuera del contexto reservado no hay ni cuántas personas viven allí ni cuántas son menores, mayores o con discapacidad.
+    // Ni cuántas personas viven allí ni cuántas son menores, mayores o con discapacidad, en ningún nivel del resultado.
+    const claves = (dato: unknown): string[] => (dato && typeof dato === "object" ? Object.entries(dato).flatMap(([clave, valor]) => [clave, ...claves(valor)]) : []);
+    const prohibidas = ["personas", "num_personas", "num_hogares", "hogares", "menores_5", "adultos_mayores", "personas_discapacidad", "contexto_reservado", "variables_del_hogar", "grupo_sisben", "tenencia", "estrato"];
     for (const fila of [...urgentes.inmuebles, ...explicaciones]) {
-      for (const campo of ["personas", "num_personas", "num_hogares", "hogares", "menores_5", "adultos_mayores", "personas_discapacidad"]) expect(fila).not.toHaveProperty(campo);
-      expect(fila.contexto_reservado.aviso).toMatch(/No lo escribas/);
-      expect(Object.keys(fila.contexto_reservado)).toEqual(["aviso", "personas", "menores_5", "adultos_mayores", "personas_discapacidad", "variables_del_hogar"]);
+      for (const campo of prohibidas) expect(claves(fila)).not.toContain(campo);
     }
-    const primero: Inmueble = (await conQvac.como("campo").get(`/api/v1/inmuebles/${explicaciones[0].id_inmueble}`).expect(200)).body.inmueble;
-    expect(explicaciones[0].contexto_reservado.personas).toBe(primero.num_personas);
+    // Ni las etiquetas del motor que traen esos valores, en ninguna parte de lo que recibió el modelo de estos inmuebles.
+    expect(JSON.stringify([urgentes, explicaciones])).not.toMatch(/\d+ menores de 5|\d+ adultos mayores|\d+ con discapacidad|SISBÉN [A-D]\b|SISBÉN Sin|Tenencia: |\d+ personas"|Estrato \d/);
 
     // Las variables del hogar se nombran, pero sin su valor.
     const genericas = ["Población dependiente (menores, mayores o con discapacidad)", "Condición socioeconómica (SISBÉN)", "Tenencia de la vivienda", "Personas en el hogar", "Estrato"];
@@ -254,7 +254,7 @@ describe("una pregunta con consultas", () => {
   });
 });
 
-describe("el modelo conoce el hogar de un inmueble, pero la respuesta no puede decirlo", () => {
+describe("una respuesta no puede traer datos de las personas de un inmueble, ni inventados", () => {
   const SOLO_INMUEBLE: Paso = { consultas: [["explicar_inmueble", { id_inmueble: "INM-00001" }]] };
 
   it("reconoce conteos y categorías del hogar, y no confunde los nombres genéricos ni los datos de la vivienda", () => {
@@ -292,7 +292,7 @@ describe("el modelo conoce el hogar de un inmueble, pero la respuesta no puede d
     expect(r.body.texto).toBe("INM-00001 está en ese nivel por la amenaza del sitio y el estado de la vivienda.");
     expect(r.body.fuente).toBe("qvac");
     expect(qvac.peticiones).toHaveLength(3);
-    expect(qvac.peticiones[2]!.messages.at(-1)!.content).toMatch(/contexto reservado y no se puede escribir/);
+    expect(qvac.peticiones[2]!.messages.at(-1)!.content).toMatch(/no se dan y no salen de ninguna consulta/);
   });
 
   it("si insiste, la respuesta se reemplaza por una negativa fija", async () => {

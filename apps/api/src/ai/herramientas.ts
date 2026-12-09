@@ -37,9 +37,9 @@ const propiedadAmenaza = { type: "string", enum: [...TIPOS_AMENAZA], description
 const propiedadZona = { type: "string", description: "Identificador de la zona, por ejemplo ZI-01 (ZI inundación, ZD deslizamiento, ZF incendio forestal)" };
 
 /**
- * Lo que se puede decir de un inmueble: sin dirección, coordenadas, predial ni hogares, y sin ningún dato de las
- * personas que viven en él (ni cuántas son). En una respuesta, los conteos de personas solo salen agregados por zona
- * o por plan; los del inmueble viajan aparte, como contexto reservado.
+ * Lo que sale de un inmueble hacia el modelo: sin dirección, coordenadas, predial ni hogares, y sin ningún dato de las
+ * personas que viven en él (ni cuántas son). Esos datos se quedan en la API, que los usa para calcular; los conteos
+ * de personas solo salen agregados por zona o por plan (docs/contrato.md).
  */
 function filaDeInmueble(inmueble: Inmueble, resultado: ResultadoInmueble) {
   return {
@@ -64,20 +64,6 @@ const GENERICA: Record<string, string> = {
   num_personas: "Personas en el hogar",
   estrato: "Estrato",
 };
-
-/**
- * Datos del hogar de un inmueble, para que el modelo entienda el caso (por qué pesa tanto el factor social, a quién
- * protege una medida). Es contexto, no respuesta: el modelo tiene la orden de no escribirlo y la API revisa que no lo
- * haga (`revelaPersonas`).
- */
-const contextoReservado = (inmueble: Inmueble, resultado: ResultadoInmueble) => ({
-  aviso: "Solo para tu razonamiento. No lo escribas en la respuesta, ni en cifras ni en palabras.",
-  personas: inmueble.num_personas,
-  menores_5: inmueble.menores_5,
-  adultos_mayores: inmueble.adultos_mayores,
-  personas_discapacidad: inmueble.personas_discapacidad,
-  variables_del_hogar: resultado.contribuciones.filter((c) => c.factor === "social").map((c) => c.etiqueta),
-});
 
 /** Cómo se nombra una variable que movió el puntaje. */
 const razon = (c: Contribucion) => (c.factor === "social" ? (GENERICA[c.variable] ?? "Dato del hogar") : c.etiqueta);
@@ -168,7 +154,7 @@ export const HERRAMIENTAS: Herramienta[] = [
   herramienta({
     nombre: "inmuebles_prioritarios",
     descripcion:
-      "Los inmuebles más urgentes (posición 1 = el más urgente de la ciudad), con puntaje, nivel, barrio, las variables que más pesan y la medida asignada. Los datos de las personas que viven en ellos vienen aparte, en contexto_reservado, y no se pueden escribir en la respuesta. Se puede filtrar por zona, tipo de amenaza, barrio o nivel de riesgo.",
+      "Los inmuebles más urgentes (posición 1 = el más urgente de la ciudad), con puntaje, nivel, barrio, las variables que más pesan y la medida asignada. No trae datos de las personas que viven en ellos. Se puede filtrar por zona, tipo de amenaza, barrio o nivel de riesgo.",
     argumentos: z.object({ id_zona: texto.optional(), tipo_amenaza: amenaza.optional(), barrio: texto.optional(), nivel: z.enum(NIVELES).optional(), limite: z.number().int().min(1).max(50).optional() }),
     esquema: {
       type: "object",
@@ -182,7 +168,7 @@ export const HERRAMIENTAS: Herramienta[] = [
       });
       return {
         inmuebles_que_cumplen: cumplen.length,
-        inmuebles: cumplen.slice(0, Math.min(limite ?? INMUEBLES_POR_DEFECTO, MAXIMO_INMUEBLES)).map((r) => ({ ...filaDeInmueble(porId.get(r.id_inmueble)!, r), razones: razonesDe(r, 3), contexto_reservado: contextoReservado(porId.get(r.id_inmueble)!, r) })),
+        inmuebles: cumplen.slice(0, Math.min(limite ?? INMUEBLES_POR_DEFECTO, MAXIMO_INMUEBLES)).map((r) => ({ ...filaDeInmueble(porId.get(r.id_inmueble)!, r), razones: razonesDe(r, 3) })),
       };
     },
     porInmueble: true,
@@ -193,7 +179,7 @@ export const HERRAMIENTAS: Herramienta[] = [
   herramienta({
     nombre: "explicar_inmueble",
     descripcion:
-      "Explica el puntaje de un inmueble: nivel, posición, los cuatro factores del modelo (amenaza, vulnerabilidad física, vulnerabilidad social y exposición, de 0 a 1), las variables que más aportan y la medida asignada con su regla. De las variables del hogar dice cuáles pesan, sin su valor; los datos de las personas que viven allí vienen aparte, en contexto_reservado, y no se pueden escribir en la respuesta.",
+      "Explica el puntaje de un inmueble: nivel, posición, los cuatro factores del modelo (amenaza, vulnerabilidad física, vulnerabilidad social y exposición, de 0 a 1), las variables que más aportan y la medida asignada con su regla. De las variables del hogar solo dice cuáles pesan, sin su valor: no trae cuántas personas viven allí ni ningún otro dato de ellas.",
     argumentos: z.object({ id_inmueble: texto }),
     esquema: { type: "object", properties: { id_inmueble: { type: "string", description: "Por ejemplo INM-00042" } }, required: ["id_inmueble"] },
     ejecutar: ({ id_inmueble }, c) => {
@@ -210,7 +196,6 @@ export const HERRAMIENTAS: Herramienta[] = [
         // Las razones van separadas por factor para que el modelo no atribuya una variable al factor que no es.
         razones_por_factor: Object.fromEntries(FACTORES.map(([factor, nombre]) => [nombre, razonesDe(resultado, 3, factor)])),
         regla_de_la_medida: asignarMedida(inmueble, resultado)?.regla ?? null,
-        contexto_reservado: contextoReservado(inmueble, resultado),
       };
     },
     porInmueble: true,
@@ -328,7 +313,7 @@ export interface Consulta {
   resultado: unknown;
   usada: HerramientaUsada | null;
   accion: Accion | null;
-  /** true si el resultado trae contexto reservado de los hogares de inmuebles concretos. */
+  /** true si el resultado es de inmuebles concretos: la respuesta no puede traer datos de las personas que viven en ellos. */
   porInmueble: boolean;
 }
 

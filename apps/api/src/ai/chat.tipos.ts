@@ -83,6 +83,6 @@ export interface Herramienta<A = unknown, R = unknown> {
   resumir: (resultado: R) => string;
   /** Atajo de la app que tiene sentido ofrecer después de esta consulta. */
   accion?: Accion;
-  /** true si devuelve inmuebles uno por uno, con el contexto reservado de sus hogares: la respuesta no puede repetirlo. */
+  /** true si devuelve inmuebles uno por uno: una respuesta sobre ellos no puede traer datos de las personas que los habitan. */
   porInmueble?: boolean;
 }

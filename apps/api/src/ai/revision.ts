@@ -54,7 +54,7 @@ const INMUEBLE = /INM-\d+/i;
 /**
  * Si un texto da datos de las personas de un inmueble (cuántas viven allí, quiénes son o cómo es el hogar).
  * - `soloInmuebles`: en la respuesta solo hay consultas de inmuebles concretos, así que cualquier conteo de personas
- *   o categoría del hogar viene del contexto reservado.
+ *   o categoría del hogar es de un inmueble (y, como esos datos no viajan al modelo, inventado).
  * - Si además hubo consultas agregadas (zona, plan), un conteo de personas puede ser legítimo: solo cuenta como
  *   revelación el que va en la misma línea que el identificador de un inmueble.
  */
