@@ -28,6 +28,39 @@ export interface CambioClave {
   nueva: string;
 }
 
+/** Recuperar la clave olvidada: se pide un código de 6 dígitos que llega al correo de la cuenta. */
+export interface PeticionRecuperacion {
+  correo: string;
+}
+
+/** Confirmar con el código recibido. La clave nueva sigue las reglas de `CambioClave`. */
+export interface ConfirmacionRecuperacion {
+  correo: string;
+  codigo: string;
+  nueva: string;
+}
+
+/**
+ * Dónde corre la IA, para mostrarlo en la demo: el modelo del servidor de QVAC y cómo le fue a la última respuesta.
+ * Sin el token y sin el texto de la conversación.
+ */
+export interface EstadoIa {
+  /** Modelo que sirve el servidor (`qwen4-mtp`); null si no hay servidor configurado. */
+  modelo: string | null;
+  /** Qué servidor es: "QVAC (llama.cpp)". */
+  servidor: string | null;
+  /** true si el servidor respondió hace un momento. Sin servidor, la API redacta con plantillas. */
+  disponible: boolean;
+  /** La última respuesta del modelo desde que arrancó la API; null si todavía no hubo ninguna. */
+  ultima: {
+    fecha: string;
+    ms_total: number;
+    tokens_entrada: number;
+    tokens_salida: number;
+    tokens_por_segundo: number | null;
+  } | null;
+}
+
 export interface Sesion {
   token: string;
   usuario: Usuario;

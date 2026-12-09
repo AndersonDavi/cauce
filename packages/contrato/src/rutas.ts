@@ -8,10 +8,13 @@ import type {
   AlertaLluvia,
   CambioClave,
   CambiosPerfil,
+  ConfirmacionRecuperacion,
   EntradaAuditoria,
+  EstadoIa,
   FichaFamilia,
   MensajeAsistente,
   Notificacion,
+  PeticionRecuperacion,
   RespuestaAsistente,
   ResumenZonaPublico,
   Rol,
@@ -54,6 +57,9 @@ export const RUTAS = {
   subirFoto: ruta<FormData, Usuario>("PUT", "/auth/yo/foto", FUNCIONARIOS),
   quitarFoto: ruta<void, Usuario>("DELETE", "/auth/yo/foto", FUNCIONARIOS),
   cambiarClave: ruta<CambioClave, void>("POST", "/auth/yo/clave", FUNCIONARIOS),
+  // Clave olvidada: responde 204 exista o no la cuenta; el código vence a los 10 minutos y admite 5 intentos.
+  recuperarClave: ruta<PeticionRecuperacion, void>("POST", "/auth/recuperar", ["publico"]),
+  confirmarRecuperacion: ruta<ConfirmacionRecuperacion, Sesion>("POST", "/auth/recuperar/confirmar", ["publico"]),
 
   // Vista pública (sin login, solo agregados)
   publicoZonas: ruta<void, ResumenZonaPublico[]>("GET", "/publico/zonas", ["publico"]),
@@ -110,6 +116,8 @@ export const RUTAS = {
   redactar: ruta<{ tipo: "zona" | "mensaje"; id: string; canal?: string }, { texto: string; fuente: "qvac" | "plantilla" }>("POST", "/ia/redactar", ["planeacion", "campo"]),
   // Asistente: responde con herramientas del motor (indicadores, simular plan, zonas, última carga); la IA no pone cifras.
   preguntar: ruta<{ pregunta: string; historial: MensajeAsistente[]; vista?: string }, RespuestaAsistente>("POST", "/ia/preguntar", FUNCIONARIOS),
+  // Dónde corre la IA: modelo del servidor de QVAC y tiempos de la última respuesta (para la demo).
+  estadoIa: ruta<void, EstadoIa>("GET", "/ia/estado", FUNCIONARIOS),
 
   // Auditoría
   auditoria: ruta<void, EntradaAuditoria[]>("GET", "/auditoria", ["planeacion", "admin_datos"]),
