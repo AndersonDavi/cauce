@@ -53,6 +53,8 @@ El token va en `Authorization: Bearer <token>` y dura 8 horas.
 | Lluvia | `GET /lluvia/estaciones`, `GET /lluvia` (`id_estacion`, `desde` y `hasta` opcionales) |
 | Alertas | `GET /alertas` (también sin sesión: no trae datos de personas) |
 | Notificaciones | `GET /notificaciones`, `POST /notificaciones`, `POST /notificaciones/:id/aprobar`, `POST /notificaciones/:id/descartar` |
+| Fichas para la familia | `POST /fichas` (planeación y campo), `GET /fichas/:codigo` (sin sesión) |
+| Visitas de campo | `GET /visitas` (`funcionario` opcional), `POST /visitas` (campo) |
 | IA | `POST /ia/redactar` (`tipo`: `zona` o `mensaje`; `id`; `canal` opcional), `POST /ia/preguntar` (`pregunta`, `historial` y `vista`) |
 
 Quién puede usar cada ruta no se decide aquí: lo dice `RUTAS` en `@cauce/contrato`. Un guardia global lo lee; una ruta
@@ -77,6 +79,8 @@ src/public/              vista pública agregada
 src/rain/                estaciones y lluvia horaria del sample
 src/alerts/              alertas: la lluvia que pasa el umbral de cada zona
 src/notifications/       bandeja de avisos: borradores, aprobación, descarte y envío por canal
+src/sheets/              fichas para la familia: código público por vivienda y ficha sin datos del hogar
+src/visits/              visitas de campo
 src/ai/                  QVAC: redacción (hechos del motor, plantillas) y asistente (herramientas de consulta), con revisión de cifras
 src/health/              estado de la API
 src/common/              formato de errores
@@ -118,6 +122,17 @@ test/                    tests con Vitest y supertest (test/ayudas.ts arma una A
   y no hay teléfonos reales. Si Telegram o Brevo fallan, el aviso queda como `fallida`.
 - La detección de alertas, las plantillas y la elección de hogares son las de `apps/web/src/avisos` (las mismas del
   modo mock).
+
+## Fichas y visitas
+
+- `POST /fichas` entrega el código público de una vivienda, para el enlace y el QR; la misma vivienda devuelve
+  siempre el mismo código. El código sale al azar (10 caracteres), sin relación con el id: quien lo tiene ve la
+  dirección y el riesgo de esa vivienda, así que no debe poder deducirse.
+- `GET /fichas/:codigo` se abre sin cuenta y arma la ficha con los datos vigentes y la misma función del front
+  (`apps/web/src/ficha`): dirección, nivel, razones (solo de la amenaza y la vulnerabilidad física), qué hacer y líneas
+  de emergencia. Nada del hogar. La medida es la del último plan aprobado; sin plan aprobado, no se anuncia ninguna.
+- `POST /visitas` registra la visita a nombre de quien tiene la sesión. El estado observado queda como registro y no
+  cambia el puntaje hasta una nueva carga de inmuebles. En la auditoría no van las observaciones, que son texto libre.
 
 ## Almacén
 

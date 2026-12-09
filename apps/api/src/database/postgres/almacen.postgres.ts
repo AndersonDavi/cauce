@@ -1,11 +1,11 @@
 import { setTimeout as esperar } from "node:timers/promises";
 import { Logger } from "@nestjs/common";
 import { type DataSource, type EntityManager, IsNull, Not } from "typeorm";
-import type { Carga, ConjuntoDatos, EntradaAuditoria, Inmueble, ParametrosModelo, Plan, ZonasGeoJSON } from "@cauce/contrato";
-import type { Almacen, DatosConjunto, RegistroNotificacion, Version } from "../almacen.js";
-import { AuditoriaEntidad, CargaEntidad, InmuebleGeoEntidad, NotificacionEntidad, ParametrosEntidad, PlanEntidad, ZonaGeoEntidad } from "./entidades.js";
+import type { Carga, ConjuntoDatos, EntradaAuditoria, Inmueble, ParametrosModelo, Plan, Visita, ZonasGeoJSON } from "@cauce/contrato";
+import type { Almacen, DatosConjunto, RegistroFicha, RegistroNotificacion, Version } from "../almacen.js";
+import { AuditoriaEntidad, CargaEntidad, FichaEntidad, InmuebleGeoEntidad, NotificacionEntidad, ParametrosEntidad, PlanEntidad, VisitaEntidad, ZonaGeoEntidad } from "./entidades.js";
 import { crearFuente, ESQUEMA_VALIDO } from "./fuente.js";
-import type { FilaZonaGeo, NuevaZonaGeo, NuevoInmuebleGeo } from "./postgres.tipos.js";
+import type { FilaFicha, FilaZonaGeo, NuevaZonaGeo, NuevoInmuebleGeo } from "./postgres.tipos.js";
 
 const PAUSA_ENTRE_INTENTOS_MS = 1000;
 /** Errores que no se arreglan esperando: clave o usuario incorrectos, base inexistente o URL mal escrita. */
@@ -205,6 +205,27 @@ export class AlmacenPostgres implements Almacen {
     return filas.map(({ notificacion, descarte }) => ({ notificacion, descarte }));
   }
 
+  async guardarFicha(ficha: RegistroFicha): Promise<void> {
+    await this.conexion().getRepository(FichaEntidad).insert({ ...ficha, fecha: new Date(ficha.fecha) });
+  }
+
+  async fichaPorCodigo(codigo: string): Promise<RegistroFicha | null> {
+    return registroFicha(await this.conexion().getRepository(FichaEntidad).findOneBy({ codigo }));
+  }
+
+  async fichaPorInmueble(id_inmueble: string): Promise<RegistroFicha | null> {
+    return registroFicha(await this.conexion().getRepository(FichaEntidad).findOneBy({ id_inmueble }));
+  }
+
+  async guardarVisita(visita: Visita): Promise<void> {
+    await this.conexion().getRepository(VisitaEntidad).insert({ ...visita, fecha: new Date(visita.fecha) });
+  }
+
+  async visitas(): Promise<Visita[]> {
+    const filas = await this.conexion().getRepository(VisitaEntidad).find({ order: { orden: "ASC" } });
+    return filas.map(({ id_visita, id_inmueble, funcionario, fecha, estado_estructural, observaciones }) => ({ id_visita, id_inmueble, funcionario, fecha: fecha.toISOString(), estado_estructural, observaciones }));
+  }
+
   /** Un punto por inmueble, en EPSG:4326 (TypeORM lo escribe con ST_GeomFromGeoJSON). */
   private async guardarPuntos(manager: EntityManager, id_carga: string, inmuebles: Inmueble[]): Promise<void> {
     const filas: NuevoInmuebleGeo[] = inmuebles
@@ -264,4 +285,9 @@ export class AlmacenPostgres implements Almacen {
       await sesion.release();
     }
   }
+}
+
+/** Fila de la tabla fichas → registro del almacén. */
+function registroFicha(fila: FilaFicha | null): RegistroFicha | null {
+  return fila ? { codigo: fila.codigo, id_inmueble: fila.id_inmueble, creada_por: fila.creada_por, fecha: fila.fecha.toISOString() } : null;
 }

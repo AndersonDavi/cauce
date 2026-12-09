@@ -85,3 +85,23 @@ export interface FilaNotificacion {
   notificacion: Notificacion;
   descarte: RegistroNotificacion["descarte"];
 }
+
+/** El código público de la ficha de una vivienda: uno por vivienda. */
+export interface FilaFicha {
+  codigo: string;
+  id_inmueble: string;
+  creada_por: string;
+  fecha: Date;
+}
+
+/** Una visita de campo. Las filas no se modifican ni se borran. */
+export interface FilaVisita {
+  /** Orden de llegada. Postgres entrega los bigint como texto. */
+  orden: string;
+  id_visita: string;
+  id_inmueble: string;
+  funcionario: string;
+  fecha: Date;
+  estado_estructural: "Bueno" | "Regular" | "Malo" | null;
+  observaciones: string;
+}

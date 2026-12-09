@@ -1,5 +1,5 @@
-import type { Carga, ConjuntoDatos, EntradaAuditoria, ParametrosModelo, Plan } from "@cauce/contrato";
-import type { Almacen, DatosConjunto, RegistroNotificacion, Version } from "./almacen.js";
+import type { Carga, ConjuntoDatos, EntradaAuditoria, ParametrosModelo, Plan, Visita } from "@cauce/contrato";
+import type { Almacen, DatosConjunto, RegistroFicha, RegistroNotificacion, Version } from "./almacen.js";
 
 /** Almacén en el proceso: para desarrollo y tests. Se pierde al reiniciar. */
 export class AlmacenMemoria implements Almacen {
@@ -8,6 +8,8 @@ export class AlmacenMemoria implements Almacen {
   private readonly listaPlanes: Plan[] = [];
   private readonly entradas: EntradaAuditoria[] = [];
   private readonly registros: RegistroNotificacion[] = [];
+  private readonly fichas: RegistroFicha[] = [];
+  private readonly listaVisitas: Visita[] = [];
 
   async guardarVersion(version: Version): Promise<void> {
     this.versiones.push(version);
@@ -88,5 +90,29 @@ export class AlmacenMemoria implements Almacen {
 
   async notificaciones(): Promise<RegistroNotificacion[]> {
     return structuredClone(this.registros);
+  }
+
+  async guardarFicha(ficha: RegistroFicha): Promise<void> {
+    if (this.fichas.some((f) => f.codigo === ficha.codigo || f.id_inmueble === ficha.id_inmueble)) throw new Error(`Ya existe una ficha con ese código o para ${ficha.id_inmueble}`);
+    this.fichas.push({ ...ficha });
+  }
+
+  async fichaPorCodigo(codigo: string): Promise<RegistroFicha | null> {
+    const f = this.fichas.find((x) => x.codigo === codigo);
+    return f ? { ...f } : null;
+  }
+
+  async fichaPorInmueble(id_inmueble: string): Promise<RegistroFicha | null> {
+    const f = this.fichas.find((x) => x.id_inmueble === id_inmueble);
+    return f ? { ...f } : null;
+  }
+
+  async guardarVisita(visita: Visita): Promise<void> {
+    if (this.listaVisitas.some((v) => v.id_visita === visita.id_visita)) throw new Error(`Ya existe la visita ${visita.id_visita}`);
+    this.listaVisitas.push({ ...visita });
+  }
+
+  async visitas(): Promise<Visita[]> {
+    return this.listaVisitas.map((v) => ({ ...v }));
   }
 }
