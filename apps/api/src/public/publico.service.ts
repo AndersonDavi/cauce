@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { ResumenZonaPublico, ZonasGeoJSON } from "@cauce/contrato";
+import { AlertasService } from "../alerts/alertas.service.js";
 import { DatosService } from "../data/datos.service.js";
 import { ModeloService } from "../model/modelo.service.js";
 
@@ -12,11 +13,12 @@ export class PublicoService {
   constructor(
     @Inject(ModeloService) private readonly modelo: ModeloService,
     @Inject(DatosService) private readonly datos: DatosService,
+    @Inject(AlertasService) private readonly alertas: AlertasService,
   ) {}
 
   /** Por zona: cuántos inmuebles hay en cada nivel de riesgo y cuántas personas viven en ellos. */
   async zonas(): Promise<ResumenZonaPublico[]> {
-    const { zonas, inmuebles, porId } = await this.modelo.calculo();
+    const [{ zonas, inmuebles, porId }, conAlerta] = await Promise.all([this.modelo.calculo(), this.alertas.zonasConAlerta()]);
     const porZona = new Map<string, ResumenZonaPublico>();
     // Cada zona viene en varios elementos (polígono alta, polígono media y cauce): se toma una vez.
     for (const { properties: p } of zonas.features) {
@@ -29,8 +31,8 @@ export class PublicoService {
         barrios: p.barrios,
         inmuebles_por_nivel: { bajo: 0, medio: 0, alto: 0, critico: 0 },
         personas_expuestas: 0,
-        // Las alertas por lluvia todavía no están conectadas.
-        alerta_activa: false,
+        // La lluvia de la zona pasó su umbral (GET /alertas).
+        alerta_activa: conAlerta.has(p.id_zona),
       });
     }
     for (const inmueble of inmuebles) {

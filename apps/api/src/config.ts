@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Config } from "./config.tipos.js";
 
-export type { Config, ConfigQvac } from "./config.tipos.js";
+export type { Config, ConfigCorreo, ConfigQvac, ConfigTelegram } from "./config.tipos.js";
 
 export const CONFIG = Symbol("CONFIG");
 
@@ -24,5 +24,11 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env): Config {
     secretoSesion: env.SECRETO_SESION || randomBytes(32).toString("hex"),
     secretoGenerado: !env.SECRETO_SESION,
     claveDemo: env.CLAVE_DEMO || "cauce-demo",
+    // Cada canal real necesita todas sus variables; si falta alguna, queda simulado.
+    telegram: env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID ? { token: env.TELEGRAM_BOT_TOKEN, chat: env.TELEGRAM_CHAT_ID } : null,
+    correo:
+      env.BREVO_API_KEY && env.CORREO_REMITENTE && env.CORREO_DESTINO
+        ? { claveBrevo: env.BREVO_API_KEY, remitente: env.CORREO_REMITENTE, destino: env.CORREO_DESTINO }
+        : null,
   };
 }

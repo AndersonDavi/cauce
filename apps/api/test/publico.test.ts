@@ -32,8 +32,10 @@ describe("resumen público por zona", () => {
       expect(Object.keys(zona).sort()).toEqual(["alerta_activa", "barrios", "id_zona", "inmuebles_por_nivel", "localidad", "nombre_zona", "personas_expuestas", "tipo_amenaza"]);
       expect(Object.keys(zona.inmuebles_por_nivel).sort()).toEqual([...NIVELES].sort());
       expect(zona.barrios.length).toBeGreaterThan(0);
-      expect(zona.alerta_activa).toBe(false);
     }
+    // En la lluvia de septiembre del sample, 10 de las 12 zonas con umbral lo pasaron; las de incendio no tienen umbral.
+    const conAlerta = resumen.filter((z) => z.alerta_activa).map((z) => z.id_zona).sort();
+    expect(conAlerta).toEqual(["ZD-01", "ZD-03", "ZD-04", "ZI-01", "ZI-02", "ZI-03", "ZI-04", "ZI-05", "ZI-06", "ZI-07"]);
   });
 
   it("cuenta los inmuebles por nivel y las personas de cada zona", () => {

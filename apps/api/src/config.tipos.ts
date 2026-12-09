@@ -16,6 +16,26 @@ export interface Config {
   secretoGenerado: boolean;
   /** Clave de los usuarios de prueba (ver README). Es de demostración: nunca una clave real. */
   claveDemo: string;
+  /** Bot de Telegram para los avisos a la zona. null = el canal queda simulado. */
+  telegram: ConfigTelegram | null;
+  /** Correo por Brevo para los avisos a la zona. null = el canal queda simulado. */
+  correo: ConfigCorreo | null;
+}
+
+export interface ConfigTelegram {
+  /** Token del bot. Nunca se escribe en logs ni en respuestas. */
+  token: string;
+  /** Chat o grupo de prueba que recibe los avisos. */
+  chat: string;
+}
+
+export interface ConfigCorreo {
+  /** Clave de la API de Brevo. Nunca se escribe en logs ni en respuestas. */
+  claveBrevo: string;
+  /** Remitente verificado en Brevo. */
+  remitente: string;
+  /** Buzón de prueba que recibe los avisos. */
+  destino: string;
 }
 
 export interface ConfigQvac {
