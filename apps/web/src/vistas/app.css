@@ -235,7 +235,8 @@
 }
 .lista__fila {
   display: grid;
-  grid-template-columns: 34px 1fr auto auto;
+  /* La posición ocupa lo justo para tres cifras (hasta 999), pegada a la izquierda: sin hueco antes del número. */
+  grid-template-columns: 3ch minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--esp-3);
   padding: var(--esp-2) var(--esp-3);
@@ -257,7 +258,8 @@
 .lista__posicion {
   font-size: var(--texto-xs);
   color: var(--tenue);
-  text-align: right;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
 }
 .lista__cuerpo {
   display: flex;
