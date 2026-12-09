@@ -10,6 +10,8 @@ import { ModeloModule } from "./model/modelo.module.js";
 import { NucleoModule } from "./core/nucleo.module.js";
 import { NotificacionesModule } from "./notifications/notificaciones.module.js";
 import { PlanesModule } from "./plans/planes.module.js";
+import { FichasModule } from "./sheets/fichas.module.js";
+import { VisitasModule } from "./visits/visitas.module.js";
 import { PublicoModule } from "./public/publico.module.js";
 import { SaludController } from "./health/salud.controller.js";
 import { SaludService } from "./health/salud.service.js";
@@ -21,7 +23,7 @@ export class AppModule {
   static con(config: Config): DynamicModule {
     return {
       module: AppModule,
-      imports: [NucleoModule.con(config), AuditoriaModule, SesionModule, CargasModule, DatosModule, ModeloModule, PlanesModule, PublicoModule, IaModule, LluviaModule, AlertasModule, NotificacionesModule],
+      imports: [NucleoModule.con(config), AuditoriaModule, SesionModule, CargasModule, DatosModule, ModeloModule, PlanesModule, PublicoModule, IaModule, LluviaModule, AlertasModule, NotificacionesModule, FichasModule, VisitasModule],
       controllers: [SaludController],
       providers: [SaludService],
     };
