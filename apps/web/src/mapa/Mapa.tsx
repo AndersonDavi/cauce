@@ -10,7 +10,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection, Inmueble, NivelRiesgo, Punto as PuntoGeo, ResultadoInmueble, ZonasGeoJSON } from "@cauce/contrato";
 import { COLOR_AMENAZA, COLOR_NIVEL } from "../ui";
 import type { Tema } from "../estado/cauce";
-import { etiquetasZonas, huellas } from "./geometrias";
+import { contornoSeleccion, etiquetasZonas, huellas, type SeleccionZona } from "./geometrias";
 import { CAPAS_AMENAZAS_3D, cuadroAmenazas3d, datosAmenazas3d, hayAmenazasEnVista, montarAmenazas3d, type DatosAmenazas3d } from "./amenazas3d";
 import { apariencia, filtroEscena } from "./escena3d";
 
@@ -44,6 +44,8 @@ export interface MapaProps {
   onSeleccion: (id: string | null) => void;
   tema: Tema;
   modo: ModoMapa;
+  /** Zona, localidad y barrio elegidos: el mapa dibuja en rojo, a rayas, el contorno de lo que cubren. */
+  seleccionZona: SeleccionZona;
   /** Zona a encuadrar (filtro de zona); null encuadra todo. */
   encuadre: string | null;
   /** Vista pública: solo zonas, sin inmuebles ni mapa de calor. */
@@ -84,6 +86,11 @@ function limites(zonas: ZonasGeoJSON, id_zona: string | null): LngLatBoundsLike 
   return Number.isFinite(oeste) ? [oeste, sur, este, norte] : null;
 }
 
+type Contorno = ReturnType<typeof contornoSeleccion>;
+
+/** Rojo fuerte que se lee igual sobre el mapa claro, el oscuro y el satélite. */
+const COLOR_CONTORNO = "#E5202B";
+
 interface Datos {
   puntos: ReturnType<typeof puntos>;
   huellas: ReturnType<typeof huellas>;
@@ -106,7 +113,7 @@ function filtrarZonas(m: MapaML, zonas: Set<string> | null) {
   m.triggerRepaint();
 }
 
-function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string>, d3: DatosAmenazas3d) {
+function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string>, d3: DatosAmenazas3d, contorno: Contorno) {
   if (m.getSource("zonas")) return;
   const oscuro = p.tema === "oscuro";
   const fondo = oscuro ? "#09090B" : "#FFFFFF";
@@ -147,6 +154,7 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
   m.addSource("huellas", { type: "geojson", data: d.huellas as never, promoteId: "id" });
   m.addSource("inmuebles", { type: "geojson", data: d.puntos as never, promoteId: "id" });
   m.addSource("etiquetas", { type: "geojson", data: d.etiquetas as never });
+  m.addSource("contorno", { type: "geojson", data: contorno as never });
 
   // Zonas: relleno tenue y borde en el color de su amenaza (así se distingue el tipo de lejos).
   const zona = ["==", ["get", "elemento"], "zona"] as ExpressionSpecification;
@@ -184,6 +192,16 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
       ] as unknown as ExpressionSpecification,
       "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], Z_CAMBIO - 0.6, 0.9, Z_CAMBIO + 0.6, 0],
     },
+  });
+
+  // Contorno de la selección (zona, localidad o barrio): rojo, a rayas y sobre el terreno. Va sobre el calor y los
+  // rellenos de zona y debajo de los inmuebles. Como las demás capas, se vuelve a montar en cada "style.load".
+  m.addLayer({
+    id: "contorno-seleccion",
+    type: "line",
+    source: "contorno",
+    layout: { "line-join": "round" },
+    paint: { "line-color": COLOR_CONTORNO, "line-width": 2.5, "line-opacity": 1, "line-dasharray": [2, 1.5] },
   });
 
   // Inmuebles (cerca): puntos con borde; en 3D, cajas con sus pisos.
@@ -318,6 +336,12 @@ export function Mapa(props: MapaProps) {
   const amenazas3d = useMemo(() => datosAmenazas3d(props.zonas, props.inmuebles), [props.zonas, props.inmuebles]);
   const ultimasAmenazas = useRef(amenazas3d);
   ultimasAmenazas.current = amenazas3d;
+  const contorno = useMemo(
+    () => contornoSeleccion(props.zonas, props.seleccionZona, props.zonasVisibles),
+    [props.zonas, props.seleccionZona, props.zonasVisibles],
+  );
+  const ultimoContorno = useRef(contorno);
+  ultimoContorno.current = contorno;
 
   // Crear una sola vez.
   useEffect(() => {
@@ -335,7 +359,7 @@ export function Mapa(props: MapaProps) {
     // Créditos plegados en el botón "i": MapLibre los abre al cargar y tapan las leyendas en mapas angostos.
     m.once("load", () => m.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"));
     m.on("style.load", () => {
-      montarCapas(m, ultimas.current, ultimosDatos.current, capasBase.current, ultimasAmenazas.current);
+      montarCapas(m, ultimas.current, ultimosDatos.current, capasBase.current, ultimasAmenazas.current, ultimoContorno.current);
       aplicarModo(m, ultimas.current, capasBase.current, false);
       filtrarZonas(m, ultimas.current.zonasVisibles);
     });
@@ -419,6 +443,11 @@ export function Mapa(props: MapaProps) {
     const m = mapa.current;
     if (m?.getLayer("zona-media")) filtrarZonas(m, props.zonasVisibles);
   }, [props.zonasVisibles]);
+
+  // Contorno de la selección.
+  useEffect(() => {
+    (mapa.current?.getSource("contorno") as GeoJSONSource | undefined)?.setData(contorno as never);
+  }, [contorno]);
 
   // Datos: niveles y filtros.
   useEffect(() => {

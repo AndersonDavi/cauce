@@ -153,13 +153,14 @@
 .ui-desplegable {
   position: relative;
 }
+/* Va en un portal sobre <body> con position: fixed; top/left/min-width/max-height los fija ubicarLista() (ver Selector). */
 .ui-lista {
-  position: absolute;
-  z-index: 40;
-  top: calc(100% + 4px);
+  position: fixed;
+  z-index: 100;
+  top: 0;
   left: 0;
-  min-width: 100%;
-  max-width: min(360px, 90vw);
+  box-sizing: border-box;
+  max-width: min(360px, calc(100vw - 16px));
   max-height: 280px;
   overflow-y: auto;
   margin: 0;
@@ -171,6 +172,16 @@
   box-shadow: var(--sombra);
   animation: ui-lista-abrir var(--rapido) var(--curva);
   transform-origin: top;
+}
+.ui-lista--arriba {
+  transform-origin: bottom;
+  animation-name: ui-lista-abrir-arriba;
+}
+@keyframes ui-lista-abrir-arriba {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
 }
 @keyframes ui-lista-abrir {
   from {
@@ -193,12 +204,11 @@
 .ui-lista__opcion[aria-selected="true"] {
   font-weight: 600;
 }
+/* La lista toma el ancho de su opción más larga (hasta 360 px); si aun así no cabe, el texto baja de línea en vez
+   de cortarse con "…". */
 .ui-lista__texto {
   flex: 1;
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .ui-lista__marca {
   flex: none;

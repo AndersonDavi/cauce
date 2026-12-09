@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { NivelRiesgo } from "@cauce/contrato";
 import { COLOR_NIVEL, ETIQUETA_NIVEL } from "./colores";
 
@@ -59,6 +60,54 @@ export function Segmentado<T extends string>({ opciones, valor, onCambio, lleno,
 
 // ---------- Selector ----------
 
+/** Margen mínimo entre la lista del desplegable y el borde de la ventana. */
+const MARGEN_LISTA = 8;
+const SEPARACION_LISTA = 4;
+const ALTO_MAXIMO_LISTA = 280;
+const ALTO_MINIMO_LISTA = 120;
+
+/**
+ * Ubica la lista (position: fixed) respecto del campo: alineada a su borde izquierdo, o al derecho si así se saldría
+ * de la ventana, y hacia arriba cuando abajo no hay espacio. Escribe los estilos directo en el nodo para no
+ * re-renderizar al hacer scroll.
+ */
+function ubicarLista(campo: HTMLElement, lista: HTMLElement) {
+  // Hay pantallas con tema propio: la lista, al salir a <body>, conserva el de la zona donde está el campo.
+  const tema = campo.closest<HTMLElement>("[data-tema]")?.dataset.tema;
+  if (tema) lista.dataset.tema = tema;
+  const r = campo.getBoundingClientRect();
+  const ancho = document.documentElement.clientWidth;
+  const alto = document.documentElement.clientHeight;
+  // Se mide el tamaño natural pegada al borde izquierdo (si no, al desplazarla a la derecha el ancho se encogería).
+  lista.style.left = "0px";
+  lista.style.width = "";
+  lista.style.minWidth = `${r.width}px`;
+  lista.style.maxHeight = `${ALTO_MAXIMO_LISTA}px`;
+  // Hacia arriba: offsetWidth redondea hacia abajo y el texto más largo quedaba cortado por un píxel ("…").
+  const w = Math.ceil(lista.getBoundingClientRect().width);
+  const h = lista.offsetHeight;
+  lista.style.width = `${w}px`;
+
+  let izquierda = r.left;
+  if (izquierda + w > ancho - MARGEN_LISTA) izquierda = r.right - w;
+  izquierda = Math.max(MARGEN_LISTA, Math.min(izquierda, ancho - MARGEN_LISTA - w));
+  lista.style.left = `${izquierda}px`;
+
+  const abajo = alto - r.bottom - SEPARACION_LISTA - MARGEN_LISTA;
+  const arriba = r.top - SEPARACION_LISTA - MARGEN_LISTA;
+  const haciaArriba = h > abajo && arriba > abajo;
+  const disponible = Math.max(ALTO_MINIMO_LISTA, haciaArriba ? arriba : abajo);
+  lista.style.maxHeight = `${Math.min(ALTO_MAXIMO_LISTA, disponible)}px`;
+  lista.classList.toggle("ui-lista--arriba", haciaArriba);
+  if (haciaArriba) {
+    lista.style.top = "auto";
+    lista.style.bottom = `${alto - r.top + SEPARACION_LISTA}px`;
+  } else {
+    lista.style.bottom = "auto";
+    lista.style.top = `${r.bottom + SEPARACION_LISTA}px`;
+  }
+}
+
 export interface OpcionSelector {
   valor: string;
   etiqueta: string;
@@ -81,6 +130,7 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
 }) {
   const id = useId();
   const raiz = useRef<HTMLDivElement>(null);
+  const campoRef = useRef<HTMLButtonElement>(null);
   const listaRef = useRef<HTMLUListElement>(null);
   const lista: OpcionSelector[] = todas !== null ? [{ valor: "", etiqueta: todas }, ...opciones] : opciones;
   const indiceActual = Math.max(0, lista.findIndex((o) => o.valor === valor));
@@ -88,15 +138,32 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
   const [abierto, setAbierto] = useState(false);
   const [activo, setActivo] = useState(indiceActual);
 
-  // Cerrar al hacer clic afuera.
+  // Cerrar al hacer clic afuera (la lista vive en un portal, fuera de la raíz del campo).
   useEffect(() => {
     if (!abierto) return;
     const fuera = (e: PointerEvent) => {
-      if (!raiz.current?.contains(e.target as Node)) setAbierto(false);
+      const destino = e.target as Node;
+      if (!raiz.current?.contains(destino) && !listaRef.current?.contains(destino)) setAbierto(false);
     };
     document.addEventListener("pointerdown", fuera);
     return () => document.removeEventListener("pointerdown", fuera);
   }, [abierto]);
+
+  // La lista es position: fixed (así nunca ensancha ni desborda el panel que hace scroll): se ubica al abrir y se
+  // reubica al hacer scroll en cualquier contenedor o al cambiar el tamaño de la ventana.
+  useLayoutEffect(() => {
+    if (!abierto) return;
+    const colocar = () => {
+      if (campoRef.current && listaRef.current) ubicarLista(campoRef.current, listaRef.current);
+    };
+    colocar();
+    window.addEventListener("scroll", colocar, true);
+    window.addEventListener("resize", colocar);
+    return () => {
+      window.removeEventListener("scroll", colocar, true);
+      window.removeEventListener("resize", colocar);
+    };
+  }, [abierto, lista.length]);
 
   // Mantener visible la opción activa al moverse con el teclado.
   useEffect(() => {
@@ -144,6 +211,7 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
         {obligatorio && <span className="ui-campo__obligatorio"> *</span>}
       </span>
       <button
+        ref={campoRef}
         type="button"
         className="ui-select"
         role="combobox"
@@ -160,30 +228,32 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
         {actual?.icono}
         <span className={clases("ui-select__texto", actual?.valor === "" && "ui-select__texto--vacio")}>{actual?.etiqueta}</span>
       </button>
-      {abierto && (
-        <ul ref={listaRef} id={`${id}-lista`} role="listbox" aria-labelledby={`${id}-etiqueta`} className="ui-lista">
-          {lista.map((o, i) => (
-            <li
-              key={o.valor || "__todas"}
-              id={`${id}-${i}`}
-              role="option"
-              aria-selected={o.valor === valor}
-              className={clases("ui-lista__opcion", i === activo && "ui-lista__opcion--activa")}
-              onPointerEnter={() => setActivo(i)}
-              onPointerDown={(e) => e.preventDefault()}
-              onClick={() => elegir(i)}
-            >
-              {o.icono}
-              <span className="ui-lista__texto">{o.etiqueta}</span>
-              {o.valor === valor && (
-                <svg className="ui-lista__marca" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M5 12.5 10 17 19 7" />
-                </svg>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      {abierto &&
+        createPortal(
+          <ul ref={listaRef} id={`${id}-lista`} role="listbox" aria-labelledby={`${id}-etiqueta`} className="ui-lista">
+            {lista.map((o, i) => (
+              <li
+                key={o.valor || "__todas"}
+                id={`${id}-${i}`}
+                role="option"
+                aria-selected={o.valor === valor}
+                className={clases("ui-lista__opcion", i === activo && "ui-lista__opcion--activa")}
+                onPointerEnter={() => setActivo(i)}
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={() => elegir(i)}
+              >
+                {o.icono}
+                <span className="ui-lista__texto">{o.etiqueta}</span>
+                {o.valor === valor && (
+                  <svg className="ui-lista__marca" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M5 12.5 10 17 19 7" />
+                  </svg>
+                )}
+              </li>
+            ))}
+          </ul>,
+          document.body,
+        )}
       {error && <span className="ui-campo__error">{error}</span>}
     </div>
   );

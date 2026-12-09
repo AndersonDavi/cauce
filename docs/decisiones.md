@@ -44,6 +44,15 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
   cámara lejos.
 - **Tres vistas del mapa: plano, 3D y satélite.** El 3D usa relieve real exagerado ×2,2, cielo y los edificios de OSM
   en gris para dar contexto urbano.
+- **Contorno rojo de la selección en el mapa.** Con un filtro de zona, localidad o barrio, el mapa dibuja una línea roja
+  a rayas sobre el terreno, encima del calor y de los rellenos de zona y debajo de los inmuebles. Con zona, es el borde
+  exterior de su polígono de amenaza media. Con localidad o barrio (sin zona), es el casco convexo, con 60 m de holgura,
+  de los polígonos de las zonas que pertenecen a esa localidad y ese barrio (si ninguna lo declara, de las zonas con
+  inmuebles que pasan los filtros). Sin esos filtros no se dibuja. Se actualiza al cambiar los filtros y se monta de nuevo
+  con el tema y la vista (2D, 3D, satélite). Geometría en `src/mapa/geometrias.ts`.
+- **Las listas de los desplegables salen del panel.** La lista de `Selector` va en un portal con `position: fixed`,
+  ubicada según el campo: alineada a su borde derecho si no cabe a la derecha y hacia arriba si no cabe abajo. Así no
+  ensancha ni desborda el panel con scroll.
 - **Nombre provisional "Cauce".** Se decide el nombre final más adelante; la marca y el fondo de flujo están en `src/ui`.
 - **El navegador no recibe datos de hogares.** El motor simula pesos, cortes y medidas a partir de los factores A, Vf,
   Vs y E de cada resultado (`aplicarEfecto`, `reponderar`), así que en modo real el front solo necesita
