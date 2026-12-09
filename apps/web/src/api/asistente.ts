@@ -129,7 +129,7 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
     const prm = c.parametros;
     return {
       texto:
-        "El puntaje de cada inmueble es **R = 100 × A × (wf·Vf + ws·Vs) × E**:\n" +
+        "El puntaje de cada inmueble es:\n$$R = 100 × A × (wf·Vf + ws·Vs) × E$$\n" +
         "- **A**, amenaza del sitio: nivel de la zona ajustado por distancia al cauce, pendiente o vegetación, y emergencias pasadas.\n" +
         "- **Vf**, vulnerabilidad física (material, estado, ocupación, visitas) y **Vs**, social (menores, adultos mayores, discapacidad, SISBÉN, tenencia).\n" +
         `- **E**, exposición. Pesos actuales: wf = ${String(prm.pesos.wf).replace(".", ",")}, ws = ${String(prm.pesos.ws).replace(".", ",")}.\n` +

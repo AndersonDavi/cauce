@@ -1,65 +1,46 @@
-// Fórmula en bloque para las respuestas del chat: variables en cursiva con subíndice (wf → w_f, Vs → V_s), operadores con aire
-// y fracciones con "/" en vertical. Sin librerías ni innerHTML. El texto fuente es el mismo que se escribe a mano:
-//   R = 100 × A × (wf·Vf + ws·Vs) × E
-// Una línea del chat que va entre $$ ... $$ se pinta con este componente.
+// Matemáticas con LaTeX para las respuestas del chat, con KaTeX (la misma notación de los libros: fracciones, subíndices,
+// raíces, sumatorias). Se escribe como en markdown:
+//   en línea:  $w_f$           en bloque:  $$R = 100 \times A \times (w_f V_f + w_s V_s) \times E$$
+// KaTeX genera HTML propio desde el LaTeX (sin ejecutar scripts); `trust: false` bloquea \href, \url, etc.
 
-import { Fragment, type ReactNode } from "react";
+import { useMemo, type ReactNode, Fragment } from "react";
+import katex from "katex";
+import "katex/dist/katex.min.css";
 import "./formula.css";
 
-const VARIABLE = /\b([A-Za-z])([fsr])\b|\b([A-Za-z])\b/g;
-
-function Variables({ texto }: { texto: string }) {
-  const partes: ReactNode[] = [];
-  let ultimo = 0;
-  for (const m of texto.matchAll(VARIABLE)) {
-    const i = m.index ?? 0;
-    if (i > ultimo) partes.push(<Fragment key={`t${i}`}>{texto.slice(ultimo, i)}</Fragment>);
-    partes.push(
-      <i key={`v${i}`} className="ui-formula__var">
-        {m[1] ?? m[3]}
-        {m[2] && <sub>{m[2]}</sub>}
-      </i>,
-    );
-    ultimo = i + m[0].length;
-  }
-  if (ultimo < texto.length) partes.push(<Fragment key="fin">{texto.slice(ultimo)}</Fragment>);
-  return <>{partes}</>;
+function html(latex: string, bloque: boolean): string {
+  return katex.renderToString(latex, { displayMode: bloque, throwOnError: false, trust: false, strict: "ignore", output: "html" });
 }
 
-/** Un lado con fracciones: "a / b" dentro de paréntesis o suelto se apila. */
-function Lado({ texto }: { texto: string }) {
-  const trozos = texto.split(/\s\/\s/);
-  if (trozos.length === 2) {
-    return (
-      <span className="ui-formula__fraccion">
-        <span>
-          <Variables texto={trozos[0]!.trim()} />
-        </span>
-        <span>
-          <Variables texto={trozos[1]!.trim()} />
-        </span>
-      </span>
-    );
-  }
-  return <Variables texto={texto} />;
+/** Una expresión LaTeX. `bloque` la centra y la agranda (como $$ ... $$). */
+export function Latex({ texto, bloque = false }: { texto: string; bloque?: boolean }) {
+  const h = useMemo(() => html(texto, bloque), [texto, bloque]);
+  const Etiqueta = bloque ? "div" : "span";
+  return <Etiqueta className={bloque ? "ui-latex ui-latex--bloque" : "ui-latex"} role="math" aria-label={texto} dangerouslySetInnerHTML={{ __html: h }} />;
 }
 
+/** Fórmula destacada, con una leyenda opcional debajo. */
 export function Formula({ texto, leyenda }: { texto: string; leyenda?: string }) {
-  const [izq, der] = texto.split(/\s=\s/);
   return (
     <figure className="ui-formula">
-      <div className="ui-formula__linea" role="math" aria-label={texto}>
-        {der === undefined ? (
-          <Lado texto={texto} />
-        ) : (
-          <>
-            <Lado texto={izq!} />
-            <span className="ui-formula__igual">=</span>
-            <Lado texto={der} />
-          </>
-        )}
-      </div>
+      <Latex texto={texto} bloque />
       {leyenda && <figcaption>{leyenda}</figcaption>}
     </figure>
   );
+}
+
+/** Parte un texto en pedazos de texto plano y de matemáticas en línea ($...$). Un $ suelto (precios) queda como texto. */
+export function conMatematicas(texto: string, plano: (t: string, i: number) => ReactNode): ReactNode[] {
+  return texto.split(/(\$[^$\n]+\$)/g).map((parte, i) => {
+    if (parte.length > 2 && parte.startsWith("$") && parte.endsWith("$") && !/^\$\s|\s\$$/.test(parte)) {
+      return <Latex key={i} texto={parte.slice(1, -1)} />;
+    }
+    return <Fragment key={i}>{plano(parte, i)}</Fragment>;
+  });
+}
+
+/** ¿La línea es un bloque $$ ... $$ completo? Devuelve el LaTeX de adentro, o null. */
+export function bloqueMatematico(linea: string): string | null {
+  const m = /^\s*\$\$(.+)\$\$\s*$/.exec(linea);
+  return m ? m[1]!.trim() : null;
 }

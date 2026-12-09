@@ -1,7 +1,7 @@
 // Asistente de Cauce: botón flotante con la mascota y chat. Pregunta con el contexto de la app (plan, indicadores,
 // cargas) y abre las acciones dentro de la app. Solo para funcionarios.
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BotonAsistente, PanelAsistente, type MensajeChat } from "../ui";
 import { preguntar, SUGERENCIAS } from "../api/asistente";
 import { MODO } from "../api/cliente";
@@ -56,6 +56,15 @@ export function Asistente() {
     if (pestana) setTimeout(() => window.dispatchEvent(new CustomEvent("cauce:pestana", { detail: pestana })), 0);
     if (matchMedia("(max-width: 900px)").matches) setAbierto(false);
   };
+
+  // En escritorio el panel abierto se acopla como columna a la derecha (app.css): no tapa el mapa, su leyenda ni el
+  // encabezado. El mapa se redimensiona solo (ResizeObserver).
+  useEffect(() => {
+    document.documentElement.dataset.asistente = abierto ? "abierto" : "";
+    return () => {
+      document.documentElement.dataset.asistente = "";
+    };
+  }, [abierto]);
 
   if (!c.sesion || c.sesion.rol === "publico") return null;
   return (

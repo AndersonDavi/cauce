@@ -1,44 +1,23 @@
-/* Fórmula en bloque (ver formula.tsx) */
+/* Matemáticas (ver formula.tsx). Los estilos de KaTeX vienen de katex/dist/katex.min.css. */
+.ui-latex {
+  font-size: 1.05em;
+}
+.ui-latex--bloque {
+  margin: 10px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+}
 .ui-formula {
   margin: 10px 0;
   padding: 12px 14px;
   border: 1px solid var(--borde);
   border-radius: var(--radio-m);
   background: var(--elevada);
-  overflow-x: auto;
 }
-.ui-formula__linea {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-family: "Cambria Math", "STIX Two Math", Georgia, serif;
-  font-size: 1.2em;
-  line-height: 1.5;
-  white-space: nowrap;
-}
-.ui-formula__var {
-  font-style: italic;
-}
-.ui-formula__var sub {
-  font-size: 0.65em;
-  font-style: normal;
-}
-.ui-formula__igual {
-  padding: 0 4px;
-}
-.ui-formula__fraccion {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-}
-.ui-formula__fraccion > span:first-child {
-  padding: 0 4px 2px;
-  border-bottom: 1px solid currentColor;
-}
-.ui-formula__fraccion > span:last-child {
-  padding: 2px 4px 0;
+.ui-formula .ui-latex--bloque {
+  margin: 0;
+  font-size: 1.15em;
 }
 .ui-formula figcaption {
   margin-top: 6px;

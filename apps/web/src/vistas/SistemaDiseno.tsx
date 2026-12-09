@@ -446,7 +446,7 @@ export function SistemaDiseno() {
             </div>
           </EntradaMensaje>
         </div>
-        <Formula texto="R = 100 × A × (wf·Vf + ws·Vs) × E" leyenda="Puntaje de riesgo de un inmueble" />
+        <Formula texto={String.raw`R = 100 \times A \times \left(w_f \, V_f + w_s \, V_s\right) \times E`} leyenda="Puntaje de riesgo de un inmueble" />
         <p className="sd__nota">
           Portadas del chat de Cashew. Pensando: estrella que respira y gira con 3 puntos orbitando y la etiqueta con brillo. Entrada: cada mensaje nuevo aparece
           subiendo y creciendo un poco. Texto en vivo: se escribe de a poco aunque llegue de golpe (mínimo 90 caracteres por segundo, nunca más de 1,2 s

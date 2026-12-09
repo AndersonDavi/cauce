@@ -5,6 +5,7 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Mascota, type EstadoMascota } from "./mascota";
 import { InsigniaIA } from "./componentes";
+import { Formula } from "./formula";
 import { EntradaMensaje, PensandoIA, TextoEnVivo, useSeguirFinal } from "./animaciones-chat";
 
 export interface MensajeChat {
@@ -39,6 +40,13 @@ function Texto({ texto }: { texto: string }) {
     lista = null;
   };
   for (const linea of texto.split("\n")) {
+    // Fórmula en bloque: "$$R = 100 × A × …$$" (mientras se escribe puede faltar el cierre).
+    if (linea.startsWith("$$")) {
+      cerrar();
+      const formula = linea.replace(/^\$\$|\$\$$/g, "").trim();
+      if (formula) bloques.push(<Formula key={bloques.length} texto={formula} />);
+      continue;
+    }
     const ul = /^- (.*)/.exec(linea);
     const ol = /^\d+\. (.*)/.exec(linea);
     if (ul || ol) {

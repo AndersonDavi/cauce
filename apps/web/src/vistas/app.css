@@ -5,6 +5,12 @@
   grid-template-columns: auto 1fr;
   height: 100%;
 }
+/* Con el asistente abierto en escritorio ancho, su panel es una tercera columna (riel · vista · asistente). */
+@media (min-width: 1100px) {
+  html[data-asistente="abierto"] .app {
+    grid-template-columns: auto minmax(0, 1fr) 400px;
+  }
+}
 .app__vista {
   display: grid;
   grid-template-rows: auto 1fr;
