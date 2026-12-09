@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PARAMETROS_POR_DEFECTO, type Inmueble } from "@cauce/contrato";
-import { asignarMedida, calcularIndicadores, calcularRiesgo, crearContexto, evaluarInmueble, generarPlan, nivelDe, PARAMETROS_PLAN_POR_DEFECTO, puntajeDe, type DatosMotor } from "../src/index.js";
+import { asignarMedida, calcularIndicadores, calcularRiesgo, crearContexto, evaluarInmueble, generarPlan, nivelDe, PARAMETROS_PLAN_POR_DEFECTO, puntajeDe, reponderar, type DatosMotor } from "../src/index.js";
 
 const MOCK = join(import.meta.dirname, "..", "..", "..", "apps", "web", "public", "mock");
 const leer = (n: string) => JSON.parse(readFileSync(join(MOCK, `${n}.json`), "utf8"));
@@ -66,6 +66,14 @@ describe("riesgo sobre el sample", () => {
 
   it("es determinista", () => {
     expect(calcularRiesgo(datos, PARAMETROS_POR_DEFECTO)).toEqual(resultados);
+  });
+
+  it("reponderar cambia puntajes sin necesitar hogares", () => {
+    const soloFisica = { ...PARAMETROS_POR_DEFECTO, pesos: { wf: 1, ws: 0 } };
+    const r = reponderar(resultados, datos.inmuebles, soloFisica);
+    for (const x of r.slice(0, 20)) expect(x.puntaje).toBeCloseTo(100 * x.A * x.Vf * x.E, 0);
+    expect(r.map((x) => x.posicion)).toEqual(r.map((_, i) => i + 1));
+    expect(reponderar(resultados, datos.inmuebles, PARAMETROS_POR_DEFECTO).map((x) => x.puntaje)).toEqual(resultados.map((x) => x.puntaje));
   });
 
   it("reubicar lleva el puntaje a 0", () => {

@@ -203,6 +203,24 @@ export function evaluarInmueble(inm: Inmueble, ctx: Contexto, parametros: Parame
   };
 }
 
+/**
+ * Recalcula un resultado a partir de sus factores, con otros pesos o cortes o con el efecto de una medida.
+ * Solo usa A, Vf, Vs y E: el navegador puede simular sin recibir los datos de hogares.
+ */
+export function aplicarEfecto<R extends Omit<ResultadoInmueble, "posicion">>(r: R, efecto: Efecto, parametros: ParametrosModelo): R {
+  const A = redondear(r.A * (efecto.factorA ?? 1));
+  const Vf = redondear(r.Vf * (efecto.factorVf ?? 1));
+  const Vs = redondear(r.Vs * (efecto.factorVs ?? 1));
+  const E = efecto.E ?? r.E;
+  const puntaje = puntajeDe(A, Vf, Vs, E, parametros.pesos);
+  return { ...r, A, Vf, Vs, E, puntaje, nivel: nivelDe(puntaje, parametros.cortes) };
+}
+
+/** Mismos factores, otros pesos o cortes: puntaje, nivel y posición nuevos. */
+export function reponderar(resultados: ResultadoInmueble[], inmuebles: Inmueble[], parametros: ParametrosModelo): ResultadoInmueble[] {
+  return asignarPosiciones(resultados.map((r) => aplicarEfecto(r, {}, parametros)), inmuebles);
+}
+
 /** Vulnerables de un inmueble: menores de 5, adultos mayores y personas con discapacidad. */
 export const vulnerables = (inm: Inmueble) => inm.menores_5 + inm.adultos_mayores + inm.personas_discapacidad;
 
@@ -218,7 +236,7 @@ export function calcularRiesgo(datos: DatosMotor, parametros: ParametrosModelo, 
   return asignarPosiciones(datos.inmuebles.map((i) => evaluarInmueble(i, ctx, parametros)), datos.inmuebles);
 }
 
-export function calcularIndicadores(datos: DatosMotor, resultados: Pick<ResultadoInmueble, "id_inmueble" | "nivel">[]): Indicadores {
+export function calcularIndicadores(datos: Pick<DatosMotor, "inmuebles">, resultados: Pick<ResultadoInmueble, "id_inmueble" | "nivel">[]): Indicadores {
   const porId = new Map(datos.inmuebles.map((i) => [i.id_inmueble, i]));
   const ind = Object.fromEntries(NIVELES.map((n) => [n, { inmuebles: 0, personas: 0, menores_5: 0, adultos_mayores: 0, personas_discapacidad: 0 }])) as Indicadores;
   for (const r of resultados) {

@@ -3,7 +3,7 @@
 
 import type { EfectosMedidas, Inmueble, Medida, MetaReduccion, ParametrosPlan, Plan, PlanZona, Posicion, ResultadoInmueble } from "@cauce/contrato";
 import { PARAMETROS_POR_DEFECTO } from "@cauce/contrato";
-import { asignarPosiciones, crearContexto, evaluarInmueble, vulnerables, type Contexto, type DatosMotor, type Efecto } from "./riesgo.js";
+import { aplicarEfecto, asignarPosiciones, vulnerables, type DatosMotor, type Efecto } from "./riesgo.js";
 
 export const EFECTOS_POR_DEFECTO: EfectosMedidas = {
   reubicar: { E: 0 },
@@ -105,7 +105,7 @@ function areaHa(anillo: Posicion[]): number {
   return Math.abs(a / 2) / 10_000;
 }
 
-function medidasZona(datos: DatosMotor) {
+function medidasZona(datos: Pick<DatosMotor, "zonas">) {
   const cauce = new Map<string, number>();
   const hectareas = new Map<string, number>();
   for (const f of datos.zonas.features) {
@@ -160,23 +160,25 @@ export interface ResultadoPlan {
   despues: ResultadoInmueble[];
 }
 
+/**
+ * Genera el plan a partir de los resultados actuales (`antes`). Solo necesita inmuebles y zonas, no hogares:
+ * el efecto de cada medida se simula sobre los factores A, Vf, Vs y E de cada resultado.
+ */
 export function generarPlan(
-  datos: DatosMotor,
+  datos: Pick<DatosMotor, "inmuebles" | "zonas">,
   parametros: ParametrosPlan,
   ids: { id_plan: string; id_carga: string; autor: string; fecha: string },
-  antes?: ResultadoInmueble[],
-  ctx: Contexto = crearContexto(datos),
+  antes: ResultadoInmueble[],
 ): ResultadoPlan {
   const modelo = parametros.modelo;
   const porId = new Map(datos.inmuebles.map((i) => [i.id_inmueble, i]));
-  const resultadosAntes = new Map((antes ?? datos.inmuebles.map((i) => evaluarInmueble(i, ctx, modelo))).map((r) => [r.id_inmueble, r]));
+  const resultadosAntes = new Map(antes.map((r) => [r.id_inmueble, aplicarEfecto(r, {}, modelo)]));
   const nombreZona = new Map(datos.zonas.features.map((f) => [f.properties.id_zona, f.properties.nombre_zona]));
   const geo = medidasZona(datos);
 
   // 1. Medida por inmueble y efecto simulado.
   const grupos = new Map<string, { id_zona: string; medida: Medida; regla: string; inmuebles: Inmueble[] }>();
-  const efectoPorInmueble = new Map<string, Efecto>();
-  const despuesSiSeAplica = new Map<string, Omit<ResultadoInmueble, "posicion">>();
+  const despuesSiSeAplica = new Map<string, ResultadoInmueble>();
   for (const inm of datos.inmuebles) {
     const r = resultadosAntes.get(inm.id_inmueble)!;
     const a = asignarMedida(inm, r);
@@ -186,8 +188,7 @@ export function generarPlan(
     g.inmuebles.push(inm);
     grupos.set(clave, g);
     const efecto = efectoDe(a.medida, parametros.efectos);
-    efectoPorInmueble.set(inm.id_inmueble, efecto);
-    despuesSiSeAplica.set(inm.id_inmueble, evaluarInmueble(inm, ctx, modelo, efecto));
+    despuesSiSeAplica.set(inm.id_inmueble, aplicarEfecto(r, efecto, modelo));
   }
 
   // 2. Beneficio y costo por grupo.
