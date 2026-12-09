@@ -1,5 +1,5 @@
 // EXPERIMENTO (rama exp/munequitos): muñequitos en "Simular amenazas".
-// - Incendio: salen corriendo desde cada foco, en zigzag, y se desvanecen al alejarse.
+// - Incendio: salen corriendo desde cada foco con los brazos arriba, en zigzag, y se desvanecen al alejarse.
 // - Inundación: los arrastra la corriente del cauce, medio hundidos y agitando los brazos; solo con el agua alta.
 // - Deslizamiento: van en el frente del lodo dando tumbos.
 // Cada muñequito son seis piezas (torso, cabeza, dos piernas, dos brazos) en cuatro mallas instanciadas. Escala de
@@ -168,7 +168,7 @@ export function crearMunequitos(nFocos: number, cauces: Cauce3d[], nLaderas: num
         const zig = 2.2 * Math.sin(t * 3.1 + f.fase * 5);
         const paso = Math.sin(t * 15 + f.fase * 3);
         const escala = suave(tc / 0.12) * (1 - suave((tc - 0.8) / 0.2));
-        dibujar(i, x0 + dx * dist - dz * zig, c.alturaFoco[f.ref]! + Math.abs(paso) * 0.5, z0 + dz * dist + dx * zig, Math.atan2(dx, dz), 0.25, null, escala, paso * 0.9, 0, 0);
+        dibujar(i, x0 + dx * dist - dz * zig, c.alturaFoco[f.ref]! + Math.abs(paso) * 0.5, z0 + dz * dist + dx * zig, Math.atan2(dx, dz), 0.25, null, escala, paso * 0.9, 1, 0.45 * Math.sin(t * 17 + f.fase * 4));
       } else if (f.tipo === "agua") {
         const r = cauces[f.ref]!;
         const nivel = c.agua.a;
