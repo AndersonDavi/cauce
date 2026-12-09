@@ -1,5 +1,7 @@
 import { type DynamicModule, Module } from "@nestjs/common";
-import { CONFIG, type Config } from "./config.js";
+import { CargasModule } from "./cargas/cargas.module.js";
+import type { Config } from "./config.js";
+import { NucleoModule } from "./nucleo/nucleo.module.js";
 import { SaludController } from "./salud/salud.controller.js";
 import { SaludService } from "./salud/salud.service.js";
 
@@ -9,8 +11,9 @@ export class AppModule {
   static con(config: Config): DynamicModule {
     return {
       module: AppModule,
+      imports: [NucleoModule.con(config), CargasModule],
       controllers: [SaludController],
-      providers: [{ provide: CONFIG, useValue: config }, SaludService],
+      providers: [SaludService],
     };
   }
 }
