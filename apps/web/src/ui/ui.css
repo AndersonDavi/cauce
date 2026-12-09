@@ -1189,14 +1189,14 @@ button.ui-insignia-ia:hover {
 }
 .ui-asistente {
   position: fixed;
-  /* Su esquina inferior derecha coincide con el círculo del botón, de donde brota. */
-  right: 20px;
-  bottom: 56px;
+  /* Modal lateral: flota sobre la página a la derecha, a todo el alto, sin cambiar el ancho de nada. Brota del botón. */
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
   z-index: 60;
   display: flex;
   flex-direction: column;
-  width: min(400px, calc(100vw - 40px));
-  height: min(560px, calc(100dvh - 160px));
+  width: min(400px, calc(100vw - 24px));
   border: 1px solid var(--borde);
   border-radius: var(--radio-l);
   background: var(--elevada);
@@ -1208,10 +1208,10 @@ button.ui-insignia-ia:hover {
 .ui-asistente > * {
   animation: ui-asistente-contenido 220ms 150ms ease-out backwards;
 }
-/* De un círculo de 60 px en la esquina (el botón) al panel completo. */
+/* De un círculo de 60 px (el botón: a 20 px del borde derecho y 56 del inferior) al panel completo. */
 @keyframes ui-asistente-brotar {
   from {
-    clip-path: inset(calc(100% - 60px) 0 0 calc(100% - 60px) round 30px);
+    clip-path: inset(calc(100% - 104px) 8px 44px calc(100% - 68px) round 30px);
   }
   to {
     clip-path: inset(0 round var(--radio-l));
@@ -1438,29 +1438,6 @@ button.ui-insignia-ia:hover {
 }
 .ui-chat__accion:hover svg {
   transform: translateX(3px);
-}
-/* Escritorio ancho: el panel abierto es una columna más de la app (ver .app en app.css), con aire y sin tapar nada. */
-@media (min-width: 1100px) {
-  html[data-asistente="abierto"] .ui-asistente {
-    position: relative;
-    inset: auto;
-    width: auto;
-    height: auto;
-    min-height: 0;
-    margin: var(--esp-3) var(--esp-3) var(--esp-3) 0;
-    box-shadow: var(--sombra-suave);
-    transform-origin: right center;
-    animation: ui-asistente-lado var(--medio) var(--curva);
-  }
-  html[data-asistente="abierto"] .ui-asistente__boton {
-    display: none;
-  }
-}
-@keyframes ui-asistente-lado {
-  from {
-    opacity: 0;
-    transform: translateX(16px);
-  }
 }
 /* Celular: el botón va sobre la barra inferior y el panel ocupa el ancho, como una hoja. */
 @media (max-width: 900px) {
