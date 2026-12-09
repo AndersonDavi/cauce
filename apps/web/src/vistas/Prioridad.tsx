@@ -1,0 +1,81 @@
+import { useEffect, useMemo, useState } from "react";
+import { NIVELES } from "@cauce/contrato";
+import { Boton, ChipNivel, Cifra, COLOR_NIVEL, ETIQUETA_AMENAZA, ETIQUETA_NIVEL, numero, Punto, Tarjeta, unDecimal } from "../ui";
+import { useCauce } from "../estado/cauce";
+import { Filtros } from "./Filtros";
+
+const PAGINA = 50;
+
+export function Indicadores() {
+  const { indicadores } = useCauce();
+  if (!indicadores) return null;
+  const c = indicadores.critico;
+  return (
+    <div className="indicadores">
+      <div className="indicadores__niveles">
+        {[...NIVELES].reverse().map((n) => (
+          <div key={n} className="indicadores__nivel">
+            <span className="indicadores__titulo">
+              <Punto color={COLOR_NIVEL[n]} /> {ETIQUETA_NIVEL[n]}
+            </span>
+            <strong>{numero(indicadores[n].inmuebles)}</strong>
+            <span className="indicadores__sub">{numero(indicadores[n].personas)} pers.</span>
+          </div>
+        ))}
+      </div>
+      <Tarjeta className="indicadores__criticos">
+        <span className="indicadores__titulo">En riesgo crítico</span>
+        <div className="indicadores__fila">
+          <Cifra compacta valor={numero(c.personas)} etiqueta="personas" color={COLOR_NIVEL.critico} />
+          <Cifra compacta valor={numero(c.menores_5)} etiqueta="menores de 5" />
+          <Cifra compacta valor={numero(c.adultos_mayores)} etiqueta="adultos mayores" />
+          <Cifra compacta valor={numero(c.personas_discapacidad)} etiqueta="con discapacidad" />
+        </div>
+      </Tarjeta>
+    </div>
+  );
+}
+
+export function Prioridad() {
+  const { resultados, visibles, inmueblePorId, seleccion, seleccionar, filtros } = useCauce();
+  const [mostrar, setMostrar] = useState(PAGINA);
+  const lista = useMemo(() => resultados.filter((r) => visibles.has(r.id_inmueble)), [resultados, visibles]);
+  useEffect(() => setMostrar(PAGINA), [filtros]);
+
+  return (
+    <div className="prioridad ui-aparecer">
+      <Filtros />
+      <Indicadores />
+      <div className="lista" role="list" aria-label="Inmuebles en orden de prioridad">
+        <div className="lista__cabecera">
+          <span>{numero(lista.length)} inmuebles, del más urgente al menos urgente</span>
+        </div>
+        {lista.slice(0, mostrar).map((r) => {
+          const inm = inmueblePorId.get(r.id_inmueble)!;
+          const vulnerables = inm.menores_5 + inm.adultos_mayores + inm.personas_discapacidad;
+          return (
+            <button key={r.id_inmueble} role="listitem" className="lista__fila" aria-current={seleccion === r.id_inmueble} onClick={() => seleccionar(r.id_inmueble)}>
+              <span className="lista__posicion">{r.posicion}</span>
+              <span className="lista__cuerpo">
+                <span className="lista__titulo">
+                  {inm.barrio} · <span className="lista__id">{inm.id_inmueble}</span>
+                </span>
+                <span className="lista__detalle">
+                  {ETIQUETA_AMENAZA[inm.tipo_amenaza]} {inm.nivel_amenaza} · {inm.num_personas} pers.{vulnerables ? ` · ${vulnerables} vulnerables` : ""}
+                </span>
+              </span>
+              <span className="lista__puntaje">{unDecimal(r.puntaje)}</span>
+              <ChipNivel nivel={r.nivel} />
+            </button>
+          );
+        })}
+        {lista.length > mostrar && (
+          <Boton variante="secundario" className="lista__mas" onClick={() => setMostrar((m) => m + PAGINA)}>
+            Mostrar {Math.min(PAGINA, lista.length - mostrar)} más
+          </Boton>
+        )}
+        {lista.length === 0 && <p className="vacio">Ningún inmueble cumple los filtros.</p>}
+      </div>
+    </div>
+  );
+}

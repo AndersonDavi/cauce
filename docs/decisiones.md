@@ -4,6 +4,9 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
 
 ## 2026-12-09
 
+- **El navegador no recibe datos de hogares.** El motor simula pesos, cortes y medidas a partir de los factores A, Vf,
+  Vs y E de cada resultado (`aplicarEfecto`, `reponderar`), así que en modo real el front solo necesita
+  `/resultados`. En modo mock el navegador calcula con los hogares, haciendo de servidor.
 - **Cortes de nivel 20 / 35 / 50, no 25 / 50 / 75.** El puntaje multiplica amenaza por vulnerabilidad; con cortes
   lineales nadie llega a crítico. Un corte c equivale a √(c/100) en ambos factores (crítico ≈ 0,71 en los dos).
 - **Orden del plan en dos niveles.** Primero lo que baja inmuebles críticos (por millón invertido) y después lo que

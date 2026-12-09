@@ -28,10 +28,14 @@ Requiere Node 24 (`.nvmrc`).
 
 ```bash
 npm install
+npm run dev          # front en http://127.0.0.1:5173 con datos de ejemplo (VITE_API=mock)
+npm test             # tests del motor
 npm run typecheck
+npm run mock         # regenera los datos de ejemplo desde data/sample
 ```
 
-Las instrucciones del front y del back se agregan a medida que existan.
+Con `VITE_API=real` (ver `apps/web/.env.example`) el front llama a la API en `/api/v1`. Las instrucciones del back se
+agregan cuando exista.
 
 ## Documentación
 

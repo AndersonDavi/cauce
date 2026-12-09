@@ -1,0 +1,249 @@
+/* Componentes reutilizables. Las páginas no los reestilizan: piden una variante. */
+
+/* Botón */
+.ui-boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--esp-2);
+  height: 36px;
+  padding: 0 var(--esp-4);
+  border-radius: var(--radio-pill);
+  border: 1px solid transparent;
+  font-size: var(--texto-s);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--rapido) var(--curva), transform var(--rapido) var(--curva), opacity var(--rapido);
+}
+.ui-boton:active {
+  transform: scale(0.97);
+}
+.ui-boton:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ui-boton--primario {
+  background: var(--tinta);
+  color: var(--sobre-tinta);
+}
+.ui-boton--secundario {
+  background: var(--elevada);
+  border-color: var(--borde);
+  box-shadow: var(--sombra-suave);
+}
+.ui-boton--secundario:hover {
+  background: var(--superficie);
+}
+.ui-boton--fantasma {
+  background: transparent;
+  color: var(--apagado);
+}
+.ui-boton--fantasma:hover {
+  background: var(--relleno);
+  color: var(--texto);
+}
+.ui-boton--s {
+  height: 28px;
+  padding: 0 var(--esp-3);
+  font-size: var(--texto-xs);
+}
+
+/* Segmentado (pestañas y selectores de modo) con indicador animado */
+.ui-segmentado {
+  position: relative;
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--radio-pill);
+  background: var(--relleno-fuerte);
+}
+.ui-segmentado--lleno {
+  display: flex;
+}
+.ui-segmentado--lleno .ui-segmentado__opcion {
+  flex: 1;
+}
+.ui-segmentado__indicador {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  border-radius: var(--radio-pill);
+  background: var(--elevada);
+  box-shadow: var(--sombra-suave);
+  transition: transform var(--medio) var(--curva), width var(--medio) var(--curva);
+}
+.ui-segmentado__opcion {
+  position: relative;
+  z-index: 1;
+  height: 30px;
+  padding: 0 var(--esp-4);
+  border: 0;
+  background: none;
+  border-radius: var(--radio-pill);
+  font-size: var(--texto-s);
+  font-weight: 600;
+  color: var(--apagado);
+  cursor: pointer;
+  transition: color var(--rapido);
+}
+.ui-segmentado__opcion[aria-pressed="true"] {
+  color: var(--texto);
+}
+
+/* Selector */
+.ui-campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  min-width: 0;
+}
+.ui-campo__etiqueta {
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--apagado);
+}
+.ui-campo__obligatorio {
+  color: var(--senal-alerta);
+}
+.ui-select {
+  height: 34px;
+  padding: 0 28px 0 var(--esp-3);
+  border-radius: var(--radio-s);
+  border: 1px solid var(--borde);
+  background: var(--elevada) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center;
+  appearance: none;
+  font-size: var(--texto-s);
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.ui-campo--error .ui-select {
+  border-color: var(--senal-alerta);
+}
+.ui-campo__error {
+  font-size: var(--texto-xs);
+  color: var(--senal-alerta);
+}
+
+/* Tarjeta */
+.ui-tarjeta {
+  background: var(--elevada);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-m);
+  padding: var(--esp-4);
+}
+
+/* Cifra (indicador) */
+.ui-cifra {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ui-cifra__valor {
+  font-family: var(--fuente-num);
+  font-size: var(--texto-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.ui-cifra--compacta .ui-cifra__valor {
+  font-size: var(--texto-l);
+}
+.ui-cifra__etiqueta {
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+.ui-cifra__detalle {
+  font-size: var(--texto-xs);
+  color: var(--tenue);
+}
+
+/* Punto y chip de nivel */
+.ui-punto {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--elevada), 0 0 0 2.5px var(--borde);
+  flex: none;
+}
+.ui-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px 0 8px;
+  border-radius: var(--radio-pill);
+  background: var(--relleno);
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Barra de aporte */
+.ui-barra {
+  height: 6px;
+  border-radius: var(--radio-pill);
+  background: var(--relleno-fuerte);
+  overflow: hidden;
+}
+.ui-barra__valor {
+  height: 100%;
+  border-radius: inherit;
+  transition: width var(--medio) var(--curva);
+}
+
+/* Esqueleto de carga */
+.ui-esqueleto {
+  border-radius: var(--radio-s);
+  background: linear-gradient(90deg, var(--relleno) 0%, var(--relleno-fuerte) 50%, var(--relleno) 100%);
+  background-size: 200% 100%;
+  animation: ui-brillo 1.2s ease-in-out infinite;
+}
+@keyframes ui-brillo {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Leyenda */
+.ui-leyenda {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--esp-3);
+  border-radius: var(--radio-m);
+  background: var(--elevada);
+  border: 1px solid var(--borde);
+  box-shadow: var(--sombra-suave);
+  font-size: var(--texto-xs);
+}
+.ui-leyenda__titulo {
+  font-weight: 700;
+  color: var(--apagado);
+}
+.ui-leyenda__fila {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+}
+.ui-muestra {
+  width: 14px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+
+/* Aparición suave al cambiar de pestaña */
+.ui-aparecer {
+  animation: ui-aparecer var(--medio) var(--curva);
+}
+@keyframes ui-aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}

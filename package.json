@@ -11,9 +11,11 @@
     "packages/*"
   ],
   "scripts": {
-    "typecheck": "tsc -b packages/contrato packages/motor",
+    "typecheck": "tsc -b packages/contrato packages/motor && tsc -p apps/web --noEmit",
     "test": "vitest run",
-    "mock": "tsx apps/web/scripts/generar-mock.ts"
+    "mock": "tsx apps/web/scripts/generar-mock.ts",
+    "dev": "npm run dev -w @cauce/web",
+    "build": "npm run build -w @cauce/web"
   },
   "devDependencies": {
     "tsx": "^4.23.15",
