@@ -4,6 +4,195 @@ Back de Cauce: cargas de CSV o XLSX con limpieza y reporte de calidad, versiones
 oficial con `@cauce/motor`, plan y aprobación, alertas por lluvia, notificaciones, auditoría y redacción con IA local
 (QVAC).
 
-Stack: Node 24, TypeScript, Hono o Fastify, Drizzle, Postgres con PostGIS. Rutas y tipos en `@cauce/contrato`.
+Stack: Node 24, TypeScript, NestJS 12 (sobre Express), TypeORM 1.1 y Postgres con PostGIS. Rutas y tipos en
+`@cauce/contrato`.
 
-Secretos solo por variables de entorno (`.env`, nunca en el repo); `.env.example` lista los nombres.
+## Correr en local
+
+```bash
+npm install
+npm run dev:api      # API en http://127.0.0.1:8787/api/v1 (almacén en memoria)
+npm test             # incluye los tests de la API (apps/api/test)
+```
+
+- Estado: `GET /api/v1/salud`.
+- Documentación OpenAPI: `http://127.0.0.1:8787/api/v1/docs` (JSON en `/api/v1/docs.json`).
+- El front en modo real (`VITE_API=real`) llega a la API por el proxy de Vite.
+- Al arrancar con el almacén vacío se carga el sample del reto (`data/sample`) con la misma limpieza que una carga subida.
+
+Con todo el stack (nginx, API y Postgres con PostGIS) ver [infra/README.md](../../infra/README.md).
+
+## Usuarios de prueba
+
+| Usuario | Correo | Rol |
+| --- | --- | --- |
+| `planeacion` | `planeacion@cauce.example` | Planeación |
+| `campo` | `campo@cauce.example` | Funcionario de campo |
+| `datos` | `datos@cauce.example` | Administrador de datos |
+
+La clave de los tres es `CLAVE_DEMO` (por defecto `cauce-demo`). Son cuentas de demostración: nunca una clave real.
+Las cuentas viven en el proceso, así que los cambios de perfil y de clave se pierden al reiniciar.
+
+```bash
+curl -X POST http://127.0.0.1:8787/api/v1/auth/login -H "Content-Type: application/json" -d '{"usuario":"planeacion","clave":"cauce-demo"}'
+```
+
+El token va en `Authorization: Bearer <token>` y dura 8 horas.
+
+## Rutas
+
+| Grupo | Rutas |
+| --- | --- |
+| Sesión | `POST /auth/login`, `GET` y `PATCH /auth/yo`, `PUT` y `DELETE /auth/yo/foto`, `POST /auth/yo/clave` |
+| Cargas | `POST /cargas` (multipart: `archivo`, `conjunto`, `modo`), `GET /cargas`, `GET /cargas/:id`, `GET /cargas/diferencia` |
+| Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` |
+| Modelo | `GET` y `PUT /modelo/parametros`, `GET /resultados`, `GET /resultados.csv`, `GET /indicadores` |
+| Planes | `POST /planes/simular`, `POST /planes`, `GET /planes`, `GET /planes/:id`, `POST /planes/:id/aprobar` |
+| Auditoría | `GET /auditoria` |
+| Pública | `GET /publico/zonas`, `GET /publico/zonas.geojson` (sin sesión, solo agregados por zona) |
+| Lluvia | `GET /lluvia/estaciones`, `GET /lluvia` (`id_estacion`, `desde` y `hasta` opcionales) |
+| Alertas | `GET /alertas` (también sin sesión: no trae datos de personas) |
+| Notificaciones | `GET /notificaciones`, `POST /notificaciones`, `POST /notificaciones/:id/aprobar`, `POST /notificaciones/:id/descartar` |
+| IA | `POST /ia/redactar` (`tipo`: `zona` o `mensaje`; `id`; `canal` opcional), `POST /ia/preguntar` (`pregunta`, `historial` y `vista`) |
+
+Quién puede usar cada ruta no se decide aquí: lo dice `RUTAS` en `@cauce/contrato`. Un guardia global lo lee; una ruta
+que no está en el contrato queda solo para funcionarios, salvo que se marque con `@Publica()`.
+
+## Cómo está armado
+
+```
+src/main.ts              arranque
+src/app.ts               arma la aplicación (prefijo, errores, OpenAPI); la usan el arranque y los tests
+src/config.ts            variables de entorno (forma en config.tipos.ts)
+src/core/                configuración y almacén, disponibles en todos los módulos
+src/database/            interfaz Almacen y sus dos implementaciones: memoria y postgres/
+src/cleaning/            lectura de CSV, XLSX y GeoJSON; la limpieza es la compartida con el front
+src/auth/                ingreso, perfil y guardia de roles
+src/uploads/             cargas por conjunto, versiones y reporte de calidad
+src/model/               puntajes, niveles e indicadores con @cauce/motor
+src/plans/               planes por zona con @cauce/motor: simular, guardar como borrador y aprobar
+src/audit/               quién hizo qué: cargas, cambios de pesos, planes y avisos
+src/data/                zonas, inmuebles, eventos y costos vigentes
+src/public/              vista pública agregada
+src/rain/                estaciones y lluvia horaria del sample
+src/alerts/              alertas: la lluvia que pasa el umbral de cada zona
+src/notifications/       bandeja de avisos: borradores, aprobación, descarte y envío por canal
+src/ai/                  QVAC: redacción (hechos del motor, plantillas) y asistente (herramientas de consulta), con revisión de cifras
+src/health/              estado de la API
+src/common/              formato de errores
+test/                    tests con Vitest y supertest (test/ayudas.ts arma una API con sesión por rol)
+```
+
+- Las carpetas van en inglés (los iconos de los editores las reconocen); el código, los nombres de archivo y los
+  campos siguen en español.
+- Cada módulo tiene su `controller` (HTTP), su `service` (caso de uso) y sus tipos en `<módulo>.tipos.ts`.
+- El código corre con `tsx`, sin paso de compilación, igual que el resto del monorepo. Por eso la inyección de
+  dependencias es siempre explícita: `constructor(@Inject(Servicio) private readonly servicio: Servicio)`.
+- Los errores salen como `{ "error": "mensaje en español" }`. Para un error propio se lanza `ErrorApi(estado, mensaje)`.
+- El cálculo no se reimplementa: sale de `@cauce/motor`. Se recalcula solo cuando cambia una versión o los pesos.
+- La limpieza es la de `apps/web/src/carga` (la misma del modo mock). Encima, el servidor enmascara cualquier teléfono
+  completo y descarta geometrías de zona mal formadas (`src/cleaning/resguardo.ts`).
+
+## Planes y auditoría
+
+- `POST /planes/simular` calcula el plan sin guardarlo. Todo el cuerpo es opcional: sin `presupuesto_cop` se usan los
+  $10.000 M por defecto; sin `modelo`, los pesos guardados; sin `efectos`, los del motor. Con otros pesos, los
+  resultados se reponderan con los mismos factores, sin cambiar los guardados.
+- `POST /planes` hace lo mismo y lo guarda como borrador (`plan-001`, `plan-002`…). `POST /planes/:id/aprobar` lo
+  aprueba tal como quedó: no se recalcula, y un plan aprobado no se vuelve a aprobar.
+- Con el sample y los pesos por defecto, el plan parte de 109 inmuebles críticos; con presupuesto de sobra bajan todos.
+- La auditoría registra cada carga (la inicial, a nombre de `sistema`), cada cambio de pesos y cada plan guardado o
+  aprobado, con quién y cuándo. El detalle nunca lleva datos de hogares.
+
+## Alertas y avisos
+
+- `GET /alertas` reproduce la lluvia horaria del sample y deja una alerta por zona cuya estación pasó su umbral, con
+  la lectura más alta. Con el sample son 10 zonas. La vista pública marca esas zonas con `alerta_activa`.
+- Los avisos son semiautomáticos: cada alerta deja borradores (SMS y WhatsApp, y Telegram y correo si están
+  configurados) con el texto de la plantilla, y nada sale hasta que planeación lo aprueba. Al aprobar se puede corregir
+  el texto; queda quién y cuándo. Un borrador descartado sale de la bandeja pero no se borra.
+- Un aviso a hogares lo crea planeación para una zona y un canal; el servidor elige los hogares que aceptaron avisos
+  (`acepta_notificaciones`) y prefieren ese canal. El navegador nunca recibe la lista de hogares.
+- Envío: Telegram y correo (Brevo) salen de verdad si están configurados, y solo los avisos a toda la zona, hacia un
+  grupo y un buzón de prueba. SMS, WhatsApp, llamada y todo aviso a un hogar quedan simulados: los datos son sintéticos
+  y no hay teléfonos reales. Si Telegram o Brevo fallan, el aviso queda como `fallida`.
+- La detección de alertas, las plantillas y la elección de hogares son las de `apps/web/src/avisos` (las mismas del
+  modo mock).
+
+## Almacén
+
+- `ALMACEN=memoria`: todo en el proceso. Para desarrollo y tests; se pierde al reiniciar.
+- `ALMACEN=postgres`: TypeORM sobre Postgres con PostGIS. Tablas `cargas` (cada versión con su reporte y sus datos
+  en JSONB; no se modifican ni se borran) y `parametros_modelo`. Además, los puntos de cada versión de inmuebles y las
+  geometrías de zonas quedan en `inmuebles_geo` y `zonas_geo` (EPSG:4326, índice GiST), listas para consultas
+  espaciales o para abrirlas en QGIS.
+
+En `src/database/postgres/`:
+
+```
+entidades.ts         entidades de TypeORM (EntitySchema; los tipos de cada fila en postgres.tipos.ts)
+fuente.ts            DataSource: conexión, entidades y migraciones
+migrations/          cambios al esquema; corren solos al arrancar, con un candado para un solo proceso a la vez
+almacen.postgres.ts  la interfaz Almacen con repositorios de TypeORM
+```
+
+- Las entidades se declaran con `EntitySchema` y no con clases decoradas: `tsx` no emite los metadatos de tipos que
+  piden los decoradores, y así los tipos del contrato no se redefinen como clases.
+- Nunca se usa `synchronize`: un cambio en `entidades.ts` va con una migración nueva en `migrations/` (se agrega al
+  final de `MIGRACIONES` en `fuente.ts`). El test del almacén falla si las entidades y la base no coinciden.
+- Para generar el SQL de una migración, compara las entidades con una base al día:
+  `driver.createSchemaBuilder().log()` devuelve las consultas que faltan, igual que `typeorm migration:generate`.
+
+Los tests del almacén corren contra Postgres si existe `DATABASE_URL_PRUEBA`; si no, solo contra memoria.
+
+## Variables de entorno
+
+Secretos solo por variables de entorno (`.env`, nunca en el repo). `.env.example` lista los nombres.
+`npm run dev:api` carga `apps/api/.env` si existe.
+
+- `SECRETO_SESION`: firma de los tokens. Sin él se genera uno al arrancar y las sesiones se pierden al reiniciar.
+- `CLAVE_DEMO`: clave de los usuarios de prueba.
+- `ALMACEN` y `DATABASE_URL`: dónde se guardan los datos.
+- `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`; `BREVO_API_KEY`, `CORREO_REMITENTE` y `CORREO_DESTINO`: avisos reales
+  (opcionales; sin ellos esos canales quedan simulados).
+
+La redacción usa un servidor de inferencia de QVAC por HTTP (API compatible con OpenAI): el que presta la organización
+del reto o uno propio con `qvac serve --openai`. Variables: `QVAC_URL`, `QVAC_API_KEY` (token Bearer) y `QVAC_MODELO`.
+Sin `QVAC_URL`, la API responde con plantillas.
+
+El modelo solo pone en palabras lo que ya calculó el motor. Recibe una lista corta de hechos, sin identificadores,
+direcciones ni teléfonos de los hogares, y su texto se revisa antes de mostrarlo: si trae una cifra que no estaba en
+los datos o se pasa del largo, sale la plantilla (`fuente: "plantilla"`). Lo mismo si el servidor está ocupado.
+
+El asistente (`/ia/preguntar`, el chat del front) responde preguntas libres con llamadas a herramientas: el modelo
+decide qué consultar (zonas por prioridad, detalle de una zona, indicadores, inmuebles más urgentes, explicación de un
+inmueble, simulación del plan, emergencias, parámetros del modelo y última carga) y la API ejecuta esas consultas sobre
+los resultados del motor. Las herramientas solo leen, y no devuelven direcciones, coordenadas ni hogares. La respuesta
+trae el texto en el markdown sencillo que pinta el chat (`docs/contrato.md`), las `herramientas` usadas y `acciones`
+con atajos de la app.
+
+Datos de las personas de un inmueble (Ley 1581, `docs/contrato.md`): no salen de la API hacia el modelo. Las
+herramientas no devuelven cuántas personas viven en un inmueble ni conteos de menores, adultos mayores o discapacidad,
+y las variables del hogar que pesan en el puntaje salen nombradas sin su valor («Tenencia de la vivienda», no cuál
+es). Los conteos de personas solo salen agregados por zona o por plan. El modelo tiene la orden de negarse aunque le
+insistan y, además, la API revisa la respuesta (`revelaPersonas`): si trae conteos de personas o categorías del hogar
+de un inmueble, que solo podrían ser inventados, le pide una vez que los quite y, si insiste, la reemplaza por una
+negativa fija.
+
+- Si la respuesta trae una cifra que no salió de las consultas, se le pide al modelo que la corrija. Si no había
+  consultado nada, la siguiente ronda tiene que ser una consulta; si insiste sin consultar, la respuesta se descarta.
+  Si consultó pero agregó una cifra propia, sale con un aviso al final.
+- Sin QVAC, o si el servidor de inferencia está ocupado, responde con `fuente: "plantilla"`: las dos preguntas del
+  reto (qué zonas atender primero y cuántos críticos bajan con el plan) salen de las mismas consultas; el resto, un
+  aviso de que el asistente no está disponible.
+- Fuera de tema: el asistente solo habla del riesgo de desastres en Barranquilla y de Cauce. La regla va al principio
+  de sus instrucciones, con ejemplos de lo que rechaza (código, videojuegos, recetas, cálculos, traducciones, cultura
+  general). Como el modelo no siempre la cumple, la API también revisa (`fueraDeTema`): si respondió sin consultar nada
+  y su texto trae código o no habla de Cauce ni del riesgo, sale una frase fija en vez de lo que escribió. Un saludo o
+  un agradecimiento no se rechazan.
+- Cada pregunta admite hasta 5 rondas con el modelo y al modelo le llegan los últimos 10 mensajes del historial.
+
+```bash
+curl -X POST http://127.0.0.1:8787/api/v1/ia/preguntar -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"pregunta":"¿Cuántos inmuebles críticos bajarían de nivel si se ejecuta el plan?","historial":[]}'
+```

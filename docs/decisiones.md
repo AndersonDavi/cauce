@@ -4,6 +4,20 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
 
 ## 2026-12-09
 
+- **Avisos reales solo a la zona y a destinos de prueba.** El servidor envía por Telegram y correo (Brevo) los avisos a
+  toda la zona, a un grupo y a un buzón de prueba configurados en el `.env`. Los avisos a hogares y los de SMS,
+  WhatsApp y llamada quedan simulados: los hogares son sintéticos y sus teléfonos vienen enmascarados, así que no hay a
+  quién escribir. Las alertas del servidor no tienen tope (con el sample son 10 zonas); el demo del front muestra seis.
+- **El almacén en Postgres usa TypeORM con migraciones.** Es lo que espera encontrar quien conoce NestJS y deja el
+  esquema versionado. Las entidades van con `EntitySchema` (sin decoradores, que necesitan metadatos que `tsx` no
+  emite) y nunca con `synchronize`: cada cambio es una migración. Las geometrías se guardan como GeoJSON en columnas
+  `geometry` de PostGIS, que TypeORM escribe con `ST_GeomFromGeoJSON`.
+- **La API se hace con NestJS, no con Hono ni Fastify.** Da una estructura conocida (módulos, controladores,
+  servicios, guards) que un equipo público acostumbrado a Spring o .NET puede heredar, y trae OpenAPI casi gratis
+  (`/api/v1/docs`). Corre con `tsx`, sin compilar, como el resto del monorepo; a cambio la inyección de dependencias es
+  siempre explícita (`@Inject`). No se escriben DTO como clases: los tipos siguen saliendo de `@cauce/contrato`.
+- **Almacén con dos implementaciones.** En memoria para desarrollo y tests; Postgres con PostGIS en el compose. Los
+  servicios hablan con una interfaz, así que la base no publica puertos y la demo no depende de ella para arrancar.
 - **Ficha para la familia: pública, con código y QR, y sin datos personales.** Se abre en `#/ficha/<codigo>` sin
   cuenta y sin el marco de la app, y se puede imprimir en una hoja. Por la Ley 1581 solo lleva la vivienda y su riesgo
   (dirección aproximada, barrio, nivel, razones, qué hacer, medida del plan): nada de nombres, teléfonos, composición del
