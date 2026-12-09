@@ -106,6 +106,8 @@
   min-height: 0;
   /* Las reglas de espacio dependen del ancho del mapa, no de la ventana: el panel lateral le quita espacio. */
   container: mapa / inline-size;
+  /* Distancia al borde de todo lo que flota sobre el mapa: la misma de los controles de zoom de MapLibre. */
+  --margen-mapa: 10px;
 }
 /* Con el chat del asistente abierto (flota a la derecha), la ficha y los controles del mapa se corren a su izquierda
    para que no queden debajo. Solo en pantallas anchas (≥1280 px): en las angostas no caben los dos, y al abrir una ficha el
@@ -144,8 +146,8 @@
     transform: translateX(calc(-1 * var(--chat, 0px)));
   }
   .mapa__leyendas {
-    left: var(--esp-3);
-    bottom: var(--esp-3);
+    left: var(--margen-mapa);
+    bottom: var(--margen-mapa);
   }
   .mapa__leyendas .ui-leyenda {
     padding: var(--esp-2);
@@ -155,13 +157,22 @@
 }
 .mapa__controles {
   position: absolute;
-  top: var(--esp-4);
-  left: var(--esp-4);
+  top: var(--margen-mapa);
+  left: var(--margen-mapa);
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--esp-2);
+}
+/* Todos los controles del mapa miden lo mismo que el selector de vista (30 px de opción + 3 + 3 de relleno + 1 + 1 de borde). */
+.mapa__controles .ui-boton--s {
+  height: 38px;
+}
+@media (max-width: 900px) {
+  .mapa__controles .ui-boton--s {
+    height: 48px;
+  }
 }
 .mapa__controles .ui-segmentado {
   background: var(--elevada);
@@ -176,8 +187,8 @@
 }
 .mapa__leyendas {
   position: absolute;
-  left: var(--esp-4);
-  bottom: var(--esp-5);
+  left: var(--margen-mapa);
+  bottom: var(--margen-mapa);
   display: flex;
   gap: var(--esp-2);
   align-items: flex-end;
@@ -549,14 +560,14 @@
   /* Controles del mapa abajo, pegados al panel: suben y bajan con él. Las leyendas pasan arriba. */
   .mapa__controles {
     top: auto;
-    bottom: var(--esp-3);
-    left: var(--esp-3);
+    bottom: var(--margen-mapa);
+    left: var(--margen-mapa);
     right: 48px;
   }
   .mapa__leyendas {
-    top: var(--esp-3);
+    top: var(--margen-mapa);
     bottom: auto;
-    left: var(--esp-3);
+    left: var(--margen-mapa);
     align-items: flex-start;
   }
   .mapa__leyendas .ui-leyenda {
