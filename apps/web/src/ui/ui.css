@@ -1500,6 +1500,25 @@ button.ui-insignia-ia:hover {
   font-family: ui-monospace, monospace;
   font-size: 11px;
 }
+/* Código en las respuestas: bloque entre ``` (se desplaza de lado si es ancho) y `en línea`. */
+.ui-chat__codigo {
+  margin: 0;
+  padding: var(--esp-2) var(--esp-3);
+  border-radius: var(--radio-m);
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  overflow-x: auto;
+  font-family: ui-monospace, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.ui-chat__codigo-linea {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--fondo);
+  font-family: ui-monospace, monospace;
+  font-size: 0.9em;
+}
 .ui-chat__acciones {
   display: flex;
   flex-wrap: wrap;

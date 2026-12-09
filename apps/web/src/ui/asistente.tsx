@@ -20,10 +20,20 @@ export interface MensajeChat {
   error?: boolean;
 }
 
-/** Negritas (**así**) y matemáticas en línea ($w_f$) dentro de una línea. */
+/** Negritas (**así**), código en línea (`así`) y matemáticas en línea ($w_f$) dentro de una línea. */
 function enLinea(t: string): ReactNode[] {
   return conMatematicas(t, (plano) =>
-    plano.split(/(\*\*[^*]+\*\*)/g).map((parte, i) => (parte.startsWith("**") && parte.endsWith("**") ? <strong key={i}>{parte.slice(2, -2)}</strong> : <Fragment key={i}>{parte}</Fragment>)),
+    plano.split(/(`[^`]+`|\*\*[^*]+\*\*)/g).map((parte, i) =>
+      parte.length > 1 && parte.startsWith("`") && parte.endsWith("`") ? (
+        <code key={i} className="ui-chat__codigo-linea">
+          {parte.slice(1, -1)}
+        </code>
+      ) : parte.startsWith("**") && parte.endsWith("**") ? (
+        <strong key={i}>{parte.slice(2, -2)}</strong>
+      ) : (
+        <Fragment key={i}>{parte}</Fragment>
+      ),
+    ),
   );
 }
 
@@ -51,6 +61,17 @@ function grafica(linea: string): ReactNode | undefined {
 function Texto({ texto }: { texto: string }) {
   const bloques: ReactNode[] = [];
   let lista: { tipo: "ul" | "ol"; items: string[] } | null = null;
+  // Bloque de código entre ``` (con o sin lenguaje); a medio escribir se muestra lo que va llegando.
+  let codigo: string[] | null = null;
+  const cerrarCodigo = () => {
+    if (!codigo) return;
+    bloques.push(
+      <pre key={bloques.length} className="ui-chat__codigo">
+        <code>{codigo.join("\n")}</code>
+      </pre>,
+    );
+    codigo = null;
+  };
   const cerrar = () => {
     if (!lista) return;
     const Etiqueta = lista.tipo;
@@ -65,6 +86,18 @@ function Texto({ texto }: { texto: string }) {
   };
   // Junta los bloques $$…$$ / \[…\] de varias líneas en una y oculta el que todavía se está escribiendo.
   for (const linea of prepararMatematicas(texto).split("\n")) {
+    if (linea.trimStart().startsWith("```")) {
+      if (codigo) cerrarCodigo();
+      else {
+        cerrar();
+        codigo = [];
+      }
+      continue;
+    }
+    if (codigo) {
+      codigo.push(linea);
+      continue;
+    }
     // Fórmula LaTeX en bloque ("$$R = 100 \times A$$"); a medio escribir (sin el cierre) todavía no se muestra.
     if (linea.trimStart().startsWith("$$")) {
       cerrar();
@@ -91,6 +124,7 @@ function Texto({ texto }: { texto: string }) {
     }
   }
   cerrar();
+  cerrarCodigo();
   return <>{bloques}</>;
 }
 
