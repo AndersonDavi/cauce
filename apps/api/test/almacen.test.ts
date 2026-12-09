@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Carga, ConjuntoDatos, CostoReferencia, EstadoCarga, Inmueble, ParametrosModelo, ZonasGeoJSON } from "@cauce/contrato";
+import type { Carga, ConjuntoDatos, CostoReferencia, EntradaAuditoria, EstadoCarga, Inmueble, ParametrosModelo, Plan, ZonasGeoJSON } from "@cauce/contrato";
 import type { Almacen, Version } from "../src/database/almacen.js";
 import { AlmacenMemoria } from "../src/database/almacen.memoria.js";
 import { AlmacenPostgres } from "../src/database/postgres/almacen.postgres.js";
@@ -35,6 +35,22 @@ const versionCostos = (id: string, costo: number): Version => ({ conjunto: "cost
 const versionConErrores = (id: string, conjunto: ConjuntoDatos): Version => ({ conjunto, carga: carga(id, conjunto, "con_errores"), datos: null }) as Version;
 
 const PARAMETROS: ParametrosModelo = { pesos: { wf: 0.6, ws: 0.4 }, cortes: { medio: 25, alto: 40, critico: 55 } };
+
+function plan(id_plan: string): Plan {
+  return {
+    id_plan,
+    id_carga: "carga-002",
+    fecha: "2026-12-09T16:00:00.000Z",
+    autor: "Planeación (demo)",
+    estado: "borrador",
+    aprobado_por: null,
+    parametros: { presupuesto_cop: 1_000_000, modelo: PARAMETROS, efectos: { reubicar: { E: 0 }, mitigar_obra: { factorA: 0.5 }, mitigar_mejoramiento: { factorVf: 0.5 }, vigilar: { factorVf: 0.8 }, comunicar: { factorVs: 0.8 } } },
+    zonas: [],
+    meta: { criticos_antes: 3, criticos_despues: 1, inmuebles_bajan: 2, personas_bajan: 9, vulnerables_bajan: { menores_5: 1, adultos_mayores: 1, personas_discapacidad: 0 }, costo_total_cop: 900_000, zonas_atendidas: 1 },
+  };
+}
+
+const entrada = (detalle: string, fecha = "2026-12-09T16:00:00.000Z"): EntradaAuditoria => ({ fecha, usuario: "Planeación (demo)", accion: "plan_guardado", detalle });
 
 /** Las aserciones que debe cumplir cualquier almacén. `abrir` entrega uno vacío para cada test. */
 function contratoDeAlmacen(abrir: () => Promise<Almacen>): void {
@@ -95,6 +111,32 @@ function contratoDeAlmacen(abrir: () => Promise<Almacen>): void {
     const otros: ParametrosModelo = { pesos: { wf: 0.3, ws: 0.7 }, cortes: { medio: 20, alto: 35, critico: 50 } };
     await almacen.guardarParametros(otros);
     expect(await almacen.parametros()).toEqual(otros);
+  });
+
+  it("guarda planes, los lista en orden, los actualiza y no acepta un id repetido", async () => {
+    expect(await almacen.planes()).toEqual([]);
+    await almacen.guardarPlan(plan("plan-002"));
+    await almacen.guardarPlan(plan("plan-001"));
+    expect((await almacen.planes()).map((p) => p.id_plan)).toEqual(["plan-002", "plan-001"]);
+    expect(await almacen.plan("plan-001")).toEqual(plan("plan-001"));
+    expect(await almacen.plan("plan-999")).toBeNull();
+    await expect(almacen.guardarPlan(plan("plan-001"))).rejects.toThrow();
+
+    const aprobado: Plan = { ...plan("plan-001"), estado: "aprobado", aprobado_por: "Otra persona" };
+    await almacen.actualizarPlan(aprobado);
+    expect(await almacen.plan("plan-001")).toEqual(aprobado);
+    expect(await almacen.plan("plan-002")).toEqual(plan("plan-002"));
+    await expect(almacen.actualizarPlan(plan("plan-999"))).rejects.toThrow();
+  });
+
+  it("registra la auditoría y la entrega de la más reciente a la más antigua", async () => {
+    expect(await almacen.auditoria()).toEqual([]);
+    await almacen.registrarAuditoria(entrada("primera"));
+    await almacen.registrarAuditoria({ ...entrada("segunda", "2026-12-09T16:05:00.000Z"), accion: "plan_aprobado", usuario: "Otra persona" });
+    expect(await almacen.auditoria()).toEqual([
+      { fecha: "2026-12-09T16:05:00.000Z", usuario: "Otra persona", accion: "plan_aprobado", detalle: "segunda" },
+      entrada("primera"),
+    ]);
   });
 }
 
@@ -177,10 +219,11 @@ describe.skipIf(!URL_PRUEBA)("AlmacenPostgres", () => {
     const almacen = await abrir();
     // Si alguien cambia entidades.ts sin escribir la migración, aquí aparecen las consultas que faltan.
     expect(await almacen.diferenciasDeEsquema()).toEqual([]);
-    expect(await consultar<{ name: string }>("SELECT name FROM migraciones")).toEqual([{ name: "Inicial1765317600000" }]);
+    const corridas = [{ name: "Inicial1765317600000" }, { name: "PlanesAuditoria1765321200000" }];
+    expect(await consultar<{ name: string }>("SELECT name FROM migraciones ORDER BY id")).toEqual(corridas);
     // Abrirla otra vez no vuelve a correr nada.
     await abrir();
-    expect(await consultar("SELECT name FROM migraciones")).toHaveLength(1);
+    expect(await consultar("SELECT name FROM migraciones")).toHaveLength(corridas.length);
   });
 
   it("no acepta dos cargas con el mismo id y no deja nada a medias", async () => {

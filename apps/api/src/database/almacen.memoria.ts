@@ -1,10 +1,12 @@
-import type { Carga, ConjuntoDatos, ParametrosModelo } from "@cauce/contrato";
+import type { Carga, ConjuntoDatos, EntradaAuditoria, ParametrosModelo, Plan } from "@cauce/contrato";
 import type { Almacen, DatosConjunto, Version } from "./almacen.js";
 
 /** Almacén en el proceso: para desarrollo y tests. Se pierde al reiniciar. */
 export class AlmacenMemoria implements Almacen {
   private readonly versiones: Version[] = [];
   private parametrosModelo: ParametrosModelo | null = null;
+  private readonly listaPlanes: Plan[] = [];
+  private readonly entradas: EntradaAuditoria[] = [];
 
   async guardarVersion(version: Version): Promise<void> {
     this.versiones.push(version);
@@ -38,5 +40,33 @@ export class AlmacenMemoria implements Almacen {
 
   async guardarParametros(parametros: ParametrosModelo): Promise<void> {
     this.parametrosModelo = structuredClone(parametros);
+  }
+
+  async guardarPlan(plan: Plan): Promise<void> {
+    if (this.listaPlanes.some((p) => p.id_plan === plan.id_plan)) throw new Error(`Ya existe el plan ${plan.id_plan}`);
+    this.listaPlanes.push(structuredClone(plan));
+  }
+
+  async actualizarPlan(plan: Plan): Promise<void> {
+    const i = this.listaPlanes.findIndex((p) => p.id_plan === plan.id_plan);
+    if (i === -1) throw new Error(`No existe el plan ${plan.id_plan}`);
+    this.listaPlanes[i] = structuredClone(plan);
+  }
+
+  async planes(): Promise<Plan[]> {
+    return structuredClone(this.listaPlanes);
+  }
+
+  async plan(id_plan: string): Promise<Plan | null> {
+    const plan = this.listaPlanes.find((p) => p.id_plan === id_plan);
+    return plan ? structuredClone(plan) : null;
+  }
+
+  async registrarAuditoria(entrada: EntradaAuditoria): Promise<void> {
+    this.entradas.push({ ...entrada });
+  }
+
+  async auditoria(): Promise<EntradaAuditoria[]> {
+    return [...this.entradas].reverse();
   }
 }

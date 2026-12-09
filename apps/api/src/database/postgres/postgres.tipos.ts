@@ -2,7 +2,7 @@
 // aquí no se repiten sus campos.
 
 import type { Geometry, Point } from "typeorm";
-import type { Carga, ConjuntoDatos, EstadoCarga, ParametrosModelo } from "@cauce/contrato";
+import type { Carga, ConjuntoDatos, EntradaAuditoria, EstadoCarga, EstadoPlan, ParametrosModelo, Plan } from "@cauce/contrato";
 
 /** Una carga y los datos de su versión. Las filas no se modifican ni se borran: son el rastro de auditoría. */
 export interface FilaCarga {
@@ -49,3 +49,25 @@ export interface FilaZonaGeo {
 /** Lo que se escribe al guardar una geometría: el id lo pone la base y la relación no se carga. */
 export type NuevoInmuebleGeo = Omit<FilaInmuebleGeo, "id" | "carga">;
 export type NuevaZonaGeo = Omit<FilaZonaGeo, "id" | "carga">;
+
+/** Un plan guardado. El plan completo va en JSONB; estado, autor y aprobación van además en columnas para filtrar. */
+export interface FilaPlan {
+  /** Orden de llegada. Postgres entrega los bigint como texto. */
+  orden: string;
+  id_plan: string;
+  id_carga: string;
+  estado: EstadoPlan;
+  fecha: Date;
+  autor: string;
+  aprobado_por: string | null;
+  plan: Plan;
+}
+
+/** Una entrada de auditoría. Las filas no se modifican ni se borran. */
+export interface FilaAuditoria {
+  id: string;
+  fecha: Date;
+  usuario: string;
+  accion: EntradaAuditoria["accion"];
+  detalle: string;
+}

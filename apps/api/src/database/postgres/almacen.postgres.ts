@@ -1,9 +1,9 @@
 import { setTimeout as esperar } from "node:timers/promises";
 import { Logger } from "@nestjs/common";
 import { type DataSource, type EntityManager, IsNull, Not } from "typeorm";
-import type { Carga, ConjuntoDatos, Inmueble, ParametrosModelo, ZonasGeoJSON } from "@cauce/contrato";
+import type { Carga, ConjuntoDatos, EntradaAuditoria, Inmueble, ParametrosModelo, Plan, ZonasGeoJSON } from "@cauce/contrato";
 import type { Almacen, DatosConjunto, Version } from "../almacen.js";
-import { CargaEntidad, InmuebleGeoEntidad, ParametrosEntidad, ZonaGeoEntidad } from "./entidades.js";
+import { AuditoriaEntidad, CargaEntidad, InmuebleGeoEntidad, ParametrosEntidad, PlanEntidad, ZonaGeoEntidad } from "./entidades.js";
 import { crearFuente, ESQUEMA_VALIDO } from "./fuente.js";
 import type { FilaZonaGeo, NuevaZonaGeo, NuevoInmuebleGeo } from "./postgres.tipos.js";
 
@@ -47,6 +47,17 @@ export class AlmacenPostgres implements Almacen {
 
   /** Espera a que la base responda y corre las migraciones pendientes. Hay que llamarlo antes de usar el almacén. */
   async iniciar(): Promise<void> {
+    // TypeORM fija el esquema de trabajo (current_schema) al conectarse: si el esquema todavía no existe, se queda con
+    // public. Por eso se crea antes, con una conexión aparte, y después se abre la definitiva.
+    if (this.esquema !== "public") {
+      const previa = await this.conectar();
+      try {
+        // El nombre ya se validó en el constructor: solo minúsculas, números y guion bajo.
+        await previa.query(`CREATE SCHEMA IF NOT EXISTS ${this.esquema}`);
+      } finally {
+        await previa.destroy();
+      }
+    }
     const fuente = await this.conectar();
     this.fuente = fuente;
     try {
@@ -130,6 +141,42 @@ export class AlmacenPostgres implements Almacen {
     await this.conexion().getRepository(ParametrosEntidad).upsert({ id: true, parametros, actualizado: new Date() }, ["id"]);
   }
 
+  async guardarPlan(plan: Plan): Promise<void> {
+    await this.conexion().getRepository(PlanEntidad).insert({
+      id_plan: plan.id_plan,
+      id_carga: plan.id_carga,
+      estado: plan.estado,
+      fecha: new Date(plan.fecha),
+      autor: plan.autor,
+      aprobado_por: plan.aprobado_por,
+      plan,
+    });
+  }
+
+  async actualizarPlan(plan: Plan): Promise<void> {
+    const r = await this.conexion().getRepository(PlanEntidad).update({ id_plan: plan.id_plan }, { estado: plan.estado, aprobado_por: plan.aprobado_por, plan });
+    if (!r.affected) throw new Error(`No existe el plan ${plan.id_plan}`);
+  }
+
+  async planes(): Promise<Plan[]> {
+    const filas = await this.conexion().getRepository(PlanEntidad).find({ select: { plan: true }, order: { orden: "ASC" } });
+    return filas.map((fila) => fila.plan);
+  }
+
+  async plan(id_plan: string): Promise<Plan | null> {
+    const fila = await this.conexion().getRepository(PlanEntidad).findOne({ select: { plan: true }, where: { id_plan } });
+    return fila?.plan ?? null;
+  }
+
+  async registrarAuditoria(entrada: EntradaAuditoria): Promise<void> {
+    await this.conexion().getRepository(AuditoriaEntidad).insert({ ...entrada, fecha: new Date(entrada.fecha) });
+  }
+
+  async auditoria(): Promise<EntradaAuditoria[]> {
+    const filas = await this.conexion().getRepository(AuditoriaEntidad).find({ order: { id: "DESC" } });
+    return filas.map(({ fecha, usuario, accion, detalle }) => ({ fecha: fecha.toISOString(), usuario, accion, detalle }));
+  }
+
   /** Un punto por inmueble, en EPSG:4326 (TypeORM lo escribe con ST_GeomFromGeoJSON). */
   private async guardarPuntos(manager: EntityManager, id_carga: string, inmuebles: Inmueble[]): Promise<void> {
     const filas: NuevoInmuebleGeo[] = inmuebles
@@ -176,14 +223,12 @@ export class AlmacenPostgres implements Almacen {
     }
   }
 
-  /** Crea el esquema si falta y corre las migraciones pendientes, con un candado para un solo proceso a la vez. */
+  /** Corre las migraciones pendientes, con un candado para un solo proceso a la vez. */
   private async migrar(fuente: DataSource): Promise<void> {
     const sesion = fuente.createQueryRunner();
     await sesion.connect();
     try {
       await sesion.query("SELECT pg_advisory_lock($1)", [CANDADO_MIGRACIONES]);
-      // El nombre ya se validó en el constructor: solo minúsculas, números y guion bajo.
-      if (this.esquema !== "public") await sesion.query(`CREATE SCHEMA IF NOT EXISTS ${this.esquema}`);
       const corridas = await fuente.runMigrations({ transaction: "all" });
       if (corridas.length) this.log.log(`Migraciones aplicadas: ${corridas.map((m) => m.name).join(", ")}`);
     } finally {

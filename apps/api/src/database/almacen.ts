@@ -1,6 +1,6 @@
 // Dónde viven los datos. Los servicios solo conocen esta interfaz; detrás puede haber memoria o Postgres.
 
-import type { Carga, ConjuntoDatos, CostoReferencia, EventoHistorico, Hogar, Inmueble, ParametrosModelo, ZonasGeoJSON } from "@cauce/contrato";
+import type { Carga, ConjuntoDatos, CostoReferencia, EntradaAuditoria, EventoHistorico, Hogar, Inmueble, ParametrosModelo, Plan, ZonasGeoJSON } from "@cauce/contrato";
 
 /** Lo que trae cada conjunto de datos. */
 export interface DatosConjunto {
@@ -31,4 +31,17 @@ export interface Almacen {
   /** Pesos y cortes del modelo que guardó planeación; null si nadie los ha cambiado (se usan los de por defecto). */
   parametros(): Promise<ParametrosModelo | null>;
   guardarParametros(parametros: ParametrosModelo): Promise<void>;
+
+  /** Guarda un plan nuevo. Falla si ya existe uno con el mismo id. */
+  guardarPlan(plan: Plan): Promise<void>;
+  /** Reemplaza un plan que ya existe (por ejemplo, al aprobarlo). */
+  actualizarPlan(plan: Plan): Promise<void>;
+  /** Planes guardados, del más antiguo al más reciente. */
+  planes(): Promise<Plan[]>;
+  plan(id_plan: string): Promise<Plan | null>;
+
+  /** Las entradas de auditoría no se modifican ni se borran. */
+  registrarAuditoria(entrada: EntradaAuditoria): Promise<void>;
+  /** Auditoría de la más reciente a la más antigua. */
+  auditoria(): Promise<EntradaAuditoria[]>;
 }
