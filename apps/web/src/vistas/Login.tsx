@@ -51,6 +51,11 @@ export function Login() {
       </form>
 
       <p className="login__pie">Datos sintéticos del reto Territorio Previene · Hackatón Territorios Inteligentes 2026</p>
+      <p className="login__pista" aria-hidden>
+        <span style={{ color: "#5b8def" }}>agua</span> que corre · <span style={{ color: "#b8823a" }}>tierra</span> que se desliza · <span style={{ color: "#f2994a" }}>fuego</span> que sube
+        <br />
+        mueve el mouse para remover la corriente · haz clic para dejar caer una gota
+      </p>
     </div>
   );
 }

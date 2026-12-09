@@ -79,7 +79,23 @@
   color: var(--tenue);
 }
 
+.login__pista {
+  position: absolute;
+  right: clamp(24px, 6vw, 96px);
+  bottom: var(--esp-4);
+  z-index: 1;
+  margin: 0;
+  font-size: var(--texto-xs);
+  color: var(--tenue);
+  text-align: right;
+  line-height: 1.6;
+  animation: ui-aparecer 900ms var(--curva) 1.2s backwards;
+}
+
 @media (max-width: 800px) {
+  .login__pista {
+    display: none;
+  }
   .login {
     grid-template-columns: 1fr;
     align-content: center;
