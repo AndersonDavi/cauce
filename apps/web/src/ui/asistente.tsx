@@ -305,7 +305,8 @@ export function PanelAsistente({ nombre = NOMBRE_ASISTENTE, mensajes, pensando, 
                   {escribiendo !== m.id && (m.herramientas?.length || m.fuente) && (
                     <div className="ui-chat__pie">
                       {m.fuente && <InsigniaIA fuente={m.fuente} />}
-                      {m.herramientas?.map((h) => (
+                      {/* El modelo puede llamar la misma herramienta varias veces: se muestra una sola. */}
+                      {m.herramientas?.filter((h, i, todas) => todas.findIndex((x) => x.nombre === h.nombre) === i).map((h) => (
                         <span key={h.nombre} className="ui-chat__herramienta" title={h.resumen}>
                           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
                             <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z" />
