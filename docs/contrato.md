@@ -38,9 +38,10 @@ qué `conjunto` es y cuántos `registros` trae. El plan toma los costos de la ve
 | Modelo | `GET/PUT /modelo/parametros`, `GET /resultados`, `GET /resultados.csv`, `GET /indicadores` | planeación edita |
 | Plan | `POST /planes/simular`, `POST /planes`, `GET /planes`, `GET /planes/:id`, `POST /planes/:id/aprobar` | planeación |
 | Lluvia | `GET /lluvia/estaciones`, `GET /lluvia`, `GET /alertas` | funcionarios |
-| Notificaciones | `POST /notificaciones`, `GET /notificaciones` | planeación envía |
+| Notificaciones | `POST /notificaciones` (crea un borrador), `GET /notificaciones`, `POST /notificaciones/:id/aprobar`, `POST /notificaciones/:id/descartar` | planeación aprueba; nada sale sin aprobación |
+| Ficha para la familia | `POST /fichas` (crea el código de una vivienda), `GET /fichas/:codigo` | crear: planeación y campo; ver: sin login, solo con el código |
 | Campo | `GET /visitas`, `POST /visitas` | campo |
-| IA | `POST /ia/redactar` | planeación y campo |
+| IA | `POST /ia/redactar`, `POST /ia/preguntar` (asistente con herramientas del motor) | redactar: planeación y campo; preguntar: funcionarios |
 | Auditoría | `GET /auditoria` | planeación y admin de datos |
 
 ## Cálculo
