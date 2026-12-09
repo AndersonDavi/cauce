@@ -1,0 +1,290 @@
+/* Área de texto, casillas, vista previa por canal, confirmación en línea, cajón lateral y estado vacío. */
+
+/* Área de texto y casillas */
+.ui-area {
+  height: auto;
+  min-height: 88px;
+  padding: var(--esp-2) var(--esp-3);
+  line-height: 1.45;
+  resize: vertical;
+  font-family: inherit;
+}
+.ui-input:disabled {
+  background: var(--superficie);
+  color: var(--apagado);
+}
+.ui-campo__ayuda {
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+fieldset.ui-casillas {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ui-casillas legend {
+  padding: 0;
+  margin-bottom: var(--esp-1);
+}
+.ui-casillas__opciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+.ui-casilla {
+  position: relative;
+  display: inline-flex;
+}
+.ui-casilla__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ui-casilla__texto {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-pill);
+  background: var(--elevada);
+  color: var(--apagado);
+  font-size: var(--texto-s);
+  font-weight: 600;
+  transition: background var(--rapido) var(--curva), color var(--rapido), border-color var(--rapido);
+}
+.ui-casilla:hover .ui-casilla__texto {
+  background: var(--superficie);
+}
+.ui-casilla__input:checked + .ui-casilla__texto {
+  border-color: var(--tinta);
+  background: var(--tinta);
+  color: var(--sobre-tinta);
+}
+.ui-casilla__input:focus-visible + .ui-casilla__texto {
+  outline: 2px solid var(--tinta);
+  outline-offset: 2px;
+}
+.ui-campo--error .ui-casilla__texto {
+  border-color: var(--senal-alerta);
+}
+
+/* Vista previa por canal */
+.ui-previa {
+  --previa-saliente: #d9fdd3;
+  --previa-saliente-texto: #111b21;
+  --previa-telegram: #e1effb;
+  --previa-sms: var(--relleno-fuerte);
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  margin: 0;
+  min-width: 0;
+}
+[data-tema="oscuro"] .ui-previa {
+  --previa-saliente: #144d37;
+  --previa-saliente-texto: #e9edef;
+  --previa-telegram: #2b5278;
+}
+.ui-previa__canal {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--esp-2);
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--apagado);
+}
+.ui-previa__contador {
+  font-variant-numeric: tabular-nums;
+}
+.ui-previa__contador--excede {
+  color: var(--senal-alerta);
+}
+.ui-previa__pantalla {
+  flex: 1;
+  padding: var(--esp-3);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-m);
+  background: var(--superficie);
+}
+.ui-previa p {
+  margin: 0;
+  font-size: var(--texto-s);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ui-previa__vacio {
+  color: var(--tenue);
+  font-style: italic;
+}
+.ui-previa__burbuja {
+  display: block;
+  width: fit-content;
+  max-width: 94%;
+  padding: 8px 12px;
+  border-radius: 14px 14px 14px 4px;
+  background: var(--previa-sms);
+}
+.ui-previa__burbuja strong {
+  display: block;
+  margin-bottom: 2px;
+}
+.ui-previa--whatsapp .ui-previa__burbuja,
+.ui-previa--telegram .ui-previa__burbuja {
+  margin-left: auto;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--previa-saliente);
+  color: var(--previa-saliente-texto);
+}
+.ui-previa--telegram .ui-previa__burbuja {
+  background: var(--previa-telegram);
+  color: var(--texto);
+}
+.ui-previa__asunto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: var(--esp-2);
+  margin-bottom: var(--esp-2);
+  border-bottom: 1px solid var(--borde);
+  font-weight: 700;
+}
+.ui-previa__asunto span {
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--tenue);
+}
+.ui-previa__guion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-previa__guion li {
+  padding-left: var(--esp-3);
+  border-left: 3px solid var(--borde);
+  font-size: var(--texto-s);
+  line-height: 1.45;
+}
+.ui-previa__guion li:nth-child(2) {
+  border-left-color: var(--tinta);
+}
+
+/* Confirmación en línea */
+.ui-confirmar {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-3);
+  padding: var(--esp-3);
+  border: 1px solid color-mix(in srgb, var(--senal-aviso) 45%, transparent);
+  border-radius: var(--radio-m);
+  background: color-mix(in srgb, var(--senal-aviso) 12%, transparent);
+}
+.ui-confirmar__pregunta {
+  flex: 1 1 260px;
+  margin: 0;
+  font-size: var(--texto-s);
+}
+.ui-confirmar__botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+/* Cajón lateral */
+.ui-cajon {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  justify-content: flex-end;
+}
+.ui-cajon__fondo {
+  position: absolute;
+  inset: 0;
+  background: rgba(9, 9, 11, 0.45);
+  animation: ui-cajon-fondo var(--medio) var(--curva);
+}
+.ui-cajon__panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(480px, 100%);
+  height: 100%;
+  border-left: 1px solid var(--borde);
+  background: var(--fondo);
+  box-shadow: var(--sombra);
+  animation: ui-cajon-entrar var(--medio) var(--curva);
+  outline: none;
+}
+.ui-cajon__cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  padding: var(--esp-3) var(--esp-4);
+  border-bottom: 1px solid var(--separador);
+}
+.ui-cajon__cabecera h2 {
+  margin: 0;
+  font-size: var(--texto-l);
+}
+.ui-cajon__cuerpo {
+  flex: 1;
+  min-height: 0;
+  padding: var(--esp-4);
+  overflow-y: auto;
+}
+@keyframes ui-cajon-entrar {
+  from {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+}
+@keyframes ui-cajon-fondo {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Estado vacío */
+.ui-vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-2);
+  padding: var(--esp-6) var(--esp-4);
+  border: 1px dashed var(--borde);
+  border-radius: var(--radio-l);
+  color: var(--apagado);
+  text-align: center;
+}
+.ui-vacio strong {
+  color: var(--texto);
+  font-size: var(--texto-m);
+}
+.ui-vacio p {
+  max-width: 46ch;
+  margin: 0;
+  font-size: var(--texto-s);
+}
+.ui-vacio__icono {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--relleno-fuerte);
+  color: var(--texto);
+}

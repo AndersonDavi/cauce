@@ -3,11 +3,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ETIQUETA_MEDIDA } from "@cauce/motor";
 import {
+  AreaTexto,
   Avatar,
   Aviso,
   Barra,
   Boton,
   BotonEnlace,
+  BotonConfirmar,
+  Cajon,
+  CampoCasillas,
   CampoFoto,
   CampoTexto,
   Chip,
@@ -24,8 +28,10 @@ import {
   ETIQUETA_AMENAZA,
   ETIQUETA_FACTOR,
   ETIQUETA_NIVEL,
+  EstadoVacio,
   Flujo,
   IconoAmenaza,
+  IconoAvisos,
   IconoCargar,
   IconoLuna,
   IconoMapa,
@@ -54,9 +60,11 @@ import {
   Pasos,
   Selector,
   Tarjeta,
+  VistaPreviaCanal,
   ZonaArchivo,
   type Paso,
 } from "../ui";
+import type { CanalNotificacion } from "@cauce/contrato";
 import "./sistema.css";
 
 function Seccion({ titulo, nombre, children }: { titulo: string; nombre: string; children: ReactNode }) {
@@ -125,6 +133,7 @@ const ICONOS: [string, ReactNode][] = [
   ["IconoMapa", <IconoMapa />],
   ["IconoPublico", <IconoPublico />],
   ["IconoCargar", <IconoCargar />],
+  ["IconoAvisos", <IconoAvisos />],
   ["IconoSistema", <IconoSistema />],
   ["IconoPanel", <IconoPanel />],
   ["IconoPerfil", <IconoPerfil />],
@@ -151,6 +160,10 @@ export function SistemaDiseno() {
   const [errorArchivo, setErrorArchivo] = useState<string | undefined>();
   const [foto, setFoto] = useState<string | null>(FOTO_EJEMPLO);
   const [dialogo, setDialogo] = useState(false);
+  const [canales, setCanales] = useState<CanalNotificacion[]>(["sms", "whatsapp"]);
+  const [mensaje, setMensaje] = useState("Alerta en Puerto Nuevo: lluvia intensa y riesgo de inundación. Aléjese del cauce y suba a un lugar alto. Emergencias: 123.");
+  const [cajon, setCajon] = useState(false);
+  const [aprobado, setAprobado] = useState(false);
 
   return (
     <div className="sd">
@@ -351,6 +364,46 @@ export function SistemaDiseno() {
           La insignia dice de dónde salió un texto: redactado por la IA local (QVAC, en el equipo de la entidad) o por la plantilla de respaldo. Las cifras nunca
           las pone la IA: salen del motor.
         </p>
+      </Seccion>
+
+      <Seccion titulo="Avisos: casillas, texto largo y vista previa" nombre="<CampoCasillas> <AreaTexto> <VistaPreviaCanal>">
+        <div className="sd__formulario">
+          <CampoCasillas<CanalNotificacion>
+            etiqueta="Canales"
+            obligatorio
+            valor={canales}
+            onCambio={setCanales}
+            opciones={(["sms", "whatsapp", "llamada", "telegram", "correo"] as const).map((c) => ({ valor: c, etiqueta: { sms: "SMS", whatsapp: "WhatsApp", llamada: "Llamada", telegram: "Telegram", correo: "Correo" }[c] }))}
+            error={canales.length === 0 ? "Elige al menos un canal." : undefined}
+          />
+          <AreaTexto etiqueta="Mensaje" obligatorio valor={mensaje} onCambio={setMensaje} error={mensaje.trim() ? undefined : "Escribe el mensaje."} ayuda="Cada canal lo muestra de inmediato abajo." />
+        </div>
+        <div className="sd__previas">
+          {(["sms", "whatsapp", "telegram", "correo", "llamada"] as const).map((c) => (
+            <VistaPreviaCanal key={c} canal={c} texto={mensaje} contexto={{ amenaza: "inundacion", zona: "Inundación Puerto Nuevo" }} />
+          ))}
+        </div>
+        <p className="sd__nota">El contador del SMS se pone rojo al pasar los 160 caracteres y dice en cuántos mensajes se partiría. El resto de los canales viste el mismo texto a su manera.</p>
+      </Seccion>
+
+      <Seccion titulo="Confirmación en línea, cajón y estado vacío" nombre="<BotonConfirmar> <Cajon> <EstadoVacio>">
+        <div className="sd__fila sd__fila--arriba">
+          {aprobado ? (
+            <Aviso tipo="ok">Aprobado.</Aviso>
+          ) : (
+            <BotonConfirmar etiqueta="Aprobar y enviar" confirmar="Sí, aprobar y enviar" pregunta="¿Aprobar y enviar a toda la zona por SMS y WhatsApp? Quedará registrado a tu nombre." onConfirmar={() => setAprobado(true)} />
+          )}
+          {aprobado && (
+            <Boton tamano="s" onClick={() => setAprobado(false)}>
+              Repetir
+            </Boton>
+          )}
+          <Boton onClick={() => setCajon(true)}>Abrir cajón</Boton>
+        </div>
+        <Cajon abierto={cajon} titulo="Nuevo aviso" onCerrar={() => setCajon(false)}>
+          <p style={{ margin: 0 }}>El cajón entra desde la derecha (a todo el ancho en el celular). Escape o el fondo lo cierran; el foco queda dentro.</p>
+        </Cajon>
+        <EstadoVacio icono={<IconoAvisos />} titulo="No hay avisos por aprobar" detalle="Cuando la lluvia pase el umbral de una zona, Cauce deja aquí un borrador listo para revisar." />
       </Seccion>
 
       <Seccion titulo="Cifras e indicadores" nombre="<Cifra> <NumeroAnimado>">

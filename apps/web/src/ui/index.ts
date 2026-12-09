@@ -16,3 +16,4 @@ export * from "./graficas-chat";
 export * from "./asistente";
 export * from "./qr";
 export * from "./dialogo";
+export * from "./notificaciones";

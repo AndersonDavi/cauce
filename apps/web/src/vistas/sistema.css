@@ -96,6 +96,11 @@
   gap: var(--esp-3);
   align-items: start;
 }
+.sd__previas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--esp-3);
+}
 .sd__nota {
   margin: 0;
   font-size: var(--texto-xs);
