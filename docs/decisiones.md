@@ -4,6 +4,12 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
 
 ## 2026-12-09
 
+- **La API se hace con NestJS, no con Hono ni Fastify.** Da una estructura conocida (módulos, controladores,
+  servicios, guards) que un equipo público acostumbrado a Spring o .NET puede heredar, y trae OpenAPI casi gratis
+  (`/api/v1/docs`). Corre con `tsx`, sin compilar, como el resto del monorepo; a cambio la inyección de dependencias es
+  siempre explícita (`@Inject`). No se escriben DTO como clases: los tipos siguen saliendo de `@cauce/contrato`.
+- **Almacén con dos implementaciones.** En memoria para desarrollo y tests; Postgres con PostGIS en el compose. Los
+  servicios hablan con una interfaz, así que la base no publica puertos y la demo no depende de ella para arrancar.
 - **Ingreso provisional.** Mientras no exista `POST /auth/login`, el ingreso acepta campos vacíos y guarda la sesión en
   el navegador; solo sirve para diseñar las vistas por rol.
 - **Mapa de calor por bandas de lejos, inmuebles de cerca.** Se probaron hexágonos y se descartaron: no aportaban y
