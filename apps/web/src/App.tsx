@@ -7,6 +7,7 @@ import {
   ETIQUETA_NIVEL,
   Esqueleto,
   IconoAmenaza,
+  IconoAvisos,
   IconoCargar,
   IconoLuna,
   IconoMapa,
@@ -35,6 +36,7 @@ import { Plan } from "./vistas/Plan";
 import { Login } from "./vistas/Login";
 import { SistemaDiseno } from "./vistas/SistemaDiseno";
 import { Cargas } from "./vistas/Cargas";
+import { Avisos } from "./vistas/Avisos";
 import "./vistas/app.css";
 
 type Pestana = "prioridad" | "plan" | "datos";
@@ -45,6 +47,7 @@ const TITULO: Record<Ruta, string> = {
   territorio: "Territorio",
   publico: "Consulta pública",
   cargas: "Cargar datos",
+  avisos: "Avisos",
   sistema: "Design system",
   perfil: "Mi perfil",
 };
@@ -217,6 +220,7 @@ export function App() {
           ...(soloPublico ? [] : [{ id: "territorio", etiqueta: "Territorio", icono: <IconoMapa /> }]),
           { id: "publico", etiqueta: "Consulta pública", corta: "Consulta", icono: <IconoPublico /> },
           ...(soloPublico ? [] : [{ id: "cargas", etiqueta: "Cargar datos", corta: "Cargar", icono: <IconoCargar /> }]),
+          ...(soloPublico ? [] : [{ id: "avisos", etiqueta: "Avisos", icono: <IconoAvisos /> }]),
           { id: "sistema", etiqueta: "Design system", icono: <IconoSistema /> },
         ]}
         pie={
@@ -254,6 +258,8 @@ export function App() {
           <Perfil />
         ) : vista === "cargas" ? (
           <Cargas />
+        ) : vista === "avisos" ? (
+          <Avisos />
         ) : (
           <Territorio publico={vista === "publico"} />
         )}
