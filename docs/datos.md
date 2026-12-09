@@ -5,6 +5,12 @@ inmuebles, hogares y eventos son inventados y no representan ningún mapa oficia
 (EPSG:4326), UTF-8, separador coma. Cualquier dato abierto que se agregue (por ejemplo, el relieve para el mapa 3D) se
 cita aquí.
 
+Fuentes abiertas que usa el mapa (solo como fondo, no entran al cálculo):
+
+- Mapa base y edificios en 3D: OpenFreeMap (datos de OpenStreetMap, esquema OpenMapTiles).
+- Relieve: Terrain Tiles de Mapzen en AWS Open Data (`elevation-tiles-prod`, codificación terrarium).
+- Imágenes de satélite: Esri World Imagery (Esri, Maxar, Earthstar Geographics).
+
 ## Archivos
 
 | Archivo | Filas | Contenido |

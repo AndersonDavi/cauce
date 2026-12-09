@@ -53,6 +53,13 @@ export const IconoLuna = () => (
   </Icono>
 );
 
+export const IconoPanel = () => (
+  <Icono width="18" height="18">
+    <rect x="3" y="4" width="18" height="16" rx="3" />
+    <path d="M9 4v16" />
+  </Icono>
+);
+
 export const IconoSalir = () => (
   <Icono>
     <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4" />

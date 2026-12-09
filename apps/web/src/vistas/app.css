@@ -59,6 +59,14 @@
   display: grid;
   grid-template-columns: minmax(360px, 440px) 1fr;
   min-height: 0;
+  transition: grid-template-columns var(--medio) var(--curva);
+}
+.cuerpo--plegado {
+  grid-template-columns: 0 1fr;
+}
+.cuerpo--plegado .panel {
+  visibility: hidden;
+  overflow: hidden;
 }
 .panel {
   display: flex;
@@ -68,7 +76,17 @@
   background: var(--superficie);
 }
 .panel__pestanas {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
   padding: var(--esp-3) var(--esp-4) 0;
+}
+.panel__pestanas > .ui-segmentado {
+  flex: 1;
+}
+.panel__titulo {
+  flex: 1;
+  font-weight: 700;
 }
 .panel__contenido {
   flex: 1;
@@ -82,6 +100,27 @@
 .mapa {
   position: relative;
   min-height: 0;
+}
+.mapa__controles {
+  position: absolute;
+  top: var(--esp-4);
+  left: var(--esp-4);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+.mapa__controles .ui-segmentado {
+  background: var(--elevada);
+  box-shadow: var(--sombra-suave);
+  border: 1px solid var(--borde);
+}
+.mapa__controles .ui-segmentado__indicador {
+  background: var(--tinta);
+}
+.mapa__controles .ui-segmentado__opcion[aria-pressed="true"] {
+  color: var(--sobre-tinta);
 }
 .mapa__leyendas {
   position: absolute;
@@ -431,7 +470,11 @@
   }
   .cuerpo {
     grid-template-columns: 1fr;
-    grid-template-rows: 45vh 1fr;
+    grid-template-rows: 1fr 45vh;
+  }
+  .cuerpo--plegado {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 0;
   }
   .panel {
     order: 2;

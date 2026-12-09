@@ -6,8 +6,12 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
 
 - **Ingreso provisional.** Mientras no exista `POST /auth/login`, el ingreso acepta campos vacíos y guarda la sesión en
   el navegador; solo sirve para diseñar las vistas por rol.
-- **Mapa de calor de lejos, puntos de cerca.** Desde lejos los 910 puntos saturan y no se leen; un mapa de calor
-  ponderado por puntaje muestra los focos y a partir del zoom 13-14 aparecen los inmuebles.
+- **Hexágonos de lejos, inmuebles de cerca (reemplaza al mapa de calor).** El mapa de calor se veía borroso y no
+  distinguía la amenaza. Ahora los inmuebles se agrupan en hexágonos de ~190 m: color = nivel del puntaje medio y, en
+  3D, altura = riesgo acumulado. La amenaza se lee por el borde y la etiqueta de cada zona. Desde el zoom ~14,3 se ven
+  los inmuebles (en 3D, cajas con su área y sus pisos). La vista pública no muestra hexágonos.
+- **Tres vistas del mapa: plano, 3D y satélite.** El 3D usa relieve real exagerado ×2,2, cielo y los edificios de OSM
+  en gris para dar contexto urbano.
 - **Nombre provisional "Cauce".** Se decide el nombre final más adelante; la marca y el fondo de flujo están en `src/ui`.
 - **El navegador no recibe datos de hogares.** El motor simula pesos, cortes y medidas a partir de los factores A, Vf,
   Vs y E de cada resultado (`aplicarEfecto`, `reponderar`), así que en modo real el front solo necesita

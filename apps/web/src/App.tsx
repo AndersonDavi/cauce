@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  Boton,
   BotonRiel,
   COLOR_AMENAZA,
   COLOR_NIVEL,
@@ -13,6 +14,7 @@ import {
   IconoSistema,
   IconoSol,
   Leyenda,
+  IconoPanel,
   Marca,
   numero,
   RielNavegacion,
@@ -21,7 +23,7 @@ import {
 import { useCauce } from "./estado/cauce";
 import { useRuta, type Ruta } from "./estado/ruta";
 import { MODO } from "./api/cliente";
-import { Mapa } from "./mapa/Mapa";
+import { Mapa, type ModoMapa } from "./mapa/Mapa";
 import { Prioridad } from "./vistas/Prioridad";
 import { Detalle } from "./vistas/Detalle";
 import { Datos } from "./vistas/Datos";
@@ -57,13 +59,24 @@ function Cargando() {
 function Territorio({ publico }: { publico: boolean }) {
   const c = useCauce();
   const [pestana, setPestana] = useState<Pestana>("prioridad");
+  const [modo, setModo] = useState<ModoMapa>(() => (localStorage.getItem("cauce.modoMapa") as ModoMapa | null) ?? "plano");
+  const [abierto, setAbierto] = useState(() => localStorage.getItem("cauce.panel") !== "cerrado");
   const conPlan = !publico && c.vistaMapa === "despues";
 
+  const cambiarModo = (m: ModoMapa) => {
+    localStorage.setItem("cauce.modoMapa", m);
+    setModo(m);
+  };
+  const plegar = (a: boolean) => {
+    localStorage.setItem("cauce.panel", a ? "abierto" : "cerrado");
+    setAbierto(a);
+  };
+
   return (
-    <main className="cuerpo">
-      <section className="panel" aria-label="Panel">
-        {!publico && (
-          <div className="panel__pestanas">
+    <main className={abierto ? "cuerpo" : "cuerpo cuerpo--plegado"}>
+      <section className="panel" aria-label="Panel" aria-hidden={!abierto} inert={!abierto}>
+        <div className="panel__pestanas">
+          {!publico ? (
             <Segmentado<Pestana>
               lleno
               etiqueta="Sección"
@@ -75,8 +88,13 @@ function Territorio({ publico }: { publico: boolean }) {
                 { valor: "datos", etiqueta: "Datos" },
               ]}
             />
-          </div>
-        )}
+          ) : (
+            <span className="panel__titulo">Riesgo por zona</span>
+          )}
+          <Boton variante="fantasma" tamano="s" onClick={() => plegar(false)} aria-label="Ocultar el panel" title="Ocultar el panel">
+            <IconoPanel />
+          </Boton>
+        </div>
         {c.error ? (
           <p className="vacio">No se pudieron cargar los datos: {c.error}</p>
         ) : !c.datos ? (
@@ -98,16 +116,35 @@ function Territorio({ publico }: { publico: boolean }) {
             seleccion={c.seleccion}
             onSeleccion={c.seleccionar}
             tema={c.tema}
+            modo={modo}
+            cortes={c.parametros.cortes}
             encuadre={c.filtros.id_zona || null}
             soloZonas={publico}
           />
         ) : (
           <Esqueleto ancho="100%" alto="100%" style={{ borderRadius: 0 }} />
         )}
+        <div className="mapa__controles">
+          {!abierto && (
+            <Boton variante="secundario" tamano="s" onClick={() => plegar(true)}>
+              <IconoPanel /> {publico ? "Zonas" : "Filtros y lista"}
+            </Boton>
+          )}
+          <Segmentado<ModoMapa>
+            etiqueta="Vista del mapa"
+            valor={modo}
+            onCambio={cambiarModo}
+            opciones={[
+              { valor: "plano", etiqueta: "Plano" },
+              { valor: "3d", etiqueta: "3D" },
+              { valor: "satelite", etiqueta: "Satélite" },
+            ]}
+          />
+        </div>
         <div className="mapa__leyendas">
-          {!publico && <Leyenda titulo="Riesgo" filas={(["critico", "alto", "medio", "bajo"] as const).map((n) => ({ color: COLOR_NIVEL[n], etiqueta: ETIQUETA_NIVEL[n] }))} />}
+          {!publico && <Leyenda titulo="Riesgo (hexágonos e inmuebles)" filas={(["critico", "alto", "medio", "bajo"] as const).map((n) => ({ color: COLOR_NIVEL[n], etiqueta: ETIQUETA_NIVEL[n] }))} />}
           <Leyenda
-            titulo="Amenaza"
+            titulo="Amenaza (borde de la zona)"
             filas={[
               { color: COLOR_AMENAZA.inundacion, etiqueta: "Inundación", forma: "area" },
               { color: COLOR_AMENAZA.deslizamiento, etiqueta: "Deslizamiento", forma: "area" },
