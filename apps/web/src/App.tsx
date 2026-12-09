@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Boton,
   BotonRiel,
@@ -70,6 +70,8 @@ function Territorio({ publico }: { publico: boolean }) {
   const [abierto, setAbierto] = useState(() => localStorage.getItem("cauce.panel") !== "cerrado");
   const [animar, setAnimar] = useState(() => localStorage.getItem("cauce.animar") !== "no");
   const conPlan = !publico && c.vistaMapa === "despues";
+  const { localidad, barrio, id_zona } = c.filtros;
+  const seleccionZona = useMemo(() => ({ localidad, barrio, id_zona }), [localidad, barrio, id_zona]);
 
   const cambiarModo = (m: ModoMapa) => {
     localStorage.setItem("cauce.modoMapa", m);
@@ -129,6 +131,7 @@ function Territorio({ publico }: { publico: boolean }) {
             tema={c.tema}
             modo={modo}
             animar={animar}
+            seleccionZona={seleccionZona}
             encuadre={c.filtros.id_zona || null}
             soloZonas={publico}
           />
