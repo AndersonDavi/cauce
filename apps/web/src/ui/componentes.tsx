@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import type { NivelRiesgo } from "@cauce/contrato";
 import { COLOR_NIVEL, ETIQUETA_NIVEL } from "./colores";
@@ -12,6 +12,8 @@ export interface BotonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   tamano?: "m" | "s";
   /** Ocupa todo el ancho (formularios). */
   bloque?: boolean;
+  /** React 19 pasa `ref` como una propiedad más; sirve para devolver el foco a un botón. */
+  ref?: Ref<HTMLButtonElement>;
 }
 
 export function Boton({ variante = "secundario", tamano = "m", bloque, className, type = "button", ...resto }: BotonProps) {
@@ -525,6 +527,81 @@ export function CampoTexto({ etiqueta, valor, onCambio, tipo = "text", obligator
       />
       {error && <span className="ui-campo__error">{error}</span>}
     </label>
+  );
+}
+
+// ---------- Área de texto ----------
+
+/** Como CampoTexto pero de varias líneas. `ayuda` va debajo (un contador, una nota) y deja paso al error. */
+export function AreaTexto({ etiqueta, valor, onCambio, filas = 4, obligatorio, error, placeholder, ayuda, id, disabled }: {
+  etiqueta: string;
+  valor: string;
+  onCambio: (v: string) => void;
+  filas?: number;
+  obligatorio?: boolean;
+  error?: string;
+  placeholder?: string;
+  ayuda?: ReactNode;
+  id?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <label className={clases("ui-campo", error && "ui-campo--error")}>
+      <span className="ui-campo__etiqueta">
+        {etiqueta}
+        {obligatorio && <span className="ui-campo__obligatorio"> *</span>}
+      </span>
+      <textarea
+        disabled={disabled}
+        id={id}
+        className="ui-input ui-area"
+        rows={filas}
+        value={valor}
+        placeholder={placeholder}
+        onChange={(e) => onCambio(e.target.value)}
+        aria-invalid={!!error}
+        aria-required={obligatorio}
+      />
+      {ayuda && <span className="ui-campo__ayuda">{ayuda}</span>}
+      {error && <span className="ui-campo__error">{error}</span>}
+    </label>
+  );
+}
+
+// ---------- Casillas (varias opciones a la vez) ----------
+
+/** Opciones que se prenden y apagan, como etiquetas. Para elegir uno o más (canales, días…). */
+export function CampoCasillas<T extends string>({ etiqueta, opciones, valor, onCambio, obligatorio, error }: {
+  etiqueta: string;
+  opciones: { valor: T; etiqueta: ReactNode }[];
+  valor: T[];
+  onCambio: (v: T[]) => void;
+  obligatorio?: boolean;
+  error?: string;
+}) {
+  return (
+    <fieldset className={clases("ui-campo", "ui-casillas", error && "ui-campo--error")}>
+      <legend className="ui-campo__etiqueta">
+        {etiqueta}
+        {obligatorio && <span className="ui-campo__obligatorio"> *</span>}
+      </legend>
+      <div className="ui-casillas__opciones">
+        {opciones.map((o) => (
+          <label key={o.valor} className="ui-casilla">
+            <input
+              type="checkbox"
+              className="ui-casilla__input"
+              checked={valor.includes(o.valor)}
+              onChange={(e) => onCambio(e.target.checked ? [...valor, o.valor] : valor.filter((v) => v !== o.valor))}
+              aria-invalid={!!error}
+              aria-required={obligatorio}
+            />
+            <span className="ui-casilla__texto">{o.etiqueta}</span>
+          </label>
+        ))}
+      </div>
+      {error && <span className="ui-campo__error">{error}</span>}
+    </fieldset>
   );
 }
 

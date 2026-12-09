@@ -9,3 +9,4 @@ export * from "./navegacion";
 export * from "./flujo";
 export * from "./amenazas";
 export * from "./usuario";
+export * from "./notificaciones";
