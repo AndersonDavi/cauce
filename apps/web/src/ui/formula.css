@@ -1,0 +1,48 @@
+/* Fórmula en bloque (ver formula.tsx) */
+.ui-formula {
+  margin: 10px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-m);
+  background: var(--elevada);
+  overflow-x: auto;
+}
+.ui-formula__linea {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: "Cambria Math", "STIX Two Math", Georgia, serif;
+  font-size: 1.2em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.ui-formula__var {
+  font-style: italic;
+}
+.ui-formula__var sub {
+  font-size: 0.65em;
+  font-style: normal;
+}
+.ui-formula__igual {
+  padding: 0 4px;
+}
+.ui-formula__fraccion {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ui-formula__fraccion > span:first-child {
+  padding: 0 4px 2px;
+  border-bottom: 1px solid currentColor;
+}
+.ui-formula__fraccion > span:last-child {
+  padding: 2px 4px 0;
+}
+.ui-formula figcaption {
+  margin-top: 6px;
+  text-align: center;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}

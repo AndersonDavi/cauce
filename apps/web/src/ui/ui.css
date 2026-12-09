@@ -1409,36 +1409,6 @@ button.ui-insignia-ia:hover {
 .ui-chat__accion:hover {
   background: var(--relleno);
 }
-.ui-chat__puntos {
-  display: inline-flex;
-  gap: 5px;
-  padding: 14px 16px;
-}
-.ui-chat__puntos i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--apagado);
-  animation: ui-chat-punto 1.2s infinite;
-}
-.ui-chat__puntos i:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.ui-chat__puntos i:nth-child(3) {
-  animation-delay: 0.3s;
-}
-@keyframes ui-chat-punto {
-  0%,
-  60%,
-  100% {
-    opacity: 0.35;
-    transform: translateY(0);
-  }
-  30% {
-    opacity: 1;
-    transform: translateY(-3px);
-  }
-}
 /* Celular: el botón va sobre la barra inferior y el panel ocupa el ancho, como una hoja. */
 @media (max-width: 900px) {
   .ui-asistente__boton {
@@ -1463,8 +1433,7 @@ button.ui-insignia-ia:hover {
 }
 @media (prefers-reduced-motion: reduce) {
   .ui-asistente,
-  .ui-asistente__globo,
-  .ui-chat__puntos i {
+  .ui-asistente__globo {
     animation: none;
   }
 }

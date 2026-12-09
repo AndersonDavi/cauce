@@ -37,6 +37,10 @@ import {
   Leyenda,
   Marca,
   Mascota,
+  PensandoIA,
+  EntradaMensaje,
+  TextoEnVivo,
+  Formula,
   MenuUsuario,
   millones,
   numero,
@@ -134,6 +138,7 @@ export function SistemaDiseno() {
   const [errores, setErrores] = useState(false);
   const [presupuesto, setPresupuesto] = useState(10_000_000_000);
   const [cifra, setCifra] = useState(59);
+  const [demoChat, setDemoChat] = useState(0);
   const [conjunto, setConjunto] = useState("inmuebles");
   const [amenaza, setAmenaza] = useState("");
   const [barrio, setBarrio] = useState("");
@@ -420,6 +425,32 @@ export function SistemaDiseno() {
           Carita en pixel art de un solo color (hereda el color del texto). Reposo :) parpadea. Pensando :| mira de lado mientras se arma la respuesta.
           Hablando alterna :) y :O mientras aparece el texto. Alerta :O tiembla cuando hay una alerta de lluvia. Triste :( para errores y travieso ;P para
           respuestas ligeras.
+        </p>
+      </Seccion>
+
+      <Seccion titulo="Animaciones del chat" nombre="<PensandoIA> <EntradaMensaje> <TextoEnVivo>">
+        <div className="sd__fila sd__fila--ancha">
+          <PensandoIA etiqueta="Pensando…" />
+          <PensandoIA tamano={28} />
+          <Boton tamano="s" onClick={() => setDemoChat((x) => x + 1)}>
+            Repetir mensaje
+          </Boton>
+        </div>
+        <div key={demoChat} className="ui-chat__fila">
+          <EntradaMensaje>
+            <div className="ui-chat__burbuja">
+              <TextoEnVivo
+                texto="Los 109 inmuebles críticos bajan de nivel si se ejecuta el plan. Empieza por Villa Paraíso: reubicar y mitigar con obra es lo que más baja el riesgo."
+                pintar={(visible) => <p>{visible}</p>}
+              />
+            </div>
+          </EntradaMensaje>
+        </div>
+        <Formula texto="R = 100 × A × (wf·Vf + ws·Vs) × E" leyenda="Puntaje de riesgo de un inmueble" />
+        <p className="sd__nota">
+          Portadas del chat de Cashew. Pensando: estrella que respira y gira con 3 puntos orbitando y la etiqueta con brillo. Entrada: cada mensaje nuevo aparece
+          subiendo y creciendo un poco. Texto en vivo: se escribe de a poco aunque llegue de golpe (mínimo 90 caracteres por segundo, nunca más de 1,2 s
+          atrás). El hook useSeguirFinal baja el chat mientras se escribe, salvo que la persona haya subido a leer.
         </p>
       </Seccion>
 

@@ -5,6 +5,7 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Mascota, type EstadoMascota } from "./mascota";
 import { InsigniaIA } from "./componentes";
+import { EntradaMensaje, PensandoIA, TextoEnVivo, useSeguirFinal } from "./animaciones-chat";
 
 export interface MensajeChat {
   id: string;
@@ -54,21 +55,6 @@ function Texto({ texto }: { texto: string }) {
   return <>{bloques}</>;
 }
 
-/** Muestra el texto de a poco, como si se escribiera; avisa cuando termina. */
-function TextoQueAparece({ texto, onFin }: { texto: string; onFin: () => void }) {
-  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const [n, setN] = useState(quieto ? texto.length : 0);
-  useEffect(() => {
-    if (n >= texto.length) {
-      onFin();
-      return;
-    }
-    const t = setTimeout(() => setN((x) => Math.min(texto.length, x + 6)), 16);
-    return () => clearTimeout(t);
-  }, [n, texto, onFin]);
-  return <Texto texto={texto.slice(0, n)} />;
-}
-
 export function BotonAsistente({ abierto, onClick, estado, aviso }: { abierto: boolean; onClick: () => void; estado: EstadoMascota; aviso?: string }) {
   return (
     <button type="button" className="ui-asistente__boton" aria-expanded={abierto} aria-label={abierto ? "Cerrar el asistente" : "Abrir el asistente de Cauce"} onClick={onClick}>
@@ -97,13 +83,18 @@ export function PanelAsistente({ nombre, mensajes, pensando, sugerencias, fuente
   const scroll = useRef<HTMLDivElement>(null);
   const ultimo = mensajes[mensajes.length - 1];
 
+  // El chat baja solo mientras se escribe, salvo que la persona haya subido a leer (animaciones del chat de Cashew).
+  const { alCrecer, volverAlFinal } = useSeguirFinal(scroll);
+  // Los mensajes que ya estaban al abrir el panel no vuelven a entrar con animación.
+  const previos = useRef(new Set(mensajes.map((m) => m.id)));
+
   // La última respuesta aparece de a poco (la mascota "habla" mientras tanto).
   useEffect(() => {
-    if (ultimo?.de === "asistente" && !ultimo.error) setEscribiendo(ultimo.id);
+    if (ultimo?.de === "asistente" && !ultimo.error && !previos.current.has(ultimo.id)) setEscribiendo(ultimo.id);
   }, [ultimo?.id, ultimo?.de, ultimo?.error]);
   useEffect(() => {
-    scroll.current?.scrollTo({ top: scroll.current.scrollHeight, behavior: "smooth" });
-  });
+    alCrecer();
+  }, [mensajes.length, pensando, alCrecer]);
   useEffect(() => caja.current?.focus(), []);
 
   const estado: EstadoMascota = pensando ? "pensando" : escribiendo ? "hablando" : alerta ? "alerta" : "reposo";
@@ -112,6 +103,7 @@ export function PanelAsistente({ nombre, mensajes, pensando, sugerencias, fuente
     if (!limpio || pensando) return;
     onEnviar(limpio);
     setBorrador("");
+    volverAlFinal();
   };
   const tecla = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -153,15 +145,26 @@ export function PanelAsistente({ nombre, mensajes, pensando, sugerencias, fuente
         )}
 
         <div className="ui-asistente__log" role="log" aria-live="polite">
-          {mensajes.map((m) =>
-            m.de === "usuario" ? (
-              <div key={m.id} className="ui-chat__fila ui-chat__fila--usuario">
+          {mensajes.map((m) => {
+            const fila =
+              m.de === "usuario" ? (
+              <div className="ui-chat__fila ui-chat__fila--usuario">
                 <div className="ui-chat__burbuja ui-chat__burbuja--usuario">{m.texto}</div>
               </div>
             ) : (
-              <div key={m.id} className="ui-chat__fila">
+              <div className="ui-chat__fila">
                 <div className={`ui-chat__burbuja${m.error ? " ui-chat__burbuja--error" : ""}`}>
-                  {escribiendo === m.id ? <TextoQueAparece texto={m.texto} onFin={() => setEscribiendo(null)} /> : <Texto texto={m.texto} />}
+                  {escribiendo === m.id ? (
+                    <TextoEnVivo
+                      texto={m.texto}
+                      // Una negrita a medio escribir se cierra para que no se vean los "**".
+                      pintar={(visible) => <Texto texto={(visible.match(/\*\*/g)?.length ?? 0) % 2 ? `${visible}**` : visible} />}
+                      alCrecer={alCrecer}
+                      alTerminar={() => setEscribiendo(null)}
+                    />
+                  ) : (
+                    <Texto texto={m.texto} />
+                  )}
                   {escribiendo !== m.id && (m.herramientas?.length || m.fuente) && (
                     <div className="ui-chat__pie">
                       {m.fuente && <InsigniaIA fuente={m.fuente} />}
@@ -189,15 +192,18 @@ export function PanelAsistente({ nombre, mensajes, pensando, sugerencias, fuente
                   </div>
                 )}
               </div>
-            ),
-          )}
+            );
+            return previos.current.has(m.id) ? (
+              <div key={m.id}>{fila}</div>
+            ) : (
+              <EntradaMensaje key={m.id} deUsuario={m.de === "usuario"}>
+                {fila}
+              </EntradaMensaje>
+            );
+          })}
           {pensando && (
             <div className="ui-chat__fila">
-              <div className="ui-chat__burbuja ui-chat__puntos" aria-label="Escribiendo">
-                <i />
-                <i />
-                <i />
-              </div>
+              <PensandoIA etiqueta="Pensando…" tamano={28} />
             </div>
           )}
         </div>
