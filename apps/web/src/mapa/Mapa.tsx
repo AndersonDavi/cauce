@@ -52,7 +52,33 @@ export interface MapaProps {
   soloZonas: boolean;
   /** En 3D: agua que sube, tierra que se desliza y llamas. */
   animar: boolean;
+  /** Qué capas se ven; los inmuebles siempre. */
+  capas: CapasMapa;
 }
+
+/** Capas que se pueden ocultar. Relieve: color según la altura del terreno y sombras marcadas, para ver laderas. */
+export interface CapasMapa {
+  zonas: boolean;
+  calor: boolean;
+  cauces: boolean;
+  nombres: boolean;
+  relieve: boolean;
+  /** Edificios del mapa base (en 3D, con volumen). */
+  edificios: boolean;
+}
+export const TODAS_LAS_CAPAS: CapasMapa = { zonas: true, calor: true, cauces: true, nombres: true, relieve: true, edificios: true };
+/** Al entrar: todo menos el relieve y los edificios, que tapan los inmuebles (se prenden desde "Capas"). */
+export const CAPAS_POR_DEFECTO: CapasMapa = { ...TODAS_LAS_CAPAS, relieve: false, edificios: false };
+
+/** Colores de la altura (m sobre el nivel del mar): de la orilla baja a los cerros del suroccidente. */
+export const ALTURAS: { m: number; color: string }[] = [
+  { m: 0, color: "#2b7a8c" },
+  { m: 10, color: "#5fa56b" },
+  { m: 30, color: "#b9c35b" },
+  { m: 60, color: "#e2a84a" },
+  { m: 100, color: "#c0652e" },
+  { m: 150, color: "#7a3a22" },
+];
 
 const colorPorTipo = (): ExpressionSpecification => ["match", ["get", "tipo_amenaza"], "inundacion", COLOR_AMENAZA.inundacion, "deslizamiento", COLOR_AMENAZA.deslizamiento, COLOR_AMENAZA.incendio_forestal];
 const colorPorNivel = (): ExpressionSpecification => ["match", ["get", "nivel"], "critico", COLOR_NIVEL.critico, "alto", COLOR_NIVEL.alto, "medio", COLOR_NIVEL.medio, COLOR_NIVEL.bajo];
@@ -131,6 +157,17 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
   m.addLayer(
     { id: "sombras", type: "hillshade", source: "relieve", paint: { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": oscuro ? "#000000" : "#5a5550", "hillshade-highlight-color": oscuro ? "#2a2a2e" : "#ffffff", "hillshade-accent-color": oscuro ? "#000000" : "#8a847d" } },
     antesDeEdificios,
+  );
+  // Altura del terreno en color, debajo de las sombras (se enciende con "Relieve").
+  m.addLayer(
+    {
+      id: "altura",
+      type: "color-relief",
+      source: "relieve",
+      layout: { visibility: "none" },
+      paint: { "color-relief-opacity": 0.55, "color-relief-color": ["interpolate", ["linear"], ["elevation"], ...ALTURAS.flatMap((a) => [a.m, a.color])] as ExpressionSpecification },
+    },
+    "sombras",
   );
   if (m.getSource("openmaptiles")) {
     m.addLayer({
@@ -275,13 +312,18 @@ function aplicarModo(m: MapaML, p: MapaProps, base: Map<string, string>, animar:
     const tipo = m.getLayer(id)?.type;
     let v = vis;
     if (sat && tipo !== "symbol") v = "none";
-    if (id === "building" && tres) v = "none";
+    if (id === "building" && (tres || !p.capas.edificios)) v = "none";
     m.setLayoutProperty(id, "visibility", v);
   }
   ver("satelite", sat);
-  ver("sombras", !sat);
-  ver("edificios-3d", tres);
-  ver("calor", !p.soloZonas);
+  ver("sombras", !sat || p.capas.relieve);
+  ver("altura", p.capas.relieve);
+  if (m.getLayer("sombras")) m.setPaintProperty("sombras", "hillshade-exaggeration", p.capas.relieve ? 0.85 : 0.35);
+  for (const id of ["zona-media", "zona-alta", "zona-borde"]) ver(id, p.capas.zonas);
+  ver("cauce", p.capas.cauces);
+  ver("zona-etiqueta", p.capas.nombres);
+  ver("edificios-3d", tres && p.capas.edificios);
+  ver("calor", !p.soloZonas && p.capas.calor);
   ver("inmuebles", !tres && !p.soloZonas);
   ver("inmuebles-3d", tres && !p.soloZonas);
   ver("inmueble-foco", !p.soloZonas);
@@ -359,7 +401,10 @@ export function Mapa(props: MapaProps) {
     // Créditos arriba, bajo el zoom: abajo a la derecha quedaban detrás del botón del asistente.
     m.addControl(new maplibregl.AttributionControl({ compact: true }), "top-right");
     // Créditos plegados en el botón "i": MapLibre los abre al cargar y tapan las leyendas en mapas angostos.
-    m.once("load", () => m.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"));
+    // MapLibre los vuelve a abrir cuando llegan las atribuciones de las fuentes: se pliegan al cargar y al quedar quieto.
+    const plegarCreditos = () => m.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+    m.once("load", plegarCreditos);
+    m.once("idle", plegarCreditos);
     m.on("style.load", () => {
       montarCapas(m, ultimas.current, ultimosDatos.current, capasBase.current, ultimasAmenazas.current, ultimoContorno.current);
       aplicarModo(m, ultimas.current, capasBase.current, false);
@@ -412,7 +457,7 @@ export function Mapa(props: MapaProps) {
     const m = mapa.current;
     if (m) aplicarModo(m, props, capasBase.current, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.modo, props.soloZonas, props.animar]);
+  }, [props.modo, props.soloZonas, props.animar, props.capas]);
 
   // Simular amenazas: bucle solo en 3D, activado y con la cámara cerca (de lejos no se ven).
   useEffect(() => {
