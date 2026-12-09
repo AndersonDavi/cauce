@@ -1176,8 +1176,8 @@ button.ui-insignia-ia:hover {
 .ui-asistente__boton {
   position: fixed;
   /* En la esquina: los créditos del mapa ("i") están arriba, bajo el zoom. */
-  right: 20px;
-  bottom: 20px;
+  right: 10px;
+  bottom: 10px;
   z-index: 60;
   display: grid;
   place-items: center;
