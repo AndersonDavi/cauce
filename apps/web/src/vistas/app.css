@@ -1346,6 +1346,22 @@
   font-size: var(--texto-s);
   font-weight: 700;
 }
+/* Título de la ruta entre las flechas de día anterior y siguiente. */
+.mapa__ruta-cabeza {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.mapa__ruta-cabeza .mapa__ruta-titulo {
+  flex: 1;
+  min-width: 0;
+}
+.mapa__ruta-flecha {
+  min-width: 28px;
+  padding: 0 6px;
+  font-size: 18px;
+  line-height: 1;
+}
 .mapa__ruta-nota {
   font-size: var(--texto-xs);
   font-weight: 400;
@@ -1382,5 +1398,23 @@
   .mapa__ruta-acciones {
     flex-wrap: nowrap;
     margin-top: 2px;
+  }
+}
+
+/* Celular: «Filtros y lista» y «Capas» quedan como botones de ícono para que los controles del mapa quepan en una
+   fila (si no, el de la lista se bajaba solo a otra fila, junto al asistente). El texto sigue para los lectores. */
+@media (max-width: 900px) {
+  .mapa__controles .mapa__texto-control {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .mapa__controles .ui-boton--s:has(.mapa__texto-control) {
+    width: 48px;
+    padding: 0;
+    justify-content: center;
   }
 }

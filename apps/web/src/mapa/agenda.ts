@@ -14,6 +14,16 @@ export interface PuntoAgenda {
   orden: number | null;
   atrasada: boolean;
   funcionario: string;
+  /** Día de la ruta en que va (AAAA-MM-DD). Las atrasadas van en la de hoy. */
+  dia: string;
+}
+
+/** Título de la ruta de un día: "Ruta de hoy", "Ruta de mañana" o "Ruta del domingo 13 de dic.". */
+export function tituloRuta(dia: string): string {
+  if (dia === hoyLocal()) return "Ruta de hoy";
+  if (dia === hoyLocal(1)) return "Ruta de mañana";
+  const f = new Date(`${dia}T12:00:00`);
+  return `Ruta del ${f.toLocaleDateString("es-CO", { weekday: "long" })} ${f.getDate()} de ${f.toLocaleDateString("es-CO", { month: "short" })}`;
 }
 
 /** Google Maps abre hasta 9 paradas más el destino desde el celular. */
@@ -43,8 +53,12 @@ export function enlaceRuta(ruta: PuntoAgenda[]): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${destino.lat},${destino.lon}${intermedias ? `&waypoints=${encodeURIComponent(intermedias)}` : ""}&travelmode=driving`;
 }
 
-/** Visitas pendientes de la agenda con su lugar, y la ruta de hoy ya ordenada. Se vuelve a leer al volver a la pestaña o al cambiar de pantalla. */
-export function useAgendaMapa(activa: boolean, funcionario: string | null, inmueblePorId: Map<string, Inmueble>, puesto: (id: string) => number) {
+/**
+ * Visitas pendientes de la agenda con su lugar, los días que tienen visitas y la ruta del día elegido, ya ordenada. Sin
+ * día elegido (o si ese día ya no tiene visitas) es el primero con visitas: hoy, o el próximo si hoy no hay. Se vuelve
+ * a leer al volver a la pestaña o al cambiar de pantalla.
+ */
+export function useAgendaMapa(activa: boolean, funcionario: string | null, inmueblePorId: Map<string, Inmueble>, puesto: (id: string) => number, diaElegido: string | null) {
   const [agenda, setAgenda] = useState<VisitaProgramada[]>([]);
   useEffect(() => {
     if (!activa) return;
@@ -64,11 +78,12 @@ export function useAgendaMapa(activa: boolean, funcionario: string | null, inmue
     for (const p of agenda) {
       const inm = inmueblePorId.get(p.id_inmueble);
       if (p.id_visita || !inm) continue;
-      puntos.push({ id_inmueble: p.id_inmueble, lat: inm.latitud, lon: inm.longitud, orden: null, atrasada: p.fecha < hoy, funcionario: p.funcionario });
+      puntos.push({ id_inmueble: p.id_inmueble, lat: inm.latitud, lon: inm.longitud, orden: null, atrasada: p.fecha < hoy, funcionario: p.funcionario, dia: p.fecha < hoy ? hoy : p.fecha });
     }
-    const deHoy = new Set(agenda.filter((p) => !p.id_visita && p.fecha <= hoy).map((p) => p.id_inmueble));
-    const ruta = ordenarRuta(puntos.filter((p) => deHoy.has(p.id_inmueble)), puesto);
-    const otros = puntos.filter((p) => !deHoy.has(p.id_inmueble));
-    return { ruta, otros, todos: [...ruta, ...otros] };
-  }, [agenda, inmueblePorId, puesto]);
+    const dias = [...new Set(puntos.map((p) => p.dia))].sort();
+    const dia = diaElegido && dias.includes(diaElegido) ? diaElegido : (dias[0] ?? null);
+    const ruta = ordenarRuta(puntos.filter((p) => p.dia === dia), puesto);
+    const otros = puntos.filter((p) => p.dia !== dia);
+    return { dias, dia, ruta, otros, todos: [...ruta, ...otros] };
+  }, [agenda, inmueblePorId, puesto, diaElegido]);
 }
