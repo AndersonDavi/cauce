@@ -168,7 +168,9 @@ function Territorio({ publico }: { publico: boolean }) {
             zonas={c.datos?.zonas ?? c.publico!.zonas}
             inmuebles={c.datos?.inmuebles ?? []}
             resultadoPorId={conPlan ? c.despuesPorId : c.resultadoPorId}
-            visibles={c.visibles}
+            // Con una intervención del plan abierta, solo sus inmuebles se ven con fuerza; el resto queda tenue.
+            visibles={!publico && c.intervencion ? c.intervencion : c.visibles}
+            enfoque={publico ? null : c.intervencion}
             zonasVisibles={publico ? null : c.zonasVisibles}
             seleccion={c.seleccion}
             onSeleccion={c.seleccionar}
