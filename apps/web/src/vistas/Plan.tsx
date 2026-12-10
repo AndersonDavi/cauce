@@ -2,9 +2,39 @@
 
 import { useMemo, useState } from "react";
 import { ETIQUETA_MEDIDA } from "@cauce/motor";
+import type { PlanZona } from "@cauce/contrato";
 import { Boton, Chip, COLOR_MEDIDA, COLOR_NIVEL, Deslizador, millones, numero, NumeroAnimado, porcentaje, Segmentado } from "../ui";
 import { FILTROS_VACIOS, useCauce, type VistaMapa } from "../estado/cauce";
 import { planHtml } from "../api/planDocumento";
+
+/** Mitigar o reubicar: la medida elegida frente a la otra opción, con costo y críticos que bajan (bonus del reto). */
+function Comparacion({ z }: { z: PlanZona }) {
+  const alt = z.alternativa!;
+  const opciones = [
+    { medida: z.medida, costo: z.costo_cop, bajan: z.criticos_antes - z.criticos_despues, elegida: true },
+    { medida: alt.medida, costo: alt.costo_cop, bajan: z.criticos_antes - alt.criticos_despues, elegida: false },
+  ];
+  return (
+    <div className="plan__comparar">
+      <span className="plan__comparar-titulo">¿Mitigar o reubicar?</span>
+      <div className="plan__comparar-opciones">
+        {opciones.map((o) => (
+          <div key={o.medida} className={o.elegida ? "plan__opcion plan__opcion--elegida" : "plan__opcion"}>
+            <span className="plan__opcion-nombre">
+              {ETIQUETA_MEDIDA[o.medida]}
+              {o.elegida && <Chip color={COLOR_MEDIDA[o.medida]}>Elegida</Chip>}
+            </span>
+            <strong>{millones(o.costo)}</strong>
+            <span className="plan__tenue">
+              {z.criticos_antes ? `baja ${numero(o.bajan)} de ${numero(z.criticos_antes)} crítico${z.criticos_antes === 1 ? "" : "s"}` : "sin críticos en el grupo"}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="plan__regla">{alt.conclusion}</p>
+    </div>
+  );
+}
 
 export function Plan() {
   const c = useCauce();
@@ -59,6 +89,7 @@ export function Plan() {
           <div className="plan__grupo-abierto ui-aparecer">
             <p>{z.justificacion}</p>
             <p className="plan__regla">{z.regla}</p>
+            {z.alternativa && <Comparacion z={z} />}
             <Boton
               tamano="s"
               onClick={() => {

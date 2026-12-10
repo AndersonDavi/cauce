@@ -34,6 +34,19 @@ export interface PlanZona {
   criticos_antes: number;
   criticos_despues: number;
   dentro_presupuesto: boolean;
+  /**
+   * Comparación mitigar vs. reubicar: la otra opción para los mismos inmuebles (reubicar si se eligió mitigar, mitigar
+   * con obra si se eligió reubicar), con su costo y su efecto. Solo en grupos de mitigar o reubicar.
+   */
+  alternativa?: AlternativaMedida;
+}
+
+export interface AlternativaMedida {
+  medida: Medida;
+  costo_cop: number;
+  criticos_despues: number;
+  /** Por qué se queda la medida elegida y no esta. */
+  conclusion: string;
 }
 
 export interface MetaReduccion {
