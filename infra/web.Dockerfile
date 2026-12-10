@@ -18,6 +18,9 @@ COPY data/sample data/sample
 # real: el front llama a /api/v1. mock: datos de ejemplo, sin API.
 ARG VITE_API=real
 ENV VITE_API=$VITE_API
+# Número de WhatsApp para suscribirse a las alertas desde la consulta pública (vacío: sin el botón).
+ARG VITE_WHATSAPP_ALERTAS=
+ENV VITE_WHATSAPP_ALERTAS=$VITE_WHATSAPP_ALERTAS
 RUN npm run build -w @cauce/web
 
 FROM nginx:alpine

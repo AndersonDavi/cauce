@@ -7,6 +7,7 @@ import { useCauce } from "../estado/cauce";
 import { resumenPublico, tramoZona } from "../api/publico";
 import { inmueblesVigentesMock, MODO } from "../api/cliente";
 import { CONTACTOS, MENSAJE_SIN_PUNTO_ENCUENTRO, QUE_HACER, SI_PASA } from "../ficha/contenido";
+import { MiZona } from "../publico/MiZona";
 
 /** Resumen por zona de la consulta pública: con la API llega agregado (GET /publico/zonas); con los datos de ejemplo se
  * arma aquí con la misma forma (con los inmuebles completos del mock, porque cuenta personas). Lo usan la lista y el
@@ -26,6 +27,7 @@ export function Publico() {
 
   return (
     <div className="publico ui-aparecer">
+      <MiZona />
       <p className="publico__nota">Vista de consulta pública: el riesgo se muestra agregado por zona. No incluye inmuebles ni datos de las familias.</p>
       <ul className="publico__zonas">
         {zonas.map((z) => {
