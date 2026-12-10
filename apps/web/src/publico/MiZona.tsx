@@ -3,7 +3,8 @@
 // alertas. La dirección se ubica en el navegador y no se manda a ningún lado (Ley 1581).
 
 import { useMemo, useRef, useState, type FormEvent } from "react";
-import { Boton, BotonEnlace, CampoTexto, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, numero } from "../ui";
+import { Boton, BotonEnlace, CampoTexto, ChipNivel, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, numero } from "../ui";
+import type { NivelRiesgo } from "@cauce/contrato";
 import { useCauce } from "../estado/cauce";
 import { useResumenPublico } from "../vistas/Publico";
 import { centrosZonas } from "../mapa/geometrias";
@@ -138,7 +139,10 @@ const TEXTO_RELACION: Record<ZonaDelPunto["relacion"], string> = {
   media: "Está en el área de amenaza media de",
   cerca: "Está cerca de",
 };
-const COLOR_RELACION: Record<ZonaDelPunto["relacion"], string> = { alta: COLOR_NIVEL.critico, media: COLOR_NIVEL.alto, cerca: COLOR_NIVEL.medio };
+/** El nivel va en el chip (punto de color sobre fondo neutro) y en el borde, no en el texto: el carmesí del nivel crítico
+ * casi no se lee sobre el fondo oscuro. */
+const NIVEL_RELACION: Record<ZonaDelPunto["relacion"], NivelRiesgo> = { alta: "critico", media: "alto", cerca: "medio" };
+const CHIP_RELACION: Record<ZonaDelPunto["relacion"], string> = { alta: "Amenaza alta", media: "Amenaza media", cerca: "Cerca de la zona" };
 
 function Resultado({ lugar, zonas }: { lugar: Lugar; zonas: ZonaDelPunto[] }) {
   const { filtros, setFiltros } = useCauce();
@@ -147,7 +151,7 @@ function Resultado({ lugar, zonas }: { lugar: Lugar; zonas: ZonaDelPunto[] }) {
   const principal = zonas[0] ?? null;
 
   return (
-    <div className="mi-zona__resultado ui-aparecer" role="status" style={{ borderLeftColor: principal ? COLOR_RELACION[principal.relacion] : COLOR_NIVEL.bajo }}>
+    <div className="mi-zona__resultado ui-aparecer" role="status" style={{ borderLeftColor: principal ? COLOR_NIVEL[NIVEL_RELACION[principal.relacion]] : COLOR_NIVEL.bajo }}>
       <p className="publico__sub">
         Tu punto: {lugar.descripcion}
         {!lugar.exacto && " (aproximado)"}.{" "}
@@ -164,14 +168,16 @@ function Resultado({ lugar, zonas }: { lugar: Lugar; zonas: ZonaDelPunto[] }) {
           <p key={z.id_zona} className="mi-zona__veredicto">
             <IconoAmenaza tipo={z.tipo_amenaza} tamano={18} />{" "}
             <span>
-              <strong style={{ color: COLOR_RELACION[z.relacion] }}>
+              <strong>
                 {TEXTO_RELACION[z.relacion]} {z.nombre_zona}
                 {z.relacion === "cerca" && ` (a ${numero(z.distancia)} m)`}
               </strong>
-              <br />
-              <span className="publico__sub">
-                Amenaza de {ETIQUETA_AMENAZA[z.tipo_amenaza].toLowerCase()}
-                {alerta.has(z.id_zona) && " · hay alerta por lluvia ahora"}
+              <span className="mi-zona__detalle">
+                <ChipNivel nivel={NIVEL_RELACION[z.relacion]}>{CHIP_RELACION[z.relacion]}</ChipNivel>
+                <span className="publico__sub">
+                  {ETIQUETA_AMENAZA[z.tipo_amenaza]}
+                  {alerta.has(z.id_zona) && " · hay alerta por lluvia ahora"}
+                </span>
               </span>
             </span>
           </p>
