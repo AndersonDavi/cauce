@@ -143,7 +143,7 @@ function Territorio({ publico }: { publico: boolean }) {
         </div>
         {c.error ? (
           <p className="vacio">No se pudieron cargar los datos: {c.error}</p>
-        ) : !c.datos ? (
+        ) : !(c.datos || (publico && c.publico)) ? (
           <Cargando />
         ) : (
           <div className="panel__contenido" key={publico ? "publico" : pestana}>
@@ -153,12 +153,13 @@ function Territorio({ publico }: { publico: boolean }) {
       </section>
 
       <section className="mapa" aria-label="Mapa">
-        {c.datos ? (
+        {c.datos || (publico && c.publico) ? (
           <Mapa
             // Con otra versión de zonas el mapa se vuelve a montar: sus capas y efectos se arman con las zonas.
             key={c.vigentes.zonas}
-            zonas={c.datos.zonas}
-            inmuebles={c.datos.inmuebles}
+            // La consulta pública con la API solo tiene los polígonos públicos: sin inmuebles.
+            zonas={c.datos?.zonas ?? c.publico!.zonas}
+            inmuebles={c.datos?.inmuebles ?? []}
             resultadoPorId={conPlan ? c.despuesPorId : c.resultadoPorId}
             visibles={c.visibles}
             zonasVisibles={c.zonasVisibles}

@@ -265,6 +265,11 @@
   gap: 2px;
 }
 .lista__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
   font-size: var(--texto-xs);
   color: var(--apagado);
   padding: var(--esp-2) 0;
@@ -626,6 +631,11 @@
   background: var(--tinta);
   color: var(--sobre-tinta);
 }
+/* "Imprimir plan" sobre la caja oscura de la meta: a su ancho y con el texto del botón, no el blanco de la caja. */
+.plan__meta .ui-boton {
+  align-self: flex-start;
+  color: var(--texto);
+}
 .plan__meta .ui-segmentado {
   margin-top: var(--esp-2);
   background: rgba(127, 127, 127, 0.25);
@@ -690,8 +700,23 @@
   border: 1px solid var(--borde);
   transition: opacity var(--medio);
 }
+/* Lo que no cabe en el presupuesto: algo más apagado, pero no como un botón deshabilitado. */
 .plan__grupo--fuera {
-  opacity: 0.45;
+  opacity: 0.72;
+}
+.plan__grupo--fuera .plan__orden {
+  border: 1px dashed var(--borde);
+}
+.plan__bloque {
+  margin: var(--esp-2) 0 0;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--apagado);
+}
+.plan__ayuda {
+  margin: -4px 0 0;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
 }
 .plan__grupo-cabecera {
   display: grid;

@@ -33,6 +33,17 @@ Con todo el stack (nginx, API y Postgres con PostGIS) ver [infra/README.md](../.
 La clave de los tres es `CLAVE_DEMO` (por defecto `cauce-demo`). Son cuentas de demostración: nunca una clave real.
 Las cuentas viven en el proceso, así que los cambios de perfil y de clave se pierden al reiniciar.
 
+Cómo se cuidan las claves:
+
+- Nunca se guarda una clave ni un código en claro: solo su huella con scrypt y una sal aleatoria propia de cada cuenta.
+- Al ingresar, el mismo error para usuario o clave mal, y la comparación tarda lo mismo acierte o no.
+- Límite de intentos por dirección IP: `LIMITE_INGRESOS_POR_MINUTO` (10) y `LIMITE_RECUPERACION` (5 pedidos de código
+  cada 10 minutos). Detrás de nginx la dirección sale de `X-Forwarded-For`.
+- Clave olvidada: `POST /auth/recuperar` manda un código de 6 dígitos al correo de la cuenta por Brevo y responde 204
+  exista o no la cuenta. El código vence a los 10 minutos, admite 5 intentos y no se manda otro antes de un minuto.
+  `POST /auth/recuperar/confirmar` cambia la clave y abre la sesión. Sin Brevo, en desarrollo el código sale en el log
+  de la API (para probar en local); en producción no sale en ningún lado.
+
 ```bash
 curl -X POST http://127.0.0.1:8787/api/v1/auth/login -H "Content-Type: application/json" -d '{"usuario":"planeacion","clave":"cauce-demo"}'
 ```
@@ -43,7 +54,7 @@ El token va en `Authorization: Bearer <token>` y dura 8 horas.
 
 | Grupo | Rutas |
 | --- | --- |
-| Sesión | `POST /auth/login`, `GET` y `PATCH /auth/yo`, `PUT` y `DELETE /auth/yo/foto`, `POST /auth/yo/clave` |
+| Sesión | `POST /auth/login`, `GET` y `PATCH /auth/yo`, `PUT` y `DELETE /auth/yo/foto`, `POST /auth/yo/clave`, `POST /auth/recuperar` y `POST /auth/recuperar/confirmar` (sin sesión) |
 | Cargas | `POST /cargas` (multipart: `archivo`, `conjunto`, `modo`), `GET /cargas`, `GET /cargas/:id`, `GET /cargas/diferencia` |
 | Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` |
 | Modelo | `GET` y `PUT /modelo/parametros`, `GET /resultados`, `GET /resultados.csv`, `GET /indicadores` |
@@ -55,7 +66,7 @@ El token va en `Authorization: Bearer <token>` y dura 8 horas.
 | Notificaciones | `GET /notificaciones`, `POST /notificaciones`, `POST /notificaciones/:id/aprobar`, `POST /notificaciones/:id/descartar` |
 | Fichas para la familia | `POST /fichas` (planeación y campo), `GET /fichas/:codigo` (sin sesión) |
 | Visitas de campo | `GET /visitas` (`funcionario` opcional), `POST /visitas` (campo) |
-| IA | `POST /ia/redactar` (`tipo`: `zona` o `mensaje`; `id`; `canal` opcional), `POST /ia/preguntar` (`pregunta`, `historial` y `vista`) |
+| IA | `POST /ia/redactar` (`tipo`: `zona` o `mensaje`; `id`; `canal` opcional), `POST /ia/preguntar` (`pregunta`, `historial` y `vista`), `GET /ia/estado` (modelo del servidor de QVAC y tokens y tiempos de la última respuesta) |
 
 Quién puede usar cada ruta no se decide aquí: lo dice `RUTAS` en `@cauce/contrato`. Un guardia global lo lee; una ruta
 que no está en el contrato queda solo para funcionarios, salvo que se marque con `@Publica()`.

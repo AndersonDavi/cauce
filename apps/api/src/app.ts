@@ -11,6 +11,8 @@ import type { Config } from "./config.js";
 export async function crearApp(config: Config, opciones: { silenciosa?: boolean } = {}): Promise<INestApplication> {
   const app = await NestFactory.create(AppModule.con(config), opciones.silenciosa ? { logger: false } : {});
   app.setGlobalPrefix(PREFIJO_API);
+  // Detrás de nginx (y del túnel): la IP del cliente viene en X-Forwarded-For, que solo se cree si llega de la red local.
+  (app.getHttpAdapter().getInstance() as { set: (opcion: string, valor: string) => void }).set("trust proxy", "loopback, linklocal, uniquelocal");
   app.useGlobalFilters(new ErroresFilter());
 
   const documento = new DocumentBuilder()

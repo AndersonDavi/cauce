@@ -5,8 +5,8 @@ export const numero = (n: number) => entero.format(n);
 export const unDecimal = (n: number) => decimal.format(n);
 export const porcentaje = (parte: number, total: number) => (total ? `${entero.format((100 * parte) / total)} %` : "0 %");
 
-/** Pesos colombianos en millones: $10.000 M. */
-export const millones = (cop: number) => `$${entero.format(cop / 1_000_000)} M`;
+/** Pesos colombianos: $10.000 M, $2,4 M y, por debajo de un millón, $350.000 (el formato vive en el motor). */
+export { pesos as millones } from "@cauce/motor";
 
 const fecha = new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "long", year: "numeric" });
 

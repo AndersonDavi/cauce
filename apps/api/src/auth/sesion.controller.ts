@@ -1,9 +1,11 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Patch, Post, Put, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Inject, Ip, Patch, Post, Put, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { z } from "zod";
 import type { Sesion, Usuario } from "@cauce/contrato";
 import { ErrorApi } from "../common/errores.filter.js";
+import { CONFIG, type Config } from "../config.js";
+import { Limitador } from "./limitador.js";
 import { UsuarioActual } from "./sesion.guard.js";
 import { SesionService } from "./sesion.service.js";
 import type { FotoMultipart } from "./sesion.tipos.js";
@@ -15,10 +17,16 @@ const Perfil = z
   .refine((p) => p.nombre !== undefined || p.correo !== undefined);
 
 /** La clave nueva: mínimo 8 caracteres, con letras y números (docs/contrato.md). */
-const Clave = z.object({
-  actual: z.string().min(1).max(200),
-  nueva: z.string().min(8).max(200).regex(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/).regex(/\d/),
-});
+const ClaveNueva = z.string().min(8).max(200).regex(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/).regex(/\d/);
+const Clave = z.object({ actual: z.string().min(1).max(200), nueva: ClaveNueva });
+const REGLA_CLAVE = "La clave nueva debe tener al menos 8 caracteres, con letras y números";
+
+const Correo = z.object({ correo: z.string().trim().max(120).email() });
+const Confirmacion = z.object({ correo: z.string().trim().max(120).email(), codigo: z.string().trim().regex(/^\d{6}$/), nueva: ClaveNueva });
+
+const MINUTO = 60_000;
+const DIEZ_MINUTOS = 10 * MINUTO;
+const DEMASIADOS = "Demasiados intentos desde esta conexión: espera un momento y vuelve a intentar";
 
 /** Máximo de la foto de perfil, según el contrato. */
 const FOTO_MAXIMA = 2 * 1024 * 1024;
@@ -26,13 +34,26 @@ const FOTO_MAXIMA = 2 * 1024 * 1024;
 @ApiTags("Sesión")
 @Controller("auth")
 export class SesionController {
-  constructor(@Inject(SesionService) private readonly sesion: SesionService) {}
+  /** Límites por dirección IP: frenan a quien prueba claves o códigos sin parar. */
+  private readonly ingresos: Limitador;
+  private readonly pedidosDeCodigo: Limitador;
+  private readonly confirmaciones: Limitador;
+
+  constructor(
+    @Inject(SesionService) private readonly sesion: SesionService,
+    @Inject(CONFIG) config: Config,
+  ) {
+    this.ingresos = new Limitador(config.limiteIngresos, MINUTO);
+    this.pedidosDeCodigo = new Limitador(config.limiteRecuperacion, DIEZ_MINUTOS);
+    this.confirmaciones = new Limitador(config.limiteRecuperacion * 4, DIEZ_MINUTOS);
+  }
 
   @Post("login")
   @HttpCode(200)
   @ApiOperation({ summary: "Ingresa con usuario (o correo) y clave y entrega el token de la sesión (8 horas)" })
   @ApiBody({ schema: { type: "object", required: ["usuario", "clave"], properties: { usuario: { type: "string", example: "planeacion" }, clave: { type: "string" } } } })
-  ingresar(@Body() cuerpo: unknown): Sesion {
+  ingresar(@Body() cuerpo: unknown, @Ip() ip: string): Sesion {
+    if (!this.ingresos.permitir(ip)) throw new ErrorApi(429, DEMASIADOS);
     const datos = Credenciales.safeParse(cuerpo);
     if (!datos.success) throw new ErrorApi(400, "Faltan el usuario y la clave");
     return this.sesion.iniciar(datos.data.usuario, datos.data.clave);
@@ -80,7 +101,35 @@ export class SesionController {
   @ApiBody({ schema: { type: "object", required: ["actual", "nueva"], properties: { actual: { type: "string" }, nueva: { type: "string", minLength: 8 } } } })
   cambiarClave(@UsuarioActual() usuario: Usuario, @Body() cuerpo: unknown): void {
     const datos = Clave.safeParse(cuerpo);
-    if (!datos.success) throw new ErrorApi(400, "La clave nueva debe tener al menos 8 caracteres, con letras y números");
+    if (!datos.success) throw new ErrorApi(400, REGLA_CLAVE);
     this.sesion.cambiarClave(usuario.id_usuario, datos.data);
+  }
+
+  @Post("recuperar")
+  @HttpCode(204)
+  @ApiOperation({ summary: "Manda un código de 6 dígitos al correo de la cuenta para recuperar la clave. Responde 204 exista o no la cuenta" })
+  @ApiBody({ schema: { type: "object", required: ["correo"], properties: { correo: { type: "string", format: "email" } } } })
+  recuperar(@Body() cuerpo: unknown, @Ip() ip: string): void {
+    if (!this.pedidosDeCodigo.permitir(ip)) throw new ErrorApi(429, DEMASIADOS);
+    const datos = Correo.safeParse(cuerpo);
+    if (!datos.success) throw new ErrorApi(400, "Escribe el correo de tu cuenta");
+    this.sesion.pedirRecuperacion(datos.data.correo);
+  }
+
+  @Post("recuperar/confirmar")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Cambia la clave con el código recibido (vence a los 10 minutos, 5 intentos) y abre la sesión" })
+  @ApiBody({
+    schema: {
+      type: "object",
+      required: ["correo", "codigo", "nueva"],
+      properties: { correo: { type: "string", format: "email" }, codigo: { type: "string", example: "004217" }, nueva: { type: "string", minLength: 8 } },
+    },
+  })
+  confirmar(@Body() cuerpo: unknown, @Ip() ip: string): Sesion {
+    if (!this.confirmaciones.permitir(ip)) throw new ErrorApi(429, DEMASIADOS);
+    const datos = Confirmacion.safeParse(cuerpo);
+    if (!datos.success) throw new ErrorApi(400, `Faltan el correo y el código de 6 dígitos, o la clave no cumple: ${REGLA_CLAVE.toLowerCase()}`);
+    return this.sesion.confirmarRecuperacion(datos.data.correo, datos.data.codigo, datos.data.nueva);
   }
 }

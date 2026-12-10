@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
+import type { EstadoIA } from "@cauce/contrato";
 import { CONFIG, type Config } from "../config.js";
 import type { MensajeQvac, TurnoQvac } from "./chat.tipos.js";
 import { MAXIMO_TOKENS, TIEMPOS_POR_DEFECTO, type TiemposQvac } from "./ia.tipos.js";
@@ -7,6 +8,31 @@ import { MAXIMO_TOKENS, TIEMPOS_POR_DEFECTO, type TiemposQvac } from "./ia.tipos
 const REINTENTABLES = new Set([429, 502, 503, 504]);
 
 const esperar = (ms: number) => new Promise((listo) => setTimeout(listo, ms));
+
+/** Cada cuánto se vuelve a preguntar al servidor qué modelo sirve (para GET /ia/estado). */
+const VIGENCIA_ESTADO_MS = 30_000;
+const LIMITE_ESTADO_MS = 3_000;
+
+/** Lo que el servidor cuenta de una respuesta: tokens y tiempos (llama.cpp). Nada del texto. */
+interface Medicion {
+  model?: unknown;
+  usage?: { prompt_tokens?: unknown; completion_tokens?: unknown };
+  timings?: { prompt_ms?: unknown; predicted_ms?: unknown; predicted_per_second?: unknown };
+}
+
+/** Qué contestó el servidor la última vez que se le preguntó por sus modelos. */
+interface ServidorVisto {
+  modelo: string | null;
+  servidor: string;
+  disponible: boolean;
+  cuando: number;
+}
+
+/** Sin servidor configurado la API redacta con plantillas; así se lee en el panel de la demo. */
+const SIN_MODELO = "Sin modelo: respuestas de plantilla";
+const SIN_SERVIDOR = "Sin servidor de QVAC configurado";
+
+const numero = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : null);
 
 /** La parte de la respuesta del servidor que se usa. */
 interface Opcion {
@@ -25,6 +51,10 @@ export class QvacCliente {
   private readonly log = new Logger("QVAC");
   /** Se pueden acortar en los tests. */
   tiempos: TiemposQvac = { ...TIEMPOS_POR_DEFECTO };
+  /** Cifras de la última respuesta del modelo, para GET /ia/estado. */
+  private ultima: EstadoIA["ultima"] = null;
+  private modeloVisto: string | null = null;
+  private servidorVisto: ServidorVisto | null = null;
 
   constructor(@Inject(CONFIG) private readonly config: Config) {}
 
@@ -63,6 +93,61 @@ export class QvacCliente {
     return { texto: typeof texto === "string" && texto.trim() ? texto : null, llamadas };
   }
 
+  /**
+   * Dónde corre la IA, para la demo: el modelo que sirve el servidor y las cifras de la última respuesta. Sin el token
+   * ni el texto de la conversación. Sin servidor configurado, la API redacta con plantillas.
+   */
+  async estado(): Promise<EstadoIA> {
+    const qvac = this.config.qvac;
+    if (!qvac) return { modelo: SIN_MODELO, servidor: SIN_SERVIDOR, disponible: false, ultima: null };
+    if (!this.servidorVisto || Date.now() - this.servidorVisto.cuando > VIGENCIA_ESTADO_MS) this.servidorVisto = await this.consultarServidor();
+    const visto = this.servidorVisto;
+    return { modelo: qvac.modelo ?? visto.modelo ?? this.modeloVisto ?? "Modelo sin identificar", servidor: visto.servidor, disponible: visto.disponible, ultima: this.ultima };
+  }
+
+  /** GET /v1/models: qué modelo sirve y quién lo sirve ("llamacpp"). Si no responde, se marca como no disponible. */
+  private async consultarServidor(): Promise<ServidorVisto> {
+    const qvac = this.config.qvac!;
+    const cuando = Date.now();
+    try {
+      const r = await fetch(`${qvac.url}/v1/models`, { headers: qvac.clave ? { Authorization: `Bearer ${qvac.clave}` } : {}, signal: AbortSignal.timeout(LIMITE_ESTADO_MS) });
+      if (!r.ok) {
+        await r.body?.cancel();
+        return { modelo: null, servidor: "QVAC", disponible: false, cuando };
+      }
+      const modelos = ((await r.json()) as { data?: { id?: unknown; owned_by?: unknown }[] }).data ?? [];
+      const elegido = modelos.find((m) => m.id === qvac.modelo) ?? modelos[0];
+      const dueno = typeof elegido?.owned_by === "string" ? elegido.owned_by : null;
+      return {
+        modelo: typeof elegido?.id === "string" ? elegido.id : null,
+        servidor: dueno ? `QVAC (${dueno === "llamacpp" ? "llama.cpp" : dueno})` : "QVAC",
+        disponible: true,
+        cuando,
+      };
+    } catch {
+      return { modelo: null, servidor: "QVAC", disponible: false, cuando };
+    }
+  }
+
+  /** Anota tokens y tiempos de una respuesta. Si el servidor no trae sus tiempos, se usa lo que tardó la llamada. */
+  private registrar(medicion: Medicion, msMedidos: number): void {
+    const entrada = numero(medicion.usage?.prompt_tokens) ?? 0;
+    const salida = numero(medicion.usage?.completion_tokens) ?? 0;
+    const msPrompt = numero(medicion.timings?.prompt_ms);
+    const msPrediccion = numero(medicion.timings?.predicted_ms);
+    const ms = msPrompt !== null && msPrediccion !== null ? msPrompt + msPrediccion : msMedidos;
+    // Sin los tiempos del servidor, la velocidad sale de lo que tardó la llamada completa.
+    const porSegundo = numero(medicion.timings?.predicted_per_second) ?? (salida && ms > 0 ? (salida * 1000) / ms : 0);
+    if (typeof medicion.model === "string") this.modeloVisto = medicion.model;
+    this.ultima = {
+      fecha: new Date().toISOString(),
+      ms_total: Math.round(ms),
+      tokens_entrada: entrada,
+      tokens_salida: salida,
+      tokens_por_segundo: Math.round(porSegundo * 10) / 10,
+    };
+  }
+
   /** La llamada al servidor, con reintento si está ocupado. Devuelve la respuesta del modelo o null. */
   private async pedir(peticion: Record<string, unknown>, intentos: number): Promise<Opcion | null> {
     const qvac = this.config.qvac;
@@ -79,9 +164,12 @@ export class QvacCliente {
 
     for (let intento = 1; intento <= intentos; intento++) {
       try {
+        const inicio = performance.now();
         const respuesta = await fetch(`${qvac.url}/v1/chat/completions`, { method: "POST", headers: cabeceras, body: cuerpo, signal: AbortSignal.timeout(this.tiempos.limiteMs) });
         if (respuesta.ok) {
-          const opcion = ((await respuesta.json()) as { choices?: Opcion[] }).choices?.[0];
+          const datos = (await respuesta.json()) as Medicion & { choices?: Opcion[] };
+          this.registrar(datos, performance.now() - inicio);
+          const opcion = datos.choices?.[0];
           // Cortado por el límite de tokens: el texto quedó a medias (o vacío, si se los gastó razonando).
           if (opcion?.finish_reason === "length") {
             this.log.warn("El modelo se quedó sin tokens antes de terminar");

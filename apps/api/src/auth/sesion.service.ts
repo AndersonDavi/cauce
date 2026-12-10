@@ -1,21 +1,26 @@
-import { scryptSync, timingSafeEqual } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import type { CambioClave, CambiosPerfil, Sesion, Usuario } from "@cauce/contrato";
+import { enviarCorreo } from "../common/correo.js";
 import { ErrorApi } from "../common/errores.filter.js";
 import { CONFIG, type Config } from "../config.js";
-import type { Cuenta, Foto } from "./sesion.tipos.js";
+import { codigoAlAzar, coincide, huellaDe } from "./claves.js";
+import type { CodigoRecuperacion, Cuenta, Foto, Huella } from "./sesion.tipos.js";
 
 /** Usuarios de prueba, uno por rol. No hay registro: en una entidad saldrían de su directorio institucional. */
-const USUARIOS_DEMO: Omit<Cuenta, "huella">[] = [
+const USUARIOS_DEMO: Omit<Cuenta, "clave">[] = [
   { usuario: "planeacion", id_usuario: "u-planeacion", nombre: "Planeación (demo)", rol: "planeacion", correo: "planeacion@cauce.example", foto_url: null },
   { usuario: "campo", id_usuario: "u-campo", nombre: "Campo (demo)", rol: "campo", correo: "campo@cauce.example", foto_url: null },
   { usuario: "datos", id_usuario: "u-datos", nombre: "Datos (demo)", rol: "admin_datos", correo: "datos@cauce.example", foto_url: null },
 ];
 
 const DURACION = "8h";
-const SAL = "cauce-demo";
-const huella = (clave: string) => scryptSync(clave, SAL, 32);
+/** El código para recuperar la clave vence a los 10 minutos y admite 5 intentos. */
+const VIGENCIA_CODIGO_MS = 10 * 60_000;
+const INTENTOS_CODIGO = 5;
+/** Entre dos códigos para la misma cuenta pasa al menos un minuto: nadie llena un buzón ajeno. */
+const ESPERA_ENTRE_CODIGOS_MS = 60_000;
+const CODIGO_INVALIDO = "El código no es válido o ya venció: pide uno nuevo";
 
 /** Firmas de los formatos de imagen aceptados: se mira el contenido, no la extensión ni lo que diga el navegador. */
 function tipoDeImagen(b: Buffer): string | null {
@@ -26,21 +31,26 @@ function tipoDeImagen(b: Buffer): string | null {
 }
 
 /** Lo que sale de una cuenta: los datos del contrato, sin el nombre de ingreso ni la huella de la clave. */
-function publico({ usuario: _usuario, huella: _huella, ...datos }: Cuenta): Usuario {
+function publico({ usuario: _usuario, clave: _clave, ...datos }: Cuenta): Usuario {
   return { ...datos };
 }
 
 @Injectable()
 export class SesionService {
+  private readonly log = new Logger("Sesión");
   private readonly jwt: JwtService;
   /** Las cuentas viven en el proceso: los cambios de perfil y de clave se pierden al reiniciar. */
   private readonly cuentas: Cuenta[];
+  /** Códigos pendientes para recuperar la clave, por id de usuario. */
+  private readonly recuperaciones = new Map<string, CodigoRecuperacion>();
+  /** Para comparar aunque la cuenta no exista: así la respuesta tarda lo mismo. */
+  private readonly huellaDeRelleno: Huella = huellaDe("relleno");
 
-  constructor(@Inject(CONFIG) config: Config) {
+  constructor(@Inject(CONFIG) private readonly config: Config) {
     this.jwt = new JwtService({ secret: config.secretoSesion, signOptions: { expiresIn: DURACION, algorithm: "HS256" }, verifyOptions: { algorithms: ["HS256"] } });
-    const huellaDemo = huella(config.claveDemo);
-    this.cuentas = USUARIOS_DEMO.map((u) => ({ ...u, huella: huellaDemo }));
-    if (config.secretoGenerado) new Logger("Sesión").warn("Sin SECRETO_SESION: se generó uno temporal y las sesiones se pierden al reiniciar");
+    // Misma clave de demostración, pero cada cuenta con su propia sal: las huellas no se repiten.
+    this.cuentas = USUARIOS_DEMO.map((u) => ({ ...u, clave: huellaDe(config.claveDemo) }));
+    if (config.secretoGenerado) this.log.warn("Sin SECRETO_SESION: se generó uno temporal y las sesiones se pierden al reiniciar");
   }
 
   /** Comprueba usuario y clave y entrega un token firmado. El mismo error para usuario o clave mal: no se dice cuál. */
@@ -49,9 +59,9 @@ export class SesionService {
     const buscado = usuario.trim().toLowerCase();
     const cuenta = this.cuentas.find((u) => u.usuario === buscado || u.correo.toLowerCase() === buscado);
     // La clave se compara siempre, exista o no el usuario, para que la respuesta tarde lo mismo.
-    const claveCorrecta = timingSafeEqual(huella(clave), cuenta?.huella ?? this.cuentas[0]!.huella);
+    const claveCorrecta = coincide(clave, cuenta?.clave ?? this.huellaDeRelleno);
     if (!cuenta || !claveCorrecta) throw new ErrorApi(401, "Usuario o clave incorrectos");
-    return { token: this.jwt.sign({ sub: cuenta.id_usuario, rol: cuenta.rol }), usuario: publico(cuenta) };
+    return this.sesionDe(cuenta);
   }
 
   /** Usuario de un token válido, o null si el token no sirve (mal firmado, vencido o de un usuario que ya no existe). */
@@ -79,8 +89,43 @@ export class SesionService {
 
   cambiarClave(id_usuario: string, cambio: CambioClave): void {
     const cuenta = this.cuentaDe(id_usuario);
-    if (!timingSafeEqual(huella(cambio.actual), cuenta.huella)) throw new ErrorApi(400, "La clave actual no es correcta");
-    cuenta.huella = huella(cambio.nueva);
+    if (!coincide(cambio.actual, cuenta.clave)) throw new ErrorApi(400, "La clave actual no es correcta");
+    cuenta.clave = huellaDe(cambio.nueva);
+  }
+
+  /**
+   * Manda un código de 6 dígitos al correo de la cuenta. No dice si la cuenta existe: quien llama responde 204 siempre,
+   * y el envío no se espera, para que la respuesta tarde lo mismo exista o no.
+   */
+  pedirRecuperacion(correo: string): void {
+    const cuenta = this.cuentaPorCorreo(correo);
+    if (!cuenta) return;
+    const ahora = Date.now();
+    const previa = this.recuperaciones.get(cuenta.id_usuario);
+    if (previa && ahora - previa.pedido < ESPERA_ENTRE_CODIGOS_MS) return;
+    const codigo = codigoAlAzar();
+    this.recuperaciones.set(cuenta.id_usuario, { codigo: huellaDe(codigo), pedido: ahora, vence: ahora + VIGENCIA_CODIGO_MS, intentos: 0 });
+    void this.enviarCodigo(cuenta.correo, codigo);
+  }
+
+  /** Cambia la clave con el código recibido y abre la sesión, igual que el ingreso. */
+  confirmarRecuperacion(correo: string, codigo: string, nueva: string): Sesion {
+    const cuenta = this.cuentaPorCorreo(correo);
+    const pendiente = cuenta ? this.recuperaciones.get(cuenta.id_usuario) : undefined;
+    if (!cuenta || !pendiente || Date.now() > pendiente.vence) {
+      coincide(codigo, this.huellaDeRelleno);
+      if (cuenta) this.recuperaciones.delete(cuenta.id_usuario);
+      throw new ErrorApi(400, CODIGO_INVALIDO);
+    }
+    if (pendiente.intentos >= INTENTOS_CODIGO) {
+      this.recuperaciones.delete(cuenta.id_usuario);
+      throw new ErrorApi(400, "Se agotaron los intentos con ese código: pide uno nuevo");
+    }
+    pendiente.intentos++;
+    if (!coincide(codigo, pendiente.codigo)) throw new ErrorApi(400, CODIGO_INVALIDO);
+    this.recuperaciones.delete(cuenta.id_usuario);
+    cuenta.clave = huellaDe(nueva);
+    return this.sesionDe(cuenta);
   }
 
   /** Guarda la foto de perfil. Se entrega como URL de datos: no hay un servidor de archivos aparte. */
@@ -96,6 +141,32 @@ export class SesionService {
     const cuenta = this.cuentaDe(id_usuario);
     cuenta.foto_url = null;
     return publico(cuenta);
+  }
+
+  /** Por Brevo si está configurado. Sin Brevo, en desarrollo el código sale en el log para poder probar; en producción, no. */
+  private async enviarCodigo(correo: string, codigo: string): Promise<void> {
+    const brevo = this.config.correo;
+    if (!brevo) {
+      if (this.config.produccion) this.log.warn("Se pidió recuperar una clave, pero sin Brevo configurado no se puede enviar el código");
+      else this.log.warn(`[solo en desarrollo] Código para recuperar la clave de ${correo}: ${codigo}`);
+      return;
+    }
+    const texto = `Tu código para recuperar la clave de Cauce es ${codigo}.\n\nVence en 10 minutos. Si no lo pediste, ignora este correo: tu clave sigue igual.`;
+    try {
+      const r = await enviarCorreo(brevo, correo, "Código para recuperar tu clave de Cauce", texto);
+      if (!r.ok) this.log.warn(`Brevo respondió ${r.status} al enviar un código de recuperación`);
+    } catch (error) {
+      this.log.warn(`No se pudo llegar a Brevo para enviar un código de recuperación (${error instanceof Error ? error.name : "error"})`);
+    }
+  }
+
+  private sesionDe(cuenta: Cuenta): Sesion {
+    return { token: this.jwt.sign({ sub: cuenta.id_usuario, rol: cuenta.rol }), usuario: publico(cuenta) };
+  }
+
+  private cuentaPorCorreo(correo: string): Cuenta | undefined {
+    const buscado = correo.trim().toLowerCase();
+    return this.cuentas.find((u) => u.correo.toLowerCase() === buscado);
   }
 
   private cuentaDe(id_usuario: string): Cuenta {
