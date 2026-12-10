@@ -226,7 +226,7 @@ function Territorio({ publico }: { publico: boolean }) {
               <IconoAmenaza tipo="inundacion" tamano={14} />
               <IconoAmenaza tipo="deslizamiento" tamano={14} />
               <IconoAmenaza tipo="incendio_forestal" tamano={14} />
-              Simular amenazas
+              {animar ? "Desactivar efectos" : "Activar efectos"}
             </Boton>
           )}
         </div>
