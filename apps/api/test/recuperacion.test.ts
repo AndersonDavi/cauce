@@ -167,10 +167,11 @@ describe("plantilla del correo de recuperación", () => {
     expect(texto).toContain("Hola, <img"); // el texto plano no se interpreta
   });
 
-  it("el código va en una sola pieza y con la vigencia y los intentos de la API", () => {
-    const { html, texto } = correoDeRecuperacion(base);
+  it("el código va en una sola pieza y es el único número: la vigencia y los intentos van en letras", () => {
+    const { asunto, html, texto } = correoDeRecuperacion(base);
     expect(html).toMatch(/>482913</);
-    expect(texto).toContain("Vence en 10 minutos");
-    expect(texto).toContain("Después de 5 intentos");
+    expect(texto).toContain("Vence en diez minutos");
+    expect(texto).toContain("Después de cinco intentos");
+    for (const parte of [asunto, texto, html.replace(/<[^>]*>/g, " ")]) expect(parte.match(/\d+/g)?.every((n) => n === "482913")).toBe(true);
   });
 });

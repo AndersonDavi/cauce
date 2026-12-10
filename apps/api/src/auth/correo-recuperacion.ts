@@ -1,7 +1,8 @@
 // Correo con el código para recuperar la clave: asunto, texto plano y HTML (formato "Papel", con los colores de la app).
 //
 // El código va en el asunto y en la primera frase ("Tu código de verificación de Cauce es 123456"): así Gmail en el
-// celular lo reconoce y ofrece copiarlo desde la notificación. Va siempre en una sola pieza, nunca dígito por dígito.
+// celular lo reconoce y ofrece copiarlo desde la notificación. Va siempre en una sola pieza, nunca dígito por dígito, y
+// es el único número del correo: los minutos y los intentos van en letras para no competir con él.
 // El HTML usa tablas y estilos en línea, que es lo que respetan los clientes de correo.
 
 export interface DatosCorreoRecuperacion {
@@ -22,6 +23,11 @@ export interface CorreoArmado {
 const FUENTE = "Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const MONO = "'SF Mono',Consolas,'Roboto Mono',Menlo,monospace";
 
+const EN_LETRAS = ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince"];
+
+/** 10 → "diez". Así el código es el único número del correo. Fuera de la tabla, en cifras. */
+const enLetras = (n: number) => EN_LETRAS[n] ?? String(n);
+
 /** El nombre lo escribe cada quien en su perfil: se escapa antes de ponerlo en el HTML. */
 function escapar(texto: string): string {
   return texto.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -38,7 +44,9 @@ function marca(urlPublica: string | null): string {
 </tr></table>`;
 }
 
-export function correoDeRecuperacion({ nombre, codigo, minutos, intentos, urlPublica }: DatosCorreoRecuperacion): CorreoArmado {
+export function correoDeRecuperacion({ nombre, codigo, minutos: m, intentos: i, urlPublica }: DatosCorreoRecuperacion): CorreoArmado {
+  const minutos = enLetras(m);
+  const intentos = enLetras(i);
   const primera = `Tu código de verificación de Cauce es ${codigo}.`;
   const asunto = `${codigo} es tu código de verificación de Cauce`;
 
