@@ -53,6 +53,43 @@ export interface MensajeChat {
   herramientas?: { nombre: string; resumen: string }[];
   acciones?: { etiqueta: string; ruta: string }[];
   error?: boolean;
+  /** Cuánto tardó la respuesta, en milisegundos: desde que se envió la pregunta hasta que llegó. */
+  ms?: number;
+}
+
+/** Un tiempo de respuesta legible: «850 ms», «12,35 s» o «1 min 04,2 s». */
+export function duracion(ms: number): string {
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  const s = ms / 1000;
+  if (s < 60) return `${s.toFixed(2).replace(".", ",")} s`;
+  const min = Math.floor(s / 60);
+  return `${min} min ${(s - min * 60).toFixed(1).replace(".", ",").padStart(4, "0")} s`;
+}
+
+/** Cronómetro en vivo mientras Tino piensa: se refresca cada décima. */
+function Cronometro({ desde }: { desde: number }) {
+  const [ahora, setAhora] = useState(() => performance.now());
+  useEffect(() => {
+    const t = setInterval(() => setAhora(performance.now()), 100);
+    return () => clearInterval(t);
+  }, []);
+  const ms = Math.max(0, ahora - desde);
+  const s = ms / 1000;
+  const texto = s < 60 ? `${s.toFixed(1).replace(".", ",")} s` : duracion(ms).replace(/,\d+ s$/, " s");
+  return (
+    <span className="ui-chat__cronometro" aria-hidden>
+      {texto}
+    </span>
+  );
+}
+
+function Reloj() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+      <circle cx="12" cy="13" r="8" />
+      <path d="M12 9v4l2 2M10 2h4" />
+    </svg>
+  );
 }
 
 /** Código en línea (`así`) y matemáticas en línea ($w_f$) dentro de un trozo de texto. */
@@ -184,10 +221,12 @@ export function BotonAsistente({ abierto, onClick, estado, aviso }: { abierto: b
   );
 }
 
-export function PanelAsistente({ nombre = NOMBRE_ASISTENTE, mensajes, pensando, sugerencias, fuente, onEnviar, onAccion, onCerrar, onReiniciar, alerta, saliendo, conversacion, conversaciones = [], onAbrirConversacion, onBorrarConversacion, infoIA, onVerIA }: {
+export function PanelAsistente({ nombre = NOMBRE_ASISTENTE, mensajes, pensando, sugerencias, fuente, onEnviar, onAccion, onCerrar, onReiniciar, alerta, saliendo, conversacion, conversaciones = [], onAbrirConversacion, onBorrarConversacion, infoIA, onVerIA, pensandoDesde }: {
   nombre?: string;
   mensajes: MensajeChat[];
   pensando: boolean;
+  /** performance.now() de cuando se envió la pregunta: alimenta el cronómetro mientras piensa. */
+  pensandoDesde?: number | null;
   sugerencias: string[];
   /** De dónde salen las respuestas (para la insignia de la cabecera). */
   fuente: "qvac" | "plantilla";
@@ -360,9 +399,15 @@ export function PanelAsistente({ nombre = NOMBRE_ASISTENTE, mensajes, pensando, 
                   ) : (
                     <Texto texto={m.texto} />
                   )}
-                  {escribiendo !== m.id && (m.herramientas?.length || m.fuente) && (
+                  {escribiendo !== m.id && (m.herramientas?.length || m.fuente || m.ms != null) && (
                     <div className="ui-chat__pie">
                       {m.fuente && <InsigniaIA fuente={m.fuente} onClick={abrirIA} />}
+                      {m.ms != null && (
+                        <span className="ui-chat__tiempo" title="Desde que enviaste la pregunta hasta que llegó la respuesta">
+                          <Reloj />
+                          {duracion(m.ms)}
+                        </span>
+                      )}
                       {/* El modelo puede llamar la misma herramienta varias veces: se muestra una sola. */}
                       {m.herramientas?.filter((h, i, todas) => todas.findIndex((x) => x.nombre === h.nombre) === i).map((h) => (
                         <span key={h.nombre} className="ui-chat__herramienta" title={h.resumen}>
@@ -398,8 +443,9 @@ export function PanelAsistente({ nombre = NOMBRE_ASISTENTE, mensajes, pensando, 
             );
           })}
           {pensando && (
-            <div className="ui-chat__fila">
+            <div className="ui-chat__fila ui-chat__fila--pensando">
               <PensandoIA etiqueta="Pensando…" tamano={34} />
+              {pensandoDesde != null && <Cronometro desde={pensandoDesde} />}
             </div>
           )}
         </div>

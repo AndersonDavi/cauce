@@ -1603,6 +1603,30 @@ button.ui-insignia-ia:hover {
   gap: 6px;
   margin-top: 8px;
 }
+/* Tiempo de respuesta: el cronómetro mientras piensa y la cifra final en el pie del mensaje. */
+.ui-chat__fila--pensando {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.ui-chat__cronometro {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--apagado);
+}
+.ui-chat__tiempo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radio-pill);
+  background: var(--fondo);
+  color: var(--apagado);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
 .ui-chat__herramienta {
   display: inline-flex;
   align-items: center;

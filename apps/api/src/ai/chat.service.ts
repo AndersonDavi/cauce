@@ -39,6 +39,7 @@ const INSTRUCCIONES = [
   "- Si un mensaje mezcla algo de Cauce con otro tema, responde solo la parte de Cauce.",
   "- Un saludo, un agradecimiento o una despedida no se rechazan: responde con una frase amable y, si es un saludo, di en qué puedes ayudar.",
   "- Las preguntas de presupuesto, costos o inversión («cuánto presupuesto hay», «cuánto cuesta el plan», «cuánto haría falta para atender todo») son del tema: consulta simular_plan y responde con el presupuesto, cuánto se invierte, en cuántas zonas y cuánto costaría atender todo. Aclara que el presupuesto se cambia en la pestaña Plan.",
+  "- Las preguntas de prioridades y medidas («qué zonas atiendo primero», «con qué medida», «por qué esa zona») son del tema: consulta zonas_por_prioridad y simular_plan, y responde con las zonas en orden, la medida de cada una y el porqué.",
   "- Una pregunta abierta sobre la situación («qué está pasando», «cómo va todo», «dame un resumen») sí es del tema: consulta indicadores y zonas_por_prioridad, y responde con los inmuebles y personas por nivel y las zonas más urgentes. Aclara en una frase que son los datos de la última carga y que no tienes información en tiempo real.",
   "Reglas:",
   "- Todo dato sale de las consultas (herramientas). Si la respuesta necesita una cifra, haz primero la consulta, aunque el tema ya haya salido en la conversación. Nunca describas una consulta o una simulación que no hiciste.",
@@ -69,6 +70,11 @@ const AVISO_SIN_VERIFICAR ="Aviso: alguna cifra de esta respuesta no se pudo com
 const sinTildes = (texto: string) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Preguntas de plata (presupuesto, costo, inversión): se responden con simular_plan, así que la primera ronda consulta. */
+// Palabras de Cauce. Si el modelo rechaza como fuera de tema una pregunta que las trae (los modelos chicos lo hacen con
+// «¿qué zonas atiendo primero?»), se le pide otra vez, ahora obligado a consultar.
+const DEL_TEMA = /\b(zonas?|inmuebles?|riesgo|plan|prioridad|prioriz|atiend|atender|medidas?|mitiga|reubica|critic|barrios?|emergencia|lluvia|inundacion|deslizamiento|amenaza|cauce|vivienda)/;
+// «¿Qué zonas atiendo primero?»: también empieza consultando. Ahorra la vuelta en que un modelo chico la rechaza.
+const DE_PRIORIDAD = /(que|cuales) zonas? (atiendo|atender|atiende|intervengo|priorizo)|atiendo primero|atender primero|zonas? (mas )?(urgentes?|prioritarias?)/;
 const DE_PRESUPUESTO = /presupuest|cuanto (cuesta|vale|costaria|cuestan|se invierte|dinero|plata)|cuanta plata|inversion|invertir|costo (del plan|total)/;
 
 /**
@@ -109,12 +115,14 @@ export class ChatService {
     const herramientas: HerramientaUsada[] = [];
     const acciones: Accion[] = [];
     let corregida = false;
-    // El modelo tiende a rechazar «¿cuánto presupuesto hay?» como fuera de tema: esa pregunta empieza consultando.
-    let obligarConsulta = DE_PRESUPUESTO.test(sinTildes(pregunta));
+    // El modelo tiende a rechazar «¿cuánto presupuesto hay?» y «¿qué zonas atiendo primero?» como fuera de tema: esas
+    // preguntas empiezan consultando.
+    let obligarConsulta = DE_PRESUPUESTO.test(sinTildes(pregunta)) || DE_PRIORIDAD.test(sinTildes(pregunta));
     // Qué clase de consultas hubo: de inmuebles concretos o agregadas (zona, plan, ciudad).
     let deInmuebles = false;
     let agregadas = false;
     let reservaCorregida = false;
+    let temaReintentado = false;
 
     for (let ronda = 1; ronda <= MAXIMO_RONDAS; ronda++) {
       const turno = await this.qvac.conversar(mensajes, DEFINICIONES, TOKENS_POR_RONDA, obligarConsulta);
@@ -138,6 +146,14 @@ export class ChatService {
 
       const texto = limpiarChat(turno.texto ?? "");
       if (!texto) return this.conPlantilla(pregunta, contexto);
+
+      // Rechazó una pregunta que sí es del tema: se le pide otra vez, obligado a consultar.
+      if (!herramientas.length && !temaReintentado && texto.startsWith(FUERA_DE_TEMA.slice(0, 40)) && DEL_TEMA.test(sinTildes(pregunta))) {
+        this.log.warn("El modelo rechazó una pregunta del tema: se le pide otra vez, obligado a consultar");
+        temaReintentado = true;
+        obligarConsulta = true;
+        continue;
+      }
 
       // Fuera de tema: el modelo tiene la orden de rechazarlo, pero no siempre la cumple. Si respondió sin consultar
       // nada y su texto no habla de Cauce (o trae código), sale la frase fija en vez de lo que escribió.

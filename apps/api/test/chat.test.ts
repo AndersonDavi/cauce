@@ -442,6 +442,29 @@ describe("fuera de tema", () => {
     expect(qvac.peticiones).toHaveLength(1);
   });
 
+  it("si rechaza una pregunta del tema, se le pide otra vez obligado a consultar", async () => {
+    const frase = "Solo puedo ayudarte con el riesgo de desastres en Barranquilla y con Cauce: zonas, inmuebles, emergencias, el plan de prevención, los datos cargados y cómo usar la app.";
+    qvac.guion = [{ texto: frase }, { consultas: [["zonas_por_prioridad", {}]] }, { texto: "ZI-01 es la más urgente: mitigar con obra." }];
+    const r = await preguntar("¿Qué zona debería mirar primero?").expect(200);
+    expect(r.body.texto).toMatch(/ZI-01/);
+    expect(r.body.fuente).toBe("qvac");
+    expect(qvac.peticiones[0]!.tool_choice).toBe("auto");
+    expect(qvac.peticiones[1]!.tool_choice).toBe("required");
+
+    // La pregunta del reto empieza consultando: no hay vuelta perdida en un rechazo.
+    qvac.peticiones = [];
+    qvac.guion = [{ consultas: [["zonas_por_prioridad", {}]] }, { texto: "ZI-01 es la más urgente: mitigar con obra." }];
+    await preguntar("¿Qué zonas atiendo primero, con qué medida y por qué?").expect(200);
+    expect(qvac.peticiones[0]!.tool_choice).toBe("required");
+
+    // Lo que no es del tema se sigue rechazando a la primera.
+    qvac.peticiones = [];
+    qvac.guion = [{ texto: frase }];
+    const receta = await preguntar("dame una receta de arepas").expect(200);
+    expect(receta.body.texto).toMatch(FRASE);
+    expect(qvac.peticiones).toHaveLength(1);
+  });
+
   it("el código nunca sale, aunque el resto del texto hable de Cauce", async () => {
     qvac.guion = [{ texto: "Claro:\n```python\nprint('Hola mundo')\n```\nPor cierto, soy el asistente de Cauce para el riesgo en Barranquilla." }];
     const r = await preguntar("cómo hago un hola mundo en Python").expect(200);
