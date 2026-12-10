@@ -1357,3 +1357,30 @@
   gap: var(--esp-2);
   margin-top: 4px;
 }
+
+/* Celular: los controles del mapa van abajo, así que la ruta de hoy sube y se compacta en una fila (título y dos
+   botones). La explicación y «Ver agenda» (Visitas está en la barra de abajo) se quitan; el zoom queda libre. */
+@media (max-width: 900px) {
+  .mapa__pie {
+    top: var(--margen-mapa);
+    bottom: auto;
+    right: calc(var(--margen-mapa) + 44px);
+    max-width: none;
+  }
+  .mapa__ruta {
+    width: 100%;
+    gap: 2px;
+    padding: 8px 10px;
+  }
+  .mapa__ruta-explica,
+  .mapa__ruta-ver,
+  .mapa__solo-nombre,
+  /* «Ver todo» ya está en la tarjeta de la ruta: en los controles quitaría otra fila al mapa. */
+  .mapa__solo-pill {
+    display: none;
+  }
+  .mapa__ruta-acciones {
+    flex-wrap: nowrap;
+    margin-top: 2px;
+  }
+}
