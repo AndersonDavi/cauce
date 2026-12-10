@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
-import type { CambioClave, CambiosPerfil, NuevoGestor, Sesion, Usuario } from "@cauce/contrato";
+import type { CambioClave, CambiosPerfil, DesafioSegundoFactor, NuevoGestor, RespuestaIngreso, Sesion, Usuario } from "@cauce/contrato";
 import { enviarCorreo } from "../common/correo.js";
 import { ErrorApi } from "../common/errores.filter.js";
 import { CONFIG, type Config } from "../config.js";
-import { codigoAlAzar, coincide, huellaDe } from "./claves.js";
+import { codigoAlAzar, coincide, enlaceTotp, huellaDe, huellaDeToken, pasoDelCodigo, secretoTotp, tokenAlAzar } from "./claves.js";
 import { correoDeRecuperacion } from "./correo-recuperacion.js";
-import type { CodigoRecuperacion, Cuenta, Foto, Huella } from "./sesion.tipos.js";
+import type { CodigoRecuperacion, Cuenta, DesafioPendiente, Foto, Huella } from "./sesion.tipos.js";
 
 /** Usuarios de prueba, uno por rol. Los demás gestores los crea el superadministrador (gestores.service.ts). */
 const USUARIOS_DEMO: Omit<Cuenta, "clave">[] = [
@@ -24,6 +24,11 @@ const INTENTOS_CODIGO = 5;
 const ESPERA_ENTRE_CODIGOS_MS = 60_000;
 const CODIGO_INVALIDO = "El código no es válido o ya venció: pide uno nuevo";
 
+/** El desafío de la verificación en dos pasos vence a los 5 minutos y admite 5 códigos equivocados. */
+const VIGENCIA_DESAFIO_MS = 5 * 60_000;
+const INTENTOS_DESAFIO = 5;
+const DESAFIO_VENCIDO = "La verificación venció: vuelve a ingresar con tu clave";
+
 /** Firmas de los formatos de imagen aceptados: se mira el contenido, no la extensión ni lo que diga el navegador. */
 function tipoDeImagen(b: Buffer): string | null {
   if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
@@ -32,9 +37,13 @@ function tipoDeImagen(b: Buffer): string | null {
   return null;
 }
 
-/** Lo que sale de una cuenta: los datos del contrato, sin el nombre de ingreso ni la huella de la clave. */
-export function publico({ usuario: _usuario, clave: _clave, ...datos }: Cuenta): Usuario {
-  return { ...datos };
+/**
+ * Lo que sale de una cuenta: solo los campos del contrato, nombrados uno a uno. Nunca la huella de la clave, el secreto
+ * de la verificación en dos pasos ni los datos internos de la sesión: un campo nuevo en la cuenta no sale por descuido.
+ */
+export function publico(cuenta: Cuenta): Usuario {
+  const { id_usuario, nombre, correo, foto_url, rol } = cuenta;
+  return { id_usuario, nombre, correo, foto_url, rol };
 }
 
 @Injectable()
@@ -45,6 +54,8 @@ export class SesionService {
   private readonly cuentas: Cuenta[];
   /** Códigos pendientes para recuperar la clave, por id de usuario. */
   private readonly recuperaciones = new Map<string, CodigoRecuperacion>();
+  /** Desafíos de verificación en dos pasos pendientes, por la huella de su token. */
+  private readonly desafios = new Map<string, DesafioPendiente>();
   /** Para comparar aunque la cuenta no exista: así la respuesta tarda lo mismo. */
   private readonly huellaDeRelleno: Huella = huellaDe("relleno");
 
@@ -60,8 +71,11 @@ export class SesionService {
     if (config.secretoGenerado) this.log.warn("Sin SECRETO_SESION: se generó uno temporal y las sesiones se pierden al reiniciar");
   }
 
-  /** Comprueba usuario y clave y entrega un token firmado. El mismo error para usuario o clave mal: no se dice cuál. */
-  iniciar(usuario: string, clave: string): Sesion {
+  /**
+   * Comprueba usuario y clave y entrega un token firmado. El mismo error para usuario o clave mal: no se dice cuál.
+   * El superadministrador no recibe la sesión todavía: recibe el desafío de la verificación en dos pasos.
+   */
+  iniciar(usuario: string, clave: string): RespuestaIngreso {
     // Se ingresa con el nombre de usuario o con el correo.
     const buscado = usuario.trim().toLowerCase();
     const cuenta = this.cuentas.find((u) => u.usuario === buscado || u.correo.toLowerCase() === buscado);
@@ -70,7 +84,68 @@ export class SesionService {
     // Una cuenta invitada que aún no elige su clave no entra con ninguna.
     // Una cuenta sin acceso responde igual que una clave equivocada: no se revela que existe.
     if (!cuenta?.clave || cuenta.desactivada || !claveCorrecta) throw new ErrorApi(401, "Usuario o clave incorrectos");
+    return cuenta.rol === "superadmin" ? this.desafioPara(cuenta) : this.sesionDe(cuenta);
+  }
+
+  /**
+   * Primera vez: un secreto nuevo para la app de autenticación (y la clave del servidor pasa a ser temporal). Después:
+   * pedir el código de la app. Un desafío nuevo anula los anteriores de la misma cuenta.
+   */
+  private desafioPara(cuenta: Cuenta): DesafioSegundoFactor {
+    for (const [huella, d] of this.desafios) if (d.id_usuario === cuenta.id_usuario) this.desafios.delete(huella);
+    const token = tokenAlAzar();
+    const vence = Date.now() + VIGENCIA_DESAFIO_MS;
+    if (cuenta.totp) {
+      this.desafios.set(huellaDeToken(token), { id_usuario: cuenta.id_usuario, tipo: "verificar", vence, intentos: 0 });
+      return { segundo_factor: "verificar", desafio: token };
+    }
+    const secreto = secretoTotp();
+    this.desafios.set(huellaDeToken(token), { id_usuario: cuenta.id_usuario, tipo: "configurar", secreto, vence, intentos: 0 });
+    return { segundo_factor: "configurar", desafio: token, otpauth_uri: enlaceTotp(cuenta.correo, secreto) };
+  }
+
+  /** Primera vez: comprueba un código de la app con el secreto nuevo, lo guarda, cambia la clave temporal y abre la sesión. */
+  configurarSegundoFactor(desafio: string, codigo: string, nueva: string): Sesion {
+    const { pendiente, cuenta } = this.desafioVigente(desafio, "configurar");
+    if (cuenta.clave && coincide(nueva, cuenta.clave)) throw new ErrorApi(400, "La clave nueva debe ser distinta de la temporal");
+    const paso = this.comprobarCodigo(pendiente, pendiente.secreto!, codigo, desafio);
+    cuenta.totp = pendiente.secreto;
+    cuenta.ultimoPasoTotp = paso;
+    cuenta.clave = huellaDe(nueva);
+    this.desafios.delete(huellaDeToken(desafio));
     return this.sesionDe(cuenta);
+  }
+
+  /** Ingresos siguientes: el código de la app abre la sesión. El mismo código no sirve dos veces. */
+  verificarSegundoFactor(desafio: string, codigo: string): Sesion {
+    const { pendiente, cuenta } = this.desafioVigente(desafio, "verificar");
+    const paso = this.comprobarCodigo(pendiente, cuenta.totp!, codigo, desafio, cuenta.ultimoPasoTotp);
+    cuenta.ultimoPasoTotp = paso;
+    this.desafios.delete(huellaDeToken(desafio));
+    return this.sesionDe(cuenta);
+  }
+
+  private desafioVigente(desafio: string, tipo: DesafioPendiente["tipo"]): { pendiente: DesafioPendiente; cuenta: Cuenta } {
+    const huella = huellaDeToken(desafio);
+    const pendiente = this.desafios.get(huella);
+    const cuenta = pendiente ? this.cuentas.find((u) => u.id_usuario === pendiente.id_usuario) : undefined;
+    if (!pendiente || pendiente.tipo !== tipo || !cuenta || cuenta.desactivada || Date.now() > pendiente.vence) {
+      if (pendiente && Date.now() > pendiente.vence) this.desafios.delete(huella);
+      throw new ErrorApi(400, DESAFIO_VENCIDO);
+    }
+    return { pendiente, cuenta };
+  }
+
+  /** El paso en que vale el código; si no vale, cuenta el intento y, al agotarlos, anula el desafío. */
+  private comprobarCodigo(pendiente: DesafioPendiente, secreto: string, codigo: string, desafio: string, ultimoPaso?: number): number {
+    const paso = pasoDelCodigo(secreto, codigo);
+    if (paso !== null && (ultimoPaso === undefined || paso > ultimoPaso)) return paso;
+    pendiente.intentos++;
+    if (pendiente.intentos >= INTENTOS_DESAFIO) {
+      this.desafios.delete(huellaDeToken(desafio));
+      throw new ErrorApi(400, "Se agotaron los intentos: vuelve a ingresar con tu clave");
+    }
+    throw new ErrorApi(400, "El código no coincide: escribe el que muestra la app ahora (y revisa que la hora del celular esté bien)");
   }
 
   /** Usuario de un token válido, o null si el token no sirve (mal firmado, vencido o de un usuario que ya no existe). */
@@ -113,7 +188,9 @@ export class SesionService {
   pedirRecuperacion(correo: string): void {
     const cuenta = this.cuentaPorCorreo(correo);
     // Una cuenta invitada elige su primera clave con el enlace de la invitación, no con un código; una sin acceso, nada.
-    if (!cuenta?.clave || cuenta.desactivada) return;
+    // El superadministrador tampoco: un código por correo abriría la sesión sin el segundo paso. Recupera el acceso desde la
+    // configuración del servidor (SUPERADMIN_CLAVE).
+    if (!cuenta?.clave || cuenta.desactivada || cuenta.rol === "superadmin") return;
     const ahora = Date.now();
     const previa = this.recuperaciones.get(cuenta.id_usuario);
     if (previa && ahora - previa.pedido < ESPERA_ENTRE_CODIGOS_MS) return;
@@ -126,7 +203,7 @@ export class SesionService {
   confirmarRecuperacion(correo: string, codigo: string, nueva: string): Sesion {
     const cuenta = this.cuentaPorCorreo(correo);
     const pendiente = cuenta ? this.recuperaciones.get(cuenta.id_usuario) : undefined;
-    if (!cuenta || !pendiente || cuenta.desactivada || Date.now() > pendiente.vence) {
+    if (!cuenta || !pendiente || cuenta.desactivada || cuenta.rol === "superadmin" || Date.now() > pendiente.vence) {
       coincide(codigo, this.huellaDeRelleno);
       if (cuenta) this.recuperaciones.delete(cuenta.id_usuario);
       throw new ErrorApi(400, CODIGO_INVALIDO);

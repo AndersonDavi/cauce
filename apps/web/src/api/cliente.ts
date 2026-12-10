@@ -6,6 +6,7 @@ import {
   type Carga,
   type ConjuntoDatos,
   type CostoReferencia,
+  type DesafioSegundoFactor,
   type EstacionLluvia,
   type EventoHistorico,
   type Hogar,
@@ -13,7 +14,9 @@ import {
   type InmueblesGeoJSON,
   type LecturaLluvia,
   type ParametrosModelo,
+  type RespuestaIngreso,
   type ResultadoInmueble,
+  type Sesion,
   type ZonasGeoJSON,
   PARAMETROS_POR_DEFECTO,
 } from "@cauce/contrato";
@@ -74,7 +77,10 @@ export function vigilarSesion(alVencer: () => void): () => void {
 /** Rol de una cuenta con clave (no la consulta pública). */
 export type RolCuenta = "planeacion" | "campo" | "admin_datos" | "superadmin";
 
-export async function ingresar(usuario: string, clave: string): Promise<{ usuario: string; rol: RolCuenta }> {
+/** Lo que deja el ingreso: la sesión abierta, o el desafío de la verificación en dos pasos (superadministrador). */
+export type ResultadoIngreso = { usuario: string; rol: RolCuenta } | { desafio: DesafioSegundoFactor };
+
+export async function ingresar(usuario: string, clave: string): Promise<ResultadoIngreso> {
   const r = await fetch(`${PREFIJO_API}/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -84,10 +90,26 @@ export async function ingresar(usuario: string, clave: string): Promise<{ usuari
     const cuerpo = (await r.json().catch(() => null)) as { error?: string } | null;
     throw new Error(r.status === 401 ? "Usuario o contraseña incorrectos." : (cuerpo?.error ?? `${r.status} al ingresar`));
   }
-  const d = (await r.json()) as { token: string; usuario: { rol: RolCuenta } };
+  const d = (await r.json()) as RespuestaIngreso;
+  if ("segundo_factor" in d) return { desafio: d };
   localStorage.setItem("cauce.token", d.token);
   return { usuario: usuario.trim(), rol: d.usuario.rol };
 }
+
+/** Verificación en dos pasos: termina el ingreso con el código de la app (y, la primera vez, la clave definitiva). */
+async function segundoFactor(ruta: string, cuerpo: object, usuario: string): Promise<{ usuario: string; rol: RolCuenta }> {
+  const r = await fetch(`${PREFIJO_API}${ruta}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
+  if (!r.ok) {
+    const e = (await r.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(r.status === 429 ? "Demasiados intentos: espera un momento y vuelve a intentar." : (e?.error ?? `${r.status} al verificar`));
+  }
+  const s = (await r.json()) as Sesion;
+  localStorage.setItem("cauce.token", s.token);
+  return { usuario: usuario.trim(), rol: s.usuario.rol };
+}
+export const configurarSegundoFactor = (desafio: string, codigo: string, nueva: string, usuario: string) =>
+  segundoFactor("/auth/segundo-factor/configurar", { desafio, codigo, nueva }, usuario);
+export const verificarSegundoFactor = (desafio: string, codigo: string, usuario: string) => segundoFactor("/auth/segundo-factor", { desafio, codigo }, usuario);
 
 /** Hogares del modo mock: el navegador hace de servidor y los necesita para puntuar una carga nueva. */
 let hogaresMock: Hogar[] = [];

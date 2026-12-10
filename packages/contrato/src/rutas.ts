@@ -14,6 +14,7 @@ import type {
   EstadoIA,
   FichaFamilia,
   CambioRolGestor,
+  ConfiguracionSegundoFactor,
   Gestor,
   Invitacion,
   MensajeAsistente,
@@ -23,7 +24,9 @@ import type {
   RespuestaAsistente,
   ResumenZonaPublico,
   Rol,
+  RespuestaIngreso,
   Sesion,
+  VerificacionSegundoFactor,
   Usuario,
   Visita,
 } from "./operacion.js";
@@ -58,7 +61,10 @@ const FUNCIONARIOS: Rol[] = ["planeacion", "campo", "admin_datos"];
 
 export const RUTAS = {
   // Sesión
-  login: ruta<{ usuario: string; clave: string }, Sesion>("POST", "/auth/login", ["publico"]),
+  // Con verificación en dos pasos (superadministrador) responde un desafío en vez de la sesión: ver DesafioSegundoFactor.
+  login: ruta<{ usuario: string; clave: string }, RespuestaIngreso>("POST", "/auth/login", ["publico"]),
+  configurarSegundoFactor: ruta<ConfiguracionSegundoFactor, Sesion>("POST", "/auth/segundo-factor/configurar", ["publico"]),
+  verificarSegundoFactor: ruta<VerificacionSegundoFactor, Sesion>("POST", "/auth/segundo-factor", ["publico"]),
   yo: ruta<void, Usuario>("GET", "/auth/yo", FUNCIONARIOS),
   // Perfil propio: nombre y correo; la foto va como multipart (campo `foto`, JPG/PNG/WebP, máx. 2 MB).
   actualizarPerfil: ruta<CambiosPerfil, Usuario>("PATCH", "/auth/yo", FUNCIONARIOS),

@@ -349,6 +349,14 @@ describe("gestores: cambiar el rol y quitar o devolver el acceso (#74)", () => {
     await prueba.publico().post("/api/v1/auth/invitacion").send({ token: segundo }).expect(200);
   });
 
+  it("no expone datos internos de la cuenta tras quitar y devolver el acceso, ni el secreto de la verificación en dos pasos", async () => {
+    await prueba.como("superadmin").post("/api/v1/usuarios/u-datos/desactivar").expect(200);
+    await prueba.como("superadmin").post("/api/v1/usuarios/u-datos/reactivar").expect(200);
+    for (const c of await lista()) expect(Object.keys(c).sort()).toEqual(["correo", "estado", "foto_url", "id_usuario", "invitacion_vence", "nombre", "rol"]);
+    const yo = (await prueba.como("superadmin").get("/api/v1/auth/yo").expect(200)).body;
+    expect(Object.keys(yo).sort()).toEqual(["correo", "foto_url", "id_usuario", "nombre", "rol"]);
+  });
+
   it("deja en la auditoría el cambio de rol y quién quitó o devolvió el acceso", async () => {
     const detalles = ((await prueba.como("superadmin").get("/api/v1/auditoria").expect(200)).body as EntradaAuditoria[])
       .filter((e) => e.accion === "cuenta" && e.usuario === "Superadministrador")
