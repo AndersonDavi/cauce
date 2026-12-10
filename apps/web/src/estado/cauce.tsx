@@ -57,9 +57,9 @@ interface EstadoCauce {
   zonasVisibles: Set<string> | null;
   seleccion: string | null;
   seleccionar: (id: string | null) => void;
-  /** Inmuebles de la intervención del plan que está abierta: el mapa se acerca a ellos y atenúa el resto. */
-  intervencion: Set<string> | null;
-  setIntervencion: (ids: Set<string> | null) => void;
+  /** Intervención del plan que está abierta: el mapa se acerca a sus inmuebles, atenúa el resto y marca su zona. */
+  intervencion: Intervencion | null;
+  setIntervencion: (i: Intervencion | null) => void;
   rol: Rol;
   setRol: (r: Rol) => void;
   tema: Tema;
@@ -83,6 +83,12 @@ interface EstadoCauce {
 }
 
 const Contexto = createContext<EstadoCauce | null>(null);
+
+/** Una intervención del plan en el mapa: su zona y sus inmuebles. */
+export interface Intervencion {
+  id_zona: string;
+  inmuebles: Set<string>;
+}
 
 export function useCauce(): EstadoCauce {
   const c = useContext(Contexto);
@@ -108,7 +114,7 @@ export function CauceProvider({ children }: { children: ReactNode }) {
   const [parametros, setParametros] = useState<ParametrosModelo>(PARAMETROS_POR_DEFECTO);
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VACIOS);
   const [seleccion, setSeleccion] = useState<string | null>(null);
-  const [intervencion, setIntervencion] = useState<Set<string> | null>(null);
+  const [intervencion, setIntervencion] = useState<Intervencion | null>(null);
   const [rol, setRol] = useState<Rol>(() => ((JSON.parse(localStorage.getItem("cauce.sesion") ?? "null") as SesionLocal | null)?.rol === "publico" ? "publico" : "planeacion"));
   const [tema, setTemaEstado] = useState<Tema>(temaInicial);
   const [sesion, setSesion] = useState<SesionLocal | null>(() => JSON.parse(localStorage.getItem("cauce.sesion") ?? "null") as SesionLocal | null);

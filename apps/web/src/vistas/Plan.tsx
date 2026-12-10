@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ETIQUETA_MEDIDA } from "@cauce/motor";
 import type { PlanZona } from "@cauce/contrato";
 import { Boton, Chip, COLOR_MEDIDA, COLOR_NIVEL, Deslizador, millones, numero, NumeroAnimado, porcentaje, Segmentado, unDecimal } from "../ui";
-import { FILTROS_VACIOS, useCauce, type VistaMapa } from "../estado/cauce";
+import { useCauce, type VistaMapa } from "../estado/cauce";
 import { planHtml } from "../api/planDocumento";
 
 /** Por qué una intervención va en su puesto: los puntos que suma y cuánto rinden por peso (el criterio del orden). */
@@ -66,8 +66,10 @@ export function Plan() {
   // La intervención abierta se ve en el mapa: sus inmuebles, de cerca. Se compara por la lista de ids para no volver a
   // encuadrar cada vez que el plan se recalcula (mover el presupuesto no cambia qué inmuebles tiene la intervención).
   const { setIntervencion } = c;
-  const idsAbierta = c.simulacion?.plan.zonas.find((z) => z.orden === abierto)?.inmuebles.join(",") ?? "";
-  useEffect(() => setIntervencion(idsAbierta ? new Set(idsAbierta.split(",")) : null), [idsAbierta, setIntervencion]);
+  const elegida = c.simulacion?.plan.zonas.find((z) => z.orden === abierto);
+  const zonaAbierta = elegida?.id_zona ?? "";
+  const idsAbierta = elegida?.inmuebles.join(",") ?? "";
+  useEffect(() => setIntervencion(idsAbierta ? { id_zona: zonaAbierta, inmuebles: new Set(idsAbierta.split(",")) } : null), [zonaAbierta, idsAbierta, setIntervencion]);
   // Al salir de la pestaña Plan el mapa vuelve a mostrar todo.
   useEffect(() => () => setIntervencion(null), [setIntervencion]);
 
@@ -130,14 +132,6 @@ export function Plan() {
             <PorQueElPuesto z={z} />
             <p className="plan__regla">{z.regla}</p>
             {z.alternativa && <Comparacion z={z} />}
-            <Boton
-              tamano="s"
-              onClick={() => {
-                c.setFiltros({ ...FILTROS_VACIOS, id_zona: z.id_zona });
-              }}
-            >
-              Ver la zona en el mapa
-            </Boton>
           </div>
         )}
       </li>
