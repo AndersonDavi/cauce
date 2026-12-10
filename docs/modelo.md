@@ -72,6 +72,12 @@ tiempo. Resultado con el sample: 109 críticos, 283 altos, 341 medios y 177 bajo
 Costos de `costos_referencia.csv` (ficticios). Los metros de obra por inmueble y el costo de comunicación son supuestos
 propios, editables.
 
+**Mitigar o reubicar.** En cada grupo de mitigar o reubicar se simula también la otra opción sobre los mismos inmuebles
+(reubicar si se eligió mitigar; mitigar con obra si se eligió reubicar), con su costo y los críticos que bajarían. La
+conclusión dice por qué se queda la elegida: logra lo mismo por menos, protege a más familias o, en R1, que una obra no
+garantiza la seguridad de una vivienda frágil en ladera con amenaza alta. Se ve en el plan y en
+[plan-prevencion.md](plan-prevencion.md).
+
 ## Orden y meta
 
 1. Los inmuebles con medida se agrupan por zona y medida.

@@ -793,6 +793,40 @@
   color: var(--apagado);
 }
 
+/* Mitigar o reubicar: las dos opciones lado a lado; la elegida, con borde. */
+.plan__comparar {
+  display: grid;
+  gap: 8px;
+}
+.plan__comparar-titulo {
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--apagado);
+}
+.plan__comparar-opciones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.plan__opcion {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-m);
+  font-size: var(--texto-s);
+}
+.plan__opcion--elegida {
+  border-color: var(--texto);
+}
+.plan__opcion-nombre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--texto-xs);
+}
+
 /* Abajo al centro: arriba están los controles del mapa y se montaban encima. */
 .mapa__aviso {
   position: absolute;
