@@ -41,6 +41,8 @@ services:
       QVAC_URL: ${QVAC_URL:-}
       QVAC_API_KEY: ${QVAC_API_KEY:-}
       QVAC_MODELO: ${QVAC_MODELO:-}
+      QVAC_LIMITE_S: ${QVAC_LIMITE_S:-15}
+      QVAC_SIN_RAZONAR: ${QVAC_SIN_RAZONAR:-}
     depends_on:
       db:
         condition: service_healthy

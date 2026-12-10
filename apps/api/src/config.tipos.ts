@@ -68,4 +68,14 @@ export interface ConfigQvac {
   /** Token Bearer del servidor. Nunca se escribe en logs ni en respuestas. */
   clave: string | null;
   modelo: string | null;
+  /**
+   * Cuánto se espera cada respuesta (QVAC_LIMITE_S, 15 s por defecto). Un QVAC en un portátil, sin GPU dedicada, tarda
+   * más con el contexto del chat: súbelo para que no caiga a la plantilla.
+   */
+  limiteMs: number;
+  /**
+   * QVAC_SIN_RAZONAR=1: agrega `/no_think` al mensaje de sistema. Los Qwen3 pequeños en local ignoran `reasoning_effort`
+   * y se ponen a razonar antes de responder; con esto contestan directo (en un portátil, la diferencia son minutos).
+   */
+  sinRazonar: boolean;
 }

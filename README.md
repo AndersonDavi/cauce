@@ -200,6 +200,8 @@ Ningún `.env` se sube al repo: copia el `.env.example` que corresponda y pon tu
 | `QVAC_URL` | vacío | Servidor de QVAC, sin `/v1`. Vacío = plantillas. Desde Docker a un QVAC en el mismo equipo: `http://host.docker.internal:11435` |
 | `QVAC_API_KEY` | vacío | Token Bearer del servidor de QVAC |
 | `QVAC_MODELO` | vacío | Id del modelo, como lo lista `/v1/models` |
+| `QVAC_LIMITE_S` | `15` | Segundos que se espera cada respuesta de QVAC. Con QVAC en un portátil sin GPU dedicada, súbelo (por ejemplo, 120) |
+| `QVAC_SIN_RAZONAR` | vacío | `1` agrega `/no_think` al mensaje de sistema: los Qwen3 pequeños en local responden sin razonar antes, mucho más rápido |
 | `SECRETO_SESION` | vacío | Cadena larga al azar para firmar los tokens. Vacío = uno nuevo en cada arranque (las sesiones se pierden al reiniciar) |
 | `CLAVE_DEMO` | `cauce-demo` | Clave de las cuentas de demostración |
 | `SUPERADMIN_CORREO` · `SUPERADMIN_CLAVE` | vacío | Superadministrador: la cuenta que crea las de los gestores. Van las dos o ninguna; sin ellas solo hay uno de prueba en desarrollo. La clave es **temporal**: en el primer ingreso se configura la verificación en dos pasos (app de autenticación) y se elige la definitiva. Como las cuentas viven en memoria, al reiniciar la API vuelve a ser la del `.env` y se configura otra vez |

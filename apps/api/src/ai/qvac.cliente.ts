@@ -56,7 +56,9 @@ export class QvacCliente {
   private modeloVisto: string | null = null;
   private servidorVisto: ServidorVisto | null = null;
 
-  constructor(@Inject(CONFIG) private readonly config: Config) {}
+  constructor(@Inject(CONFIG) private readonly config: Config) {
+    if (config.qvac) this.tiempos.limiteMs = config.qvac.limiteMs;
+  }
 
   get configurado(): boolean {
     return this.config.qvac !== null;
@@ -153,6 +155,12 @@ export class QvacCliente {
     const qvac = this.config.qvac;
     if (!qvac) return null;
 
+    // Qwen3 en local: `/no_think` en el mensaje de sistema evita que razone antes de responder.
+    if (qvac.sinRazonar && Array.isArray(peticion.messages)) {
+      const mensajes = peticion.messages as { role: string; content: unknown }[];
+      peticion = { ...peticion, messages: mensajes.map((m, i) => (i === mensajes.findIndex((x) => x.role === "system") && typeof m.content === "string" ? { ...m, content: `${m.content}
+/no_think` } : m)) };
+    }
     const cuerpo = JSON.stringify({
       ...(qvac.modelo ? { model: qvac.modelo } : {}),
       temperature: 0.2,
