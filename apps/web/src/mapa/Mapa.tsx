@@ -507,9 +507,9 @@ export function Mapa(props: MapaProps) {
         }
       }
       anterior = ahora;
-      // ~24 cuadros por segundo, también mientras se arrastra. Sin zonas de amenaza en pantalla no se anima: así el mapa
+      // ~30 cuadros por segundo, también mientras se arrastra. Sin zonas de amenaza en pantalla no se anima: así el mapa
       // no se redibuja sin necesidad (lo caro es redibujar el 3D, no actualizar los efectos).
-      if (ahora - previo >= 42 && m.getZoom() >= 12.5 && hayAmenazasEnVista(m, amenazas3d, filtroEscena.zonas)) {
+      if (ahora - previo >= 30 && m.getZoom() >= 12.5 && hayAmenazasEnVista(m, amenazas3d, filtroEscena.zonas)) {
         previo = ahora;
         cuadroAmenazas3d(m, amenazas3d, (ahora - inicio) / 1000);
       }

@@ -58,7 +58,7 @@ void main() {
   if (dentro < 0.01) discard;
 
   float o1 = fbm(vec2(p.x * 0.045 - uT * 0.55, p.y * 0.08));
-  float o2 = fbm(vec2(p.x * 0.11 - uT * 0.95, p.y * 0.16 + uT * 0.12));
+  float o2 = ruido(vec2(p.x * 0.11 - uT * 0.95, p.y * 0.16 + uT * 0.12));
   float onda = o1 * 0.6 + o2 * 0.4;
   vec3 color = mix(vec3(0.05, 0.22, 0.60), vec3(0.30, 0.62, 0.97), smoothstep(0.25, 0.75, onda));
   // Lo desbordado va más turbio que el cauce.
@@ -70,7 +70,7 @@ void main() {
   // Brillos.
   color += vec3(0.30) * smoothstep(0.70, 0.82, o2);
   // Espuma en la orilla.
-  float espuma = smoothstep(orilla - 7.0, orilla - 1.5, vDist) * (0.45 + 0.55 * fbm(p * 0.22 + uT * 0.8)) * (0.25 + 0.75 * crecida);
+  float espuma = smoothstep(orilla - 7.0, orilla - 1.5, vDist) * (0.45 + 0.55 * ruido(p * 0.3 + uT * 0.8)) * (0.25 + 0.75 * crecida);
   color = mix(color, vec3(0.94, 0.97, 1.0), espuma * 0.85);
   gl_FragColor = vec4(color, dentro * mix(0.80, 0.94, espuma));
 }
