@@ -18,14 +18,15 @@ export interface Config {
   claveDemo: string;
   /** Cuenta del superadministrador, el único que crea gestores. null = no hay y nadie puede crear cuentas. */
   superadmin: ConfigSuperadmin | null;
-  /** Dirección pública de la web, sin barra final: con ella se arman los enlaces que van por correo. */
+  /**
+   * Dirección con la que la gente abre la web, sin barra final. Con ella se arman los enlaces que van por correo y la
+   * dirección del logo de los correos (este solo si la dirección es pública: Gmail no puede pedirlo a localhost).
+   */
   urlWeb: string;
   /** Bot de Telegram para los avisos a la zona. null = el canal queda simulado. */
   telegram: ConfigTelegram | null;
   /** Correo por Brevo: avisos a la zona (si hay buzón de destino), códigos para recuperar la clave e invitaciones. null = sin correo. */
   correo: ConfigCorreo | null;
-  /** Dirección pública de la app (https://…, sin / al final). Los correos piden de ahí el logo. null = sin logo en imagen. */
-  urlPublica: string | null;
   /** Ingresos por minuto desde una misma dirección antes de responder 429. */
   limiteIngresos: number;
   /** Pedidos de código para recuperar la clave cada 10 minutos desde una misma dirección. */

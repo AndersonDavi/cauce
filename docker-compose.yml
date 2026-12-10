@@ -26,7 +26,7 @@ services:
       # Superadministrador (crea las cuentas de los gestores). Sin las dos variables no hay ninguno.
       SUPERADMIN_CORREO: ${SUPERADMIN_CORREO:-}
       SUPERADMIN_CLAVE: ${SUPERADMIN_CLAVE:-}
-      # Dirección con la que la gente abre la web: va en los enlaces de invitación que salen por correo.
+      # Dirección con la que la gente abre la web: va en los enlaces de invitación y, si es pública, en el logo de los correos.
       URL_WEB: ${URL_WEB:-http://127.0.0.1:8080}
       # Avisos reales por Telegram y correo (Brevo). Sin estas variables, esos canales quedan simulados.
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
@@ -34,8 +34,6 @@ services:
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       CORREO_REMITENTE: ${CORREO_REMITENTE:-}
       CORREO_DESTINO: ${CORREO_DESTINO:-}
-      # Dirección pública de la app: los correos piden de ahí el logo (/correo/logo.png). Vacía = sin logo en imagen.
-      URL_PUBLICA: ${URL_PUBLICA:-}
       LIMITE_INGRESOS_POR_MINUTO: ${LIMITE_INGRESOS_POR_MINUTO:-10}
       LIMITE_RECUPERACION: ${LIMITE_RECUPERACION:-5}
       # Servidor de inferencia de QVAC (el del reto o uno propio fuera de Docker). Sin QVAC_URL, plantillas.
