@@ -393,12 +393,12 @@ function DialogoAgendar({ prioridad, zona, funcionarios, agenda, onCerrar, onAge
   useEffect(() => {
     if (prioridad) {
       setFecha(hoyLocal());
-      // Si hay uno solo, ya queda elegido.
-      setPara(funcionarios?.length === 1 ? funcionarios[0]!.nombre : "");
+      // Nadie queda elegido de antemano, ni cuando hay uno solo: quien agenda dice a quién se lo asigna.
+      setPara("");
       setError(null);
       setErrorPara(undefined);
     }
-  }, [prioridad, funcionarios]);
+  }, [prioridad]);
   const elige = funcionarios !== null;
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
