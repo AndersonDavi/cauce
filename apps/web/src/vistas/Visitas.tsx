@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { FuncionarioCampo, Inmueble, ParametrosModelo, ResultadoInmueble, Visita, VisitaProgramada } from "@cauce/contrato";
 import { ETIQUETA_MOTIVO, priorizarVisitas, riesgoConVisita, type MotivoVisita, type PrioridadVisita } from "@cauce/motor";
-import { Aviso, AreaTexto, Boton, BotonEnlace, Chip, ElegirPersona, ChipNivel, Cifra, COLOR_NIVEL, Dialogo, ETIQUETA_NIVEL, EstadoVacio, Esqueleto, IconoVisitas, Segmentado, Selector, Tarjeta, fechaLarga, numero } from "../ui";
+import { Aviso, AreaTexto, Boton, BotonEnlace, Calendario, Chip, ElegirPersona, ChipNivel, Cifra, COLOR_NIVEL, Dialogo, ETIQUETA_NIVEL, EstadoVacio, Esqueleto, IconoVisitas, Segmentado, Selector, Tarjeta, fechaLarga, numero } from "../ui";
 import { useCauce } from "../estado/cauce";
 import {
   comoLlegar,
@@ -51,8 +51,9 @@ const COLOR_MOTIVO: Record<MotivoVisita, string> = {
 function nombreDia(fecha: string): string {
   if (fecha === hoyLocal()) return "Hoy";
   if (fecha === hoyLocal(1)) return "Mañana";
-  if (fecha < hoyLocal()) return `Atrasada · ${fechaLarga(fecha)}`;
-  return fechaLarga(fecha);
+  // Al mediodía: AAAA-MM-DD sola se lee como medianoche UTC, que en Colombia es el día anterior.
+  if (fecha < hoyLocal()) return `Atrasada · ${fechaLarga(`${fecha}T12:00:00`)}`;
+  return fechaLarga(`${fecha}T12:00:00`);
 }
 
 /** Lo que cambia el riesgo con el estado observado, si cambia algo. */
@@ -467,23 +468,17 @@ function DialogoAgendar({ prioridad, zona, funcionarios, agenda, onCerrar, onAge
               <Esqueleto alto={56} />
             ))}
           <span className="ui-campo__etiqueta">¿Qué día?</span>
-          <Segmentado<string>
-            etiqueta="¿Qué día?"
-            lleno
-            valor={fecha === hoyLocal() ? "hoy" : fecha === hoyLocal(1) ? "manana" : "otro"}
-            onCambio={(v) => setFecha(v === "hoy" ? hoyLocal() : v === "manana" ? hoyLocal(1) : hoyLocal(2))}
-            opciones={[
-              { valor: "hoy", etiqueta: "Hoy" },
-              { valor: "manana", etiqueta: "Mañana" },
-              { valor: "otro", etiqueta: "Otro día" },
-            ]}
+          {/* En cada día, cuántas visitas pendientes tiene ya quien va (para repartir la carga). */}
+          <Calendario
+            etiqueta="Día de la visita"
+            valor={fecha}
+            onCambio={setFecha}
+            min={hoyLocal()}
+            max={hoyLocal(60)}
+            marcas={agenda
+              .filter((p) => !p.id_visita && (!elige || p.funcionario.toLowerCase() === para.toLowerCase()))
+              .reduce<Record<string, number>>((m, p) => ({ ...m, [p.fecha]: (m[p.fecha] ?? 0) + 1 }), {})}
           />
-          {fecha !== hoyLocal() && fecha !== hoyLocal(1) && (
-            <label className="ui-campo">
-              <span className="ui-campo__etiqueta">Fecha</span>
-              <input className="ui-input" type="date" value={fecha} min={hoyLocal()} max={hoyLocal(60)} onChange={(e) => e.target.value && setFecha(e.target.value)} />
-            </label>
-          )}
           {error && <Aviso tipo="error">{error}</Aviso>}
           <div className="visitas__acciones">
             <Boton variante="fantasma" onClick={onCerrar}>

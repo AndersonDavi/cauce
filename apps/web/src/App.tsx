@@ -27,7 +27,7 @@ import {
   MenuUsuario,
   numero,
   RielNavegacion,
-  Segmentado, BotonEnlace, IconoRuta, useCelular } from "./ui";
+  Segmentado, BotonEnlace, IconoRuta, useCelular, Calendario } from "./ui";
 import { useCauce } from "./estado/cauce";
 import { useRuta, type Ruta } from "./estado/ruta";
 import { MODO } from "./api/cliente";
@@ -132,6 +132,7 @@ function Territorio({ publico }: { publico: boolean }) {
   const [verRuta, setVerRuta] = useState(false);
   const agendaMapa = useAgendaMapa(conAgenda, rol === "campo" ? (c.perfil?.nombre ?? c.sesion?.usuario ?? null) : null, c.inmueblePorId, puesto, diaRuta);
   const posDia = agendaMapa.dia ? agendaMapa.dias.indexOf(agendaMapa.dia) : -1;
+  const [calendarioRuta, setCalendarioRuta] = useState(false);
   // «Solo mi agenda»: el mapa se acerca a las visitas agendadas y atenúa los demás inmuebles (como una intervención del
   // plan abierta). Sin visitas agendadas no hay nada que mostrar y vuelve a todo.
   const [soloAgenda, setSoloAgenda] = useState(false);
@@ -160,25 +161,55 @@ function Territorio({ publico }: { publico: boolean }) {
 
   // Ruta del día: en escritorio, tarjeta en el pie del mapa; en el celular, un botón redondo bajo el de info que la
   // abre en un globo (la tarjeta fija le quitaba medio mapa y empujaba los controles).
+  // Capas: en escritorio va con los controles; en el celular, en la columna derecha bajo la ruta (abajo no cabía y su
+  // menú se salía de la pantalla).
+  const menuCapas = (
+    <MenuOpciones
+      etiqueta={<span className="mapa__texto-control">Capas</span>}
+      icono={<IconoRelieve />}
+      titulo="Qué se ve en el mapa"
+      opciones={[
+        { id: "relieve", etiqueta: "Relieve (altura del terreno)", activa: capas.relieve },
+        { id: "edificios", etiqueta: "Edificios", activa: capas.edificios },
+        ...(!publico ? [{ id: "calor", etiqueta: "Mapa de calor del riesgo", activa: capas.calor }] : []),
+        { id: "zonas", etiqueta: "Zonas de amenaza", activa: capas.zonas },
+        { id: "cauces", etiqueta: "Cauces", activa: capas.cauces },
+        { id: "nombres", etiqueta: "Nombres de las zonas", activa: capas.nombres },
+        ...(conAgenda ? [{ id: "agenda", etiqueta: "Visitas agendadas y ruta del día", activa: capas.agenda }] : []),
+      ]}
+      onCambio={(id, activa) => setCapas({ ...capas, [id]: activa })}
+      atajos={[
+        ...(!publico
+          ? [{ etiqueta: "Solo inmuebles", onClick: () => setCapas({ zonas: false, calor: false, cauces: false, nombres: false, relieve: false, edificios: false, agenda: capas.agenda }) }]
+          : []),
+        ...(conAgenda && idsAgenda.size > 0 ? [{ etiqueta: nombreSoloAgenda, onClick: () => { setCapas({ ...capas, agenda: true }); setSoloAgenda(true); } }] : []),
+        { etiqueta: "Mostrar todo", onClick: () => { setCapas(TODAS_LAS_CAPAS); setSoloAgenda(false); } },
+      ]}
+    />
+  );
   const hayRuta = conAgenda && capas.agenda && agendaMapa.ruta.length > 0;
   const tarjetaRuta = hayRuta ? (
   <div className="mapa__ruta" role="region" aria-label="Ruta del día">
-                <div className="mapa__ruta-cabeza">
-                  {agendaMapa.dias.length > 1 && (
-                    <Boton tamano="s" variante="fantasma" className="mapa__ruta-flecha" aria-label="Día anterior con visitas" disabled={posDia <= 0} onClick={() => setDiaRuta(agendaMapa.dias[posDia - 1]!)}>
-                      ‹
-                    </Boton>
-                  )}
+                {/* El título abre un calendario con los días que tienen visitas; se elige uno y la ruta pasa a ese día. */}
+                <button type="button" className="mapa__ruta-cabeza" aria-expanded={calendarioRuta} onClick={() => setCalendarioRuta(!calendarioRuta)}>
                   <span className="mapa__ruta-titulo">
                     {tituloRuta(agendaMapa.dia!)} · {agendaMapa.ruta.length} visita{agendaMapa.ruta.length === 1 ? "" : "s"}
                     {agendaMapa.ruta.some((p) => p.atrasada) && <span className="mapa__ruta-nota"> · incluye atrasadas</span>}
                   </span>
-                  {agendaMapa.dias.length > 1 && (
-                    <Boton tamano="s" variante="fantasma" className="mapa__ruta-flecha" aria-label="Día siguiente con visitas" disabled={posDia >= agendaMapa.dias.length - 1} onClick={() => setDiaRuta(agendaMapa.dias[posDia + 1]!)}>
-                      ›
-                    </Boton>
-                  )}
-                </div>
+                  <span className="mapa__ruta-cambiar">{calendarioRuta ? "Cerrar" : "Otro día"}</span>
+                </button>
+                {calendarioRuta && (
+                  <Calendario
+                    etiqueta="Día de la ruta"
+                    valor={agendaMapa.dia}
+                    soloMarcados
+                    marcas={Object.fromEntries(agendaMapa.dias.map((d) => [d, agendaMapa.todos.filter((p) => p.dia === d).length]))}
+                    onCambio={(d) => {
+                      setDiaRuta(d);
+                      setCalendarioRuta(false);
+                    }}
+                  />
+                )}
                 {agendaMapa.dia !== hoyLocal() && !agendaMapa.dias.includes(hoyLocal()) && posDia === 0 && (
                   <span className="mapa__ruta-nota">{rol === "campo" ? "Hoy no tienes visitas agendadas: esta es la próxima." : "Hoy no hay visitas agendadas: esta es la próxima."}</span>
                 )}
@@ -278,28 +309,7 @@ function Territorio({ publico }: { publico: boolean }) {
               { valor: "satelite", etiqueta: "Satélite" },
             ]}
           />
-          <MenuOpciones
-            etiqueta={<span className="mapa__texto-control">Capas</span>}
-            icono={<IconoRelieve />}
-            titulo="Qué se ve en el mapa"
-            opciones={[
-              { id: "relieve", etiqueta: "Relieve (altura del terreno)", activa: capas.relieve },
-              { id: "edificios", etiqueta: "Edificios", activa: capas.edificios },
-              ...(!publico ? [{ id: "calor", etiqueta: "Mapa de calor del riesgo", activa: capas.calor }] : []),
-              { id: "zonas", etiqueta: "Zonas de amenaza", activa: capas.zonas },
-              { id: "cauces", etiqueta: "Cauces", activa: capas.cauces },
-              { id: "nombres", etiqueta: "Nombres de las zonas", activa: capas.nombres },
-              ...(conAgenda ? [{ id: "agenda", etiqueta: "Visitas agendadas y ruta del día", activa: capas.agenda }] : []),
-            ]}
-            onCambio={(id, activa) => setCapas({ ...capas, [id]: activa })}
-            atajos={[
-              ...(!publico
-                ? [{ etiqueta: "Solo inmuebles", onClick: () => setCapas({ zonas: false, calor: false, cauces: false, nombres: false, relieve: false, edificios: false, agenda: capas.agenda }) }]
-                : []),
-              ...(conAgenda && idsAgenda.size > 0 ? [{ etiqueta: nombreSoloAgenda, onClick: () => { setCapas({ ...capas, agenda: true }); setSoloAgenda(true); } }] : []),
-              { etiqueta: "Mostrar todo", onClick: () => { setCapas(TODAS_LAS_CAPAS); setSoloAgenda(false); } },
-            ]}
-          />
+          {!celular && menuCapas}
           {verSoloAgenda && (
             <Boton variante="primario" tamano="s" aria-pressed className="mapa__solo-pill" onClick={() => setSoloAgenda(false)} title="Volver a ver todos los inmuebles">
               <span className="mapa__solo-nombre">{nombreSoloAgenda} · </span>Ver todo
@@ -323,7 +333,9 @@ function Territorio({ publico }: { publico: boolean }) {
             </Boton>
           )}
         </div>
-        {celular && hayRuta && (
+        {celular && (
+          <div className="mapa__columna">
+            {hayRuta && (
           <div className="mapa__ruta-flotante">
             <button
               type="button"
@@ -339,6 +351,9 @@ function Territorio({ publico }: { publico: boolean }) {
               </span>
             </button>
             {verRuta && <div className="mapa__ruta-globo">{tarjetaRuta}</div>}
+          </div>
+            )}
+            {menuCapas}
           </div>
         )}
         {/* Pie izquierdo del mapa: la ruta de hoy arriba y las leyendas abajo, en el espacio libre junto a los controles. */}
