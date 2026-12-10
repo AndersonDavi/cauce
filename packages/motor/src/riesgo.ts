@@ -2,7 +2,9 @@
 // Cada factor es un promedio ponderado de variables normalizadas a [0,1]; cada variable queda como `Contribucion`.
 
 import {
+  MINIMO_INMUEBLES_VULNERABLES,
   NIVELES,
+  type ConteoNivel,
   type Contribucion,
   type EventoHistorico,
   type Factor,
@@ -149,13 +151,13 @@ function social(inm: Inmueble, hogares: Hogar[]) {
   const dependientes = inm.menores_5 + inm.adultos_mayores + inm.personas_discapacidad;
   const peorSisben = hogares.reduce((m, h) => Math.max(m, ESCALAS.sisben[h.grupo_sisben] ?? 0.5), hogares.length ? 0 : 0.5);
   const peorTenencia = hogares.reduce((m, h) => Math.max(m, ESCALAS.tenencia[h.tenencia] ?? 0.5), hogares.length ? 0 : 0.5);
-  const grupos = [...new Set(hogares.map((h) => h.grupo_sisben))].join(", ") || "sin hogares";
-  const tenencias = [...new Set(hogares.map((h) => h.tenencia))].join(", ") || "sin hogares";
+  // Las etiquetas del factor social no llevan valores (ni conteos ni SISBÉN ni tenencia): viajan con cada resultado
+  // y no deben decir quién vive en el inmueble.
   const t: Termino[] = [
-    { variable: "dependientes", etiqueta: `${inm.menores_5} menores de 5, ${inm.adultos_mayores} adultos mayores, ${inm.personas_discapacidad} con discapacidad`, valor: personas ? clamp(dependientes / personas / 0.6) : 0, peso: p.dependientes },
-    { variable: "grupo_sisben", etiqueta: `SISBÉN ${grupos}`, valor: peorSisben, peso: p.sisben, imputado: hogares.length === 0 },
-    { variable: "tenencia", etiqueta: `Tenencia: ${tenencias}`, valor: peorTenencia, peso: p.tenencia, imputado: hogares.length === 0 },
-    { variable: "num_personas", etiqueta: `${personas} personas`, valor: clamp(personas / 10), peso: p.personas },
+    { variable: "dependientes", etiqueta: "Población dependiente (menores, mayores o con discapacidad)", valor: personas ? clamp(dependientes / personas / 0.6) : 0, peso: p.dependientes },
+    { variable: "grupo_sisben", etiqueta: "Condición socioeconómica (SISBÉN)", valor: peorSisben, peso: p.sisben, imputado: hogares.length === 0 },
+    { variable: "tenencia", etiqueta: "Tenencia de la vivienda", valor: peorTenencia, peso: p.tenencia, imputado: hogares.length === 0 },
+    { variable: "num_personas", etiqueta: "Personas en el hogar", valor: clamp(personas / 10), peso: p.personas },
     { variable: "estrato", etiqueta: `Estrato ${inm.estrato}`, valor: ESCALAS.estrato[inm.estrato] ?? 0.6, peso: p.estrato },
   ];
   return combinar("social", t);
@@ -216,9 +218,16 @@ export function aplicarEfecto<R extends Omit<ResultadoInmueble, "posicion">>(r: 
   return { ...r, A, Vf, Vs, E, puntaje, nivel: nivelDe(puntaje, parametros.cortes) };
 }
 
-/** Mismos factores, otros pesos o cortes: puntaje, nivel y posición nuevos. */
-export function reponderar(resultados: ResultadoInmueble[], inmuebles: Inmueble[], parametros: ParametrosModelo): ResultadoInmueble[] {
-  return asignarPosiciones(resultados.map((r) => aplicarEfecto(r, {}, parametros)), inmuebles);
+/**
+ * Mismos factores, otros pesos o cortes: puntaje, nivel y posición nuevos. No necesita los inmuebles: a igual puntaje
+ * se respeta la posición que ya traían (que desempató por personas vulnerables en el servidor), así el navegador puede
+ * reordenar sin recibir cuántas personas vulnerables vive en cada inmueble.
+ */
+export function reponderar(resultados: ResultadoInmueble[], parametros: ParametrosModelo): ResultadoInmueble[] {
+  return resultados
+    .map((r) => ({ ...aplicarEfecto(r, {}, parametros), previa: r.posicion }))
+    .sort((a, b) => b.puntaje - a.puntaje || a.previa - b.previa || a.id_inmueble.localeCompare(b.id_inmueble))
+    .map(({ previa: _previa, ...r }, i) => ({ ...r, posicion: i + 1 }));
 }
 
 /** Vulnerables de un inmueble: menores de 5, adultos mayores y personas con discapacidad. */
@@ -236,18 +245,33 @@ export function calcularRiesgo(datos: DatosMotor, parametros: ParametrosModelo, 
   return asignarPosiciones(datos.inmuebles.map((i) => evaluarInmueble(i, ctx, parametros)), datos.inmuebles);
 }
 
-export function calcularIndicadores(datos: Pick<DatosMotor, "inmuebles">, resultados: Pick<ResultadoInmueble, "id_inmueble" | "nivel">[]): Indicadores {
+/**
+ * Inmuebles y personas por nivel. Los menores de 5, adultos mayores y personas con discapacidad solo se dan cuando no
+ * señalan casas: sin filtros (`conFiltros`, porque un barrio y un nivel pueden dejar un solo inmueble) y en niveles con
+ * al menos MINIMO_INMUEBLES_VULNERABLES inmuebles. Si no, van en `null`.
+ */
+export function calcularIndicadores(
+  datos: Pick<DatosMotor, "inmuebles">,
+  resultados: Pick<ResultadoInmueble, "id_inmueble" | "nivel">[],
+  { conFiltros = false }: { conFiltros?: boolean } = {},
+): Indicadores {
   const porId = new Map(datos.inmuebles.map((i) => [i.id_inmueble, i]));
-  const ind = Object.fromEntries(NIVELES.map((n) => [n, { inmuebles: 0, personas: 0, menores_5: 0, adultos_mayores: 0, personas_discapacidad: 0 }])) as Indicadores;
+  const suma = Object.fromEntries(NIVELES.map((n) => [n, { inmuebles: 0, personas: 0, menores_5: 0, adultos_mayores: 0, personas_discapacidad: 0 }])) as Record<NivelRiesgo, Record<keyof ConteoNivel, number>>;
   for (const r of resultados) {
     const inm = porId.get(r.id_inmueble);
     if (!inm) continue;
-    const c = ind[r.nivel];
+    const c = suma[r.nivel];
     c.inmuebles++;
     c.personas += inm.num_personas;
     c.menores_5 += inm.menores_5;
     c.adultos_mayores += inm.adultos_mayores;
     c.personas_discapacidad += inm.personas_discapacidad;
   }
-  return ind;
+  return Object.fromEntries(
+    NIVELES.map((n) => {
+      const c = suma[n];
+      const ocultar = conFiltros || c.inmuebles < MINIMO_INMUEBLES_VULNERABLES;
+      return [n, ocultar ? { ...c, menores_5: null, adultos_mayores: null, personas_discapacidad: null } : c];
+    }),
+  ) as Indicadores;
 }

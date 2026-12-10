@@ -2,7 +2,7 @@
 // esto; en real la arma el servidor con las mismas reglas. La ficha es pública: solo lleva la vivienda y su riesgo,
 // nunca datos del hogar (nombres, teléfonos, composición, SISBÉN), por Ley 1581.
 
-import type { EventoHistorico, FichaFamilia, Inmueble, Medida, NivelRiesgo, PlanZona, ResultadoInmueble, TipoAmenaza } from "@cauce/contrato";
+import type { EventoHistorico, FichaFamilia, InmuebleMapa, Medida, NivelRiesgo, PlanZona, ResultadoInmueble, TipoAmenaza } from "@cauce/contrato";
 
 // ---------- Código público ----------
 
@@ -154,7 +154,7 @@ export function medidaDelPlan(zonas: Pick<PlanZona, "inmuebles" | "medida" | "de
 // ---------- Por qué ----------
 
 type EntradaPorque = Pick<
-  Inmueble,
+  InmuebleMapa,
   | "tipo_amenaza"
   | "nivel_amenaza"
   | "distancia_cauce_m"
@@ -228,7 +228,7 @@ export function frasesPorque(inm: EntradaPorque, contribuciones: Aporte[], event
 // ---------- Texto de presentación (plantilla) ----------
 
 /** Párrafo breve y amable. La IA local lo redactará más adelante; mientras tanto, esta plantilla con las mismas cifras. */
-export function textoPlantilla(inm: Pick<Inmueble, "direccion_aprox" | "barrio" | "tipo_amenaza">, nivel: NivelRiesgo): string {
+export function textoPlantilla(inm: Pick<InmuebleMapa, "direccion_aprox" | "barrio" | "tipo_amenaza">, nivel: NivelRiesgo): string {
   return (
     `Esta ficha reúne lo que conviene saber sobre la vivienda en ${inm.direccion_aprox}, barrio ${inm.barrio}. ` +
     `Está en una zona con amenaza de ${AMENAZA_DE[inm.tipo_amenaza]} y su nivel de riesgo es ${FRASE_NIVEL[nivel].titulo.replace("Riesgo ", "")}. ` +
@@ -239,7 +239,7 @@ export function textoPlantilla(inm: Pick<Inmueble, "direccion_aprox" | "barrio" 
 // ---------- Ficha completa ----------
 
 export interface EntradaFicha {
-  inmueble: Inmueble;
+  inmueble: InmuebleMapa;
   resultado: ResultadoInmueble;
   /** Emergencias registradas en la zona del inmueble. */
   eventosZona: number;

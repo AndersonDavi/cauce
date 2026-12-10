@@ -5,13 +5,16 @@ import { NIVELES } from "@cauce/contrato";
 import { Chip, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, numero } from "../ui";
 import { useCauce } from "../estado/cauce";
 import { resumenPublico, tramoZona } from "../api/publico";
+import { inmueblesVigentesMock, MODO } from "../api/cliente";
 
 /** Resumen por zona de la consulta pública: con la API llega agregado (GET /publico/zonas); con los datos de ejemplo se
- * arma aquí con la misma forma. Lo usan la lista y el color del mapa. */
+ * arma aquí con la misma forma (con los inmuebles completos del mock, porque cuenta personas). Lo usan la lista y el
+ * color del mapa. */
 export function useResumenPublico() {
   const { datos, publico, resultadoPorId } = useCauce();
   return useMemo(() => {
-    const resumen = publico?.resumen ?? (datos ? resumenPublico(datos.zonas, datos.inmuebles, (id) => resultadoPorId.get(id)?.nivel) : []);
+    const local = MODO === "mock" && datos ? resumenPublico(datos.zonas, inmueblesVigentesMock(), (id) => resultadoPorId.get(id)?.nivel) : [];
+    const resumen = publico?.resumen ?? local;
     return [...resumen].sort((a, b) => b.inmuebles_por_nivel.critico - a.inmuebles_por_nivel.critico || b.inmuebles_por_nivel.alto - a.inmuebles_por_nivel.alto);
   }, [datos, publico, resultadoPorId]);
 }

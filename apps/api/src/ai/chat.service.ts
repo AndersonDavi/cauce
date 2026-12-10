@@ -212,11 +212,14 @@ export class ChatService {
     }
 
     if (tiene("cuantos", "bajarian", "bajan de nivel", "reduc", "si se ejecuta")) {
-      const { r, herramientas, acciones } = consultar<Record<string, number>>("simular_plan", {});
+      const { r, herramientas, acciones } = consultar<Record<string, number | null>>("simular_plan", {});
+      // Los vulnerables vienen en null si bajan muy pocos inmuebles (señalarían casas): entonces solo se dicen las personas.
+      const vulnerables =
+        r.menores_5 === null || r.menores_5 === undefined ? "" : `: ${n(r.menores_5)} menores de 5 años, ${n(r.adultos_mayores!)} adultos mayores y ${n(r.personas_discapacidad!)} personas con discapacidad`;
       return {
         texto:
           `Con $${n(r.presupuesto_millones_cop!)} M, **${n(r.inmuebles_criticos_que_bajan_de_nivel!)} de ${n(r.inmuebles_criticos_antes!)} inmuebles críticos bajan de nivel** si se ejecuta el plan. ` +
-          `En ellos viven ${n(r.personas_en_esos_inmuebles!)} personas: ${n(r.menores_5!)} menores de 5 años, ${n(r.adultos_mayores!)} adultos mayores y ${n(r.personas_discapacidad!)} personas con discapacidad. ` +
+          `En ellos viven ${n(r.personas_en_esos_inmuebles!)} personas${vulnerables}. ` +
           `Se invierten $${n(r.costo_total_millones_cop!)} M en ${n(r.zonas_atendidas!)} zonas.`,
         fuente: "plantilla",
         herramientas,

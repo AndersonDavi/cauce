@@ -32,11 +32,11 @@ export interface HechosZona {
   /** Puesto de la zona entre todas, por inmuebles críticos (y altos para desempatar). 1 = la que más tiene. */
   puesto: number;
   zonas: number;
-  /** Personas en inmuebles de riesgo crítico o alto. */
+  /**
+   * Personas en inmuebles de riesgo crítico o alto. Sin menores, adultos mayores ni discapacidad: por zona dirían dónde
+   * viven las personas vulnerables (docs/contrato.md, «Datos de personas»).
+   */
   personas: number;
-  menores_5: number;
-  adultos_mayores: number;
-  personas_discapacidad: number;
   /** Variables que más aportan al riesgo de esos inmuebles, en lenguaje claro. */
   razones: string[];
   /** Medida que el motor asigna a más inmuebles de la zona. */

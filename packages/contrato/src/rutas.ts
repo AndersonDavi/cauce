@@ -2,7 +2,7 @@
 // El front en modo mock responde estas mismas rutas con los datos de ejemplo.
 
 import type { Carga, DiferenciaCargas } from "./calidad.js";
-import type { Hogar, InmueblesGeoJSON, Inmueble, LecturaLluvia, EstacionLluvia, EventoHistorico, CostoReferencia, ZonasGeoJSON } from "./dominio.js";
+import type { InmueblesGeoJSON, InmuebleMapa, LecturaLluvia, EstacionLluvia, EventoHistorico, CostoReferencia, ZonasGeoJSON } from "./dominio.js";
 import type { FilaResultados, Indicadores, ParametrosModelo, ResultadoInmueble } from "./modelo.js";
 import type {
   AceptacionInvitacion,
@@ -27,7 +27,7 @@ import type {
   Usuario,
   Visita,
 } from "./operacion.js";
-import type { ParametrosPlan, Plan } from "./plan.js";
+import type { ParametrosPlan, PeticionSimulacion, Plan, Simulacion } from "./plan.js";
 
 export const PREFIJO_API = "/api/v1";
 
@@ -89,7 +89,8 @@ export const RUTAS = {
   // Datos
   zonas: ruta<void, ZonasGeoJSON>("GET", "/zonas", FUNCIONARIOS),
   inmuebles: ruta<FiltrosInmuebles, InmueblesGeoJSON>("GET", "/inmuebles", FUNCIONARIOS),
-  inmueble: ruta<void, { inmueble: Inmueble; resultado: ResultadoInmueble; hogares: Hogar[] }>("GET", "/inmuebles/:id", FUNCIONARIOS),
+  // Sin hogares ni conteos de personas: esos datos no salen de la API ligados a un inmueble.
+  inmueble: ruta<void, { inmueble: InmuebleMapa; resultado: ResultadoInmueble }>("GET", "/inmuebles/:id", FUNCIONARIOS),
   eventos: ruta<void, EventoHistorico[]>("GET", "/eventos", FUNCIONARIOS),
   costos: ruta<void, CostoReferencia[]>("GET", "/costos", FUNCIONARIOS),
 
@@ -107,6 +108,9 @@ export const RUTAS = {
   resultados: ruta<FiltrosInmuebles, ResultadoInmueble[]>("GET", "/resultados", FUNCIONARIOS),
   resultadosCsv: ruta<void, FilaResultados[]>("GET", "/resultados.csv", FUNCIONARIOS),
   indicadores: ruta<FiltrosInmuebles, Indicadores>("GET", "/indicadores", FUNCIONARIOS),
+
+  // Lo que se mueve en vivo (pesos, cortes, presupuesto, filtros): indicadores, plan y después, solo con agregados.
+  simulacion: ruta<PeticionSimulacion, Simulacion>("POST", "/simulacion", FUNCIONARIOS),
 
   // Plan
   simularPlan: ruta<ParametrosPlan, Plan>("POST", "/planes/simular", ["planeacion"]),

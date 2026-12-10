@@ -3,7 +3,7 @@
 // nuevas marcados), llega con "Cómo llegar" y registra lo que vio. Planeación consulta las visitas registradas.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import type { Inmueble, ResultadoInmueble, Visita } from "@cauce/contrato";
+import type { InmuebleMapa, ResultadoInmueble, Visita } from "@cauce/contrato";
 import { Aviso, AreaTexto, Boton, BotonEnlace, Chip, ChipNivel, COLOR_NIVEL, Esqueleto, Segmentado, Selector, Tarjeta, fechaLarga, numero } from "../ui";
 import { useCauce } from "../estado/cauce";
 import { comoLlegar, enviarPendientes, listarVisitas, MAXIMO_OBSERVACIONES, registrarVisita, visitasPendientes, type VisitaPendiente } from "../api/visitas";
@@ -22,7 +22,7 @@ const ESTADOS = [
 ];
 
 /** Por qué visitar este inmueble, en el orden en que importa en terreno. */
-function motivos(inm: Inmueble): string[] {
+function motivos(inm: InmuebleMapa): string[] {
   const m: string[] = [];
   if (inm.marcas.includes("construccion_nueva")) m.push("Construcción nueva");
   if (inm.marcas.includes("sin_visita_tecnica") || !inm.fecha_ultima_visita) m.push("Nunca visitado");
@@ -82,7 +82,7 @@ export function Visitas() {
     return ids;
   }, [visitas, pendientes]);
   const porVisitar = useMemo(() => {
-    const lista: { inm: Inmueble; r: ResultadoInmueble }[] = [];
+    const lista: { inm: InmuebleMapa; r: ResultadoInmueble }[] = [];
     for (const r of c.resultados) {
       const inm = c.inmueblePorId.get(r.id_inmueble);
       if (!inm) continue;
@@ -204,7 +204,7 @@ export function Visitas() {
   );
 }
 
-function Registradas({ visitas, pendientes, conFuncionario, inmueblePorId }: { visitas: Visita[] | null; pendientes: VisitaPendiente[]; conFuncionario: boolean; inmueblePorId: Map<string, Inmueble> }) {
+function Registradas({ visitas, pendientes, conFuncionario, inmueblePorId }: { visitas: Visita[] | null; pendientes: VisitaPendiente[]; conFuncionario: boolean; inmueblePorId: Map<string, InmuebleMapa> }) {
   if (!visitas) return <Esqueleto alto={160} />;
   const filas = [...pendientes.map((p) => ({ ...p, id: p.id_local, pendiente: true })), ...visitas.map((v) => ({ ...v, id: v.id_visita, pendiente: false }))];
   if (!filas.length) return <p className="visitas__nota">Todavía no hay visitas registradas.</p>;
@@ -234,7 +234,7 @@ function Registradas({ visitas, pendientes, conFuncionario, inmueblePorId }: { v
 }
 
 function FormularioVisita({ inm, r, zona, funcionario, onCancelar, onGuardada }: {
-  inm: Inmueble;
+  inm: InmuebleMapa;
   r: ResultadoInmueble | undefined;
   zona: string;
   funcionario: string;

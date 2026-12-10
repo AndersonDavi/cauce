@@ -25,7 +25,7 @@ export function Filtros() {
   }, [inmuebles, datos, filtros.localidad]);
 
   const cambiar = (parcial: Partial<TipoFiltros>) => setFiltros({ ...filtros, ...parcial });
-  const activos = Object.values(filtros).some(Boolean);
+  const activos = Object.values(filtros).filter(Boolean).length;
 
   return (
     <div className="filtros">
@@ -46,8 +46,8 @@ export function Filtros() {
         todas="Todos"
       />
       <div className="filtros__acciones">
-        <Boton variante="fantasma" tamano="s" disabled={!activos} onClick={() => setFiltros(FILTROS_VACIOS)}>
-          Limpiar filtros
+        <Boton variante="secundario" bloque comoCampo disabled={!activos} onClick={() => setFiltros(FILTROS_VACIOS)}>
+          {activos ? `Limpiar filtros (${activos})` : "Limpiar filtros"}
         </Boton>
       </div>
     </div>

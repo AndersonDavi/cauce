@@ -98,9 +98,23 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
   ubicada según el campo: alineada a su borde derecho si no cabe a la derecha y hacia arriba si no cabe abajo. Así no
   ensancha ni desborda el panel con scroll.
 - **Nombre provisional "Cauce".** Se decide el nombre final más adelante; la marca y el fondo de flujo están en `src/ui`.
-- **El navegador no recibe datos de hogares.** El motor simula pesos, cortes y medidas a partir de los factores A, Vf,
-  Vs y E de cada resultado (`aplicarEfecto`, `reponderar`), así que en modo real el front solo necesita
-  `/resultados`. En modo mock el navegador calcula con los hogares, haciendo de servidor.
+- **El navegador no recibe datos de hogares ni de las personas de cada inmueble.** Dónde viven menores de 5, adultos
+  mayores o personas con discapacidad no se muestra a nadie, tampoco a funcionarios, ni puede sacarse de la pestaña Red.
+  `GET /inmuebles` y `GET /inmuebles/:id` mandan el inmueble sin `num_hogares`, `num_personas`, `menores_5`,
+  `adultos_mayores` ni `personas_discapacidad` (`sinPersonas` del contrato), y `/inmuebles/:id` ya no trae hogares. Las
+  contribuciones del factor social se nombran sin su valor («Población dependiente», «Condición socioeconómica
+  (SISBÉN)»). El front reordena con los factores A, Vf, Vs y E (`reponderar`, que desempata por la posición que ya
+  traía); lo que necesita personas (indicadores por nivel, plan y tope del presupuesto) lo calcula el servidor en
+  `POST /simulacion` y llega solo agregado. Por eso la lista ya no ordena por número de personas. En modo mock el
+  navegador hace de servidor y guarda aparte los datos completos.
+- **Vulnerables solo en totales grandes y sin filtros.** El plan ya no dice personas ni vulnerables por intervención
+  (había intervenciones de un solo inmueble), ni el asistente por zona. Los totales de menores, adultos mayores y
+  personas con discapacidad van en `null` con filtros o si cubren menos de 10 inmuebles. El orden del plan sigue
+  pesando a las personas vulnerables, pero solo el servidor ve esa cifra. Queda un riesgo menor: comparar dos
+  simulaciones con pesos o presupuestos muy parecidos podría aislar pocas casas; si hace falta, el siguiente paso es
+  redondear esos totales.
+- **La ficha solo anuncia medidas de un plan aprobado.** «Lo que viene» sale del último plan aprobado, nunca de la
+  simulación en pantalla: decirle a una familia que viene una obra que nadie aprobó le da falsas esperanzas.
 - **Cortes de nivel 20 / 35 / 50, no 25 / 50 / 75.** El puntaje multiplica amenaza por vulnerabilidad; con cortes
   lineales nadie llega a crítico. Un corte c equivale a √(c/100) en ambos factores (crítico ≈ 0,71 en los dos).
 - **Orden del plan en dos niveles.** Primero lo que baja inmuebles críticos (por millón invertido) y después lo que

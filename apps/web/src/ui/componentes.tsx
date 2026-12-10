@@ -12,12 +12,14 @@ export interface BotonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   tamano?: "m" | "s";
   /** Ocupa todo el ancho (formularios). */
   bloque?: boolean;
+  /** Esquinas como las de los campos, no de píldora: para un botón que va en la misma fila que selectores. */
+  comoCampo?: boolean;
   /** React 19 pasa `ref` como una propiedad más; sirve para devolver el foco a un botón. */
   ref?: Ref<HTMLButtonElement>;
 }
 
-export function Boton({ variante = "secundario", tamano = "m", bloque, className, type = "button", ...resto }: BotonProps) {
-  return <button type={type} className={clases("ui-boton", `ui-boton--${variante}`, tamano === "s" && "ui-boton--s", bloque && "ui-boton--bloque", className)} {...resto} />;
+export function Boton({ variante = "secundario", tamano = "m", bloque, comoCampo, className, type = "button", ...resto }: BotonProps) {
+  return <button type={type} className={clases("ui-boton", `ui-boton--${variante}`, tamano === "s" && "ui-boton--s", bloque && "ui-boton--bloque", comoCampo && "ui-boton--campo", className)} {...resto} />;
 }
 
 /** Enlace con la forma de un botón: acciones que navegan (abrir en otra pestaña, llamar con tel:). */
@@ -29,6 +31,46 @@ export function BotonCerrar({ onClick, etiqueta = "Cerrar" }: { onClick: () => v
         <path d="M6 6l12 12M18 6 6 18" />
       </svg>
     </button>
+  );
+}
+
+/**
+ * Botón flotante «volver arriba» para paneles con scroll interno. Va como último hijo del contenido: busca solo el
+ * contenedor que hace scroll, aparece cuando la persona ya bajó bastante (incluido el final de la lista) y lo
+ * devuelve al inicio con scroll suave.
+ */
+export function BotonSubir({ etiqueta = "Volver arriba", desde = 400 }: { etiqueta?: string; desde?: number }) {
+  const ancla = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [contenedor, setContenedor] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    let el = ancla.current?.parentElement ?? null;
+    while (el && !/(auto|scroll)/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+    setContenedor(el);
+  }, []);
+
+  useEffect(() => {
+    if (!contenedor) return;
+    const revisar = () => setVisible(contenedor.scrollTop > desde);
+    revisar();
+    contenedor.addEventListener("scroll", revisar, { passive: true });
+    return () => contenedor.removeEventListener("scroll", revisar);
+  }, [contenedor, desde]);
+
+  const subir = () => {
+    const reducido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    contenedor?.scrollTo({ top: 0, behavior: reducido ? "auto" : "smooth" });
+  };
+
+  return (
+    <div ref={ancla} className="ui-subir">
+      <button type="button" className="ui-subir__boton" data-visible={visible} tabIndex={visible ? 0 : -1} aria-hidden={!visible} aria-label={etiqueta} title={etiqueta} onClick={subir}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
+        </svg>
+      </button>
+    </div>
   );
 }
 
@@ -367,9 +409,14 @@ export function Tarjeta({ children, className, style }: { children: ReactNode; c
   );
 }
 
-export function Cifra({ valor, etiqueta, detalle, color, compacta }: { valor: ReactNode; etiqueta: ReactNode; detalle?: ReactNode; color?: string; compacta?: boolean }) {
+export function Cifra({ valor, etiqueta, detalle, color, compacta, icono }: { valor: ReactNode; etiqueta: ReactNode; detalle?: ReactNode; color?: string; compacta?: boolean; icono?: ReactNode }) {
   return (
     <div className={clases("ui-cifra", compacta && "ui-cifra--compacta")}>
+      {icono && (
+        <span className="ui-cifra__icono" style={color ? { color } : undefined}>
+          {icono}
+        </span>
+      )}
       <span className="ui-cifra__valor" style={color ? { color } : undefined}>
         {valor}
       </span>

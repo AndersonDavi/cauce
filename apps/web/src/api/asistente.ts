@@ -3,7 +3,7 @@
 // última carga) y la IA solo redacta. En mock se responde aquí con las mismas cifras que ya calculó el navegador y
 // plantillas de texto: las cifras salen siempre del motor, nunca de la IA.
 
-import { PREFIJO_API, type EstadoIA, type Inmueble, type MensajeAsistente, type ParametrosModelo, type RespuestaAsistente, type ResultadoInmueble, type ZonasGeoJSON } from "@cauce/contrato";
+import { PREFIJO_API, type EstadoIA, type InmuebleMapa, type MensajeAsistente, type ParametrosModelo, type RespuestaAsistente, type ResultadoInmueble, type ZonasGeoJSON } from "@cauce/contrato";
 import { pesos, type ResultadoPlan } from "@cauce/motor";
 import { MODO, type VersionCarga } from "./cliente";
 import { NOMBRE_ASISTENTE } from "../ui/nombre-asistente";
@@ -16,7 +16,7 @@ export interface ContextoAsistente {
   costoTotal: number;
   parametros: ParametrosModelo;
   resultados: ResultadoInmueble[];
-  inmueblePorId: Map<string, Inmueble>;
+  inmueblePorId: Map<string, InmuebleMapa>;
   zonas: ZonasGeoJSON;
   historial: VersionCarga[];
   vigentes: Record<string, string>;
@@ -131,7 +131,7 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
     const lineas = top.map(
       (z) =>
         `${z.orden}. **${z.id_zona} · ${nombreZona(c.zonas, z.id_zona)}**: ${MEDIDA[z.medida] ?? z.medida}. ${z.regla}. ` +
-        `${n(z.criticos_antes)} → ${n(z.criticos_despues)} críticos, ${n(z.personas)} personas, ${millones(z.costo_cop)}.`,
+        `${n(z.criticos_antes)} → ${n(z.criticos_despues)} críticos, ${n(z.inmuebles.length)} inmuebles, ${millones(z.costo_cop)}.`,
     );
     return {
       texto:
@@ -168,8 +168,11 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
     return {
       texto:
         `Si se ejecuta el plan, **${n(m.inmuebles_bajan)} de ${n(m.criticos_antes)} inmuebles críticos bajan de nivel** (−${pct} %). ` +
-        `Son ${n(m.personas_bajan)} personas que salen de riesgo crítico: ${n(m.vulnerables_bajan.menores_5)} menores de 5, ` +
-        `${n(m.vulnerables_bajan.adultos_mayores)} adultos mayores y ${n(m.vulnerables_bajan.personas_discapacidad)} personas con discapacidad. ` +
+        `Son ${n(m.personas_bajan)} personas que salen de riesgo crítico` +
+        // Sin vulnerables si bajan muy pocos inmuebles: la cifra señalaría casas.
+        (m.vulnerables_bajan.menores_5 === null
+          ? ". "
+          : `: ${n(m.vulnerables_bajan.menores_5)} menores de 5, ${n(m.vulnerables_bajan.adultos_mayores ?? 0)} adultos mayores y ${n(m.vulnerables_bajan.personas_discapacidad ?? 0)} personas con discapacidad. `) +
         `Se invierten ${millones(m.costo_total_cop)} de ${millones(c.presupuesto)} en ${n(m.zonas_atendidas)} zonas.`,
       fuente: "plantilla",
       herramientas: [{ nombre: "simular_plan", resumen: `${n(m.inmuebles_bajan)} críticos bajan` }],

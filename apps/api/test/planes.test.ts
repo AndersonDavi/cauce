@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Plan } from "@cauce/contrato";
+import { NIVELES, PARAMETROS_POR_DEFECTO, type Plan, type Simulacion } from "@cauce/contrato";
 import { crearPrueba, type Prueba } from "./ayudas.js";
 
 let prueba: Prueba;
@@ -9,6 +9,50 @@ beforeAll(async () => {
   prueba = await crearPrueba();
 });
 afterAll(() => prueba.app.close());
+
+describe("simulación en vivo (POST /simulacion)", () => {
+  const pedir = (cuerpo: object, rol: "planeacion" | "campo" = "planeacion") => prueba.como(rol).post("/api/v1/simulacion").send(cuerpo);
+
+  it("da los mismos indicadores y el mismo plan que las rutas de siempre, solo con agregados", async () => {
+    const r = await pedir({ modelo: PARAMETROS_POR_DEFECTO, presupuesto_cop: 10_000_000_000 }).expect(200);
+    const s: Simulacion = r.body;
+    expect(Object.keys(s).sort()).toEqual(["costo_total_cop", "despues", "indicadores", "plan"]);
+    expect(s.indicadores).toEqual((await planeacion().get("/api/v1/indicadores").expect(200)).body);
+    const plan: Plan = (await planeacion().post("/api/v1/planes/simular").send({ presupuesto_cop: 10_000_000_000 }).expect(200)).body;
+    expect(s.plan.meta).toEqual(plan.meta);
+    expect(s.costo_total_cop).toBeGreaterThanOrEqual(s.plan.meta.costo_total_cop);
+    expect(s.despues).toHaveLength(910);
+    // El después de cada inmueble lleva sus factores y su nivel, nada de sus personas.
+    for (const d of s.despues) expect(Object.keys(d).sort()).toEqual(["A", "E", "Vf", "Vs", "id_inmueble", "nivel", "posicion", "puntaje"]);
+  });
+
+  it("no dice cuántas personas o vulnerables tiene cada intervención, ni da vulnerables con filtros", async () => {
+    const s: Simulacion = (await pedir({ modelo: PARAMETROS_POR_DEFECTO, presupuesto_cop: 1e10, filtros: { barrio: "San Isidro" } }).expect(200)).body;
+    for (const z of s.plan.zonas) for (const campo of ["personas", "menores_5", "adultos_mayores", "personas_discapacidad", "vulnerables_bajan", "puntos"]) expect(z).not.toHaveProperty(campo);
+    for (const nivel of NIVELES) expect(s.indicadores[nivel]).toMatchObject({ menores_5: null, adultos_mayores: null, personas_discapacidad: null });
+    // Sin filtros y con bastantes inmuebles por nivel, sí.
+    const todo: Simulacion = (await pedir({ modelo: PARAMETROS_POR_DEFECTO, presupuesto_cop: 1e10 }).expect(200)).body;
+    expect(todo.indicadores.critico.menores_5).toBeGreaterThan(0);
+    expect(todo.plan.meta.vulnerables_bajan.menores_5).toBeGreaterThan(0);
+    // Con poco presupuesto bajan muy pocos inmuebles: el total de vulnerables señalaría casas y no se da.
+    const corto: Simulacion = (await pedir({ modelo: PARAMETROS_POR_DEFECTO, presupuesto_cop: 3e8 }).expect(200)).body;
+    expect(corto.plan.meta.vulnerables_bajan).toEqual({ menores_5: null, adultos_mayores: null, personas_discapacidad: null });
+  });
+
+  it("los filtros cambian los indicadores, no el plan", async () => {
+    const todo: Simulacion = (await pedir({ modelo: PARAMETROS_POR_DEFECTO, presupuesto_cop: 1e10 }).expect(200)).body;
+    const zona: Simulacion = (await pedir({ modelo: PARAMETROS_POR_DEFECTO, presupuesto_cop: 1e10, filtros: { id_zona: "ZI-01" } }).expect(200)).body;
+    expect(zona.indicadores).toEqual((await planeacion().get("/api/v1/indicadores").query({ id_zona: "ZI-01" }).expect(200)).body);
+    expect(zona.plan.meta).toEqual(todo.plan.meta);
+  });
+
+  it("la usan todos los funcionarios y rechaza parámetros que no valen", async () => {
+    await pedir({ modelo: PARAMETROS_POR_DEFECTO, presupuesto_cop: 1e10 }, "campo").expect(200);
+    await prueba.publico().post("/api/v1/simulacion").send({}).expect(401);
+    await pedir({ modelo: { pesos: { wf: 2, ws: 0 }, cortes: PARAMETROS_POR_DEFECTO.cortes }, presupuesto_cop: 1e10 }).expect(400);
+    await pedir({ modelo: PARAMETROS_POR_DEFECTO, presupuesto_cop: 1e10, filtros: { nivel: "urgente" } }).expect(400);
+  });
+});
 
 describe("simular un plan", () => {
   let plan: Plan;

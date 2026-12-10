@@ -1,6 +1,6 @@
 // Plan de prevención por zona: medida, orden, costo y meta de reducción.
 
-import type { ConteoNivel, ParametrosModelo } from "./modelo.js";
+import { MINIMO_INMUEBLES_VULNERABLES, type Indicadores, type ParametrosModelo, type ResultadoInmueble, type Vulnerables } from "./modelo.js";
 
 export type Medida = "reubicar" | "mitigar_obra" | "mitigar_mejoramiento" | "vigilar" | "comunicar";
 
@@ -26,22 +26,14 @@ export interface PlanZona {
   regla: string; // la regla que asignó la medida: "Deslizamiento alto con Vf ≥ 0,6"
   justificacion: string; // texto para la ficha (plantilla o redactado por la IA)
   inmuebles: string[]; // id_inmueble cubiertos
-  personas: number;
-  menores_5: number;
-  adultos_mayores: number;
-  personas_discapacidad: number;
+  /*
+   * Sin personas ni vulnerables por intervención: una intervención puede cubrir un solo inmueble, y su cifra diría
+   * cuántos menores, adultos mayores o personas con discapacidad viven en esa casa. El orden sí los tiene en cuenta
+   * (cada crítico que baja vale más si allí viven personas vulnerables), pero el servidor no los entrega por grupo.
+   */
   costo_cop: number;
   criticos_antes: number;
   criticos_despues: number;
-  /**
-   * Por qué va en ese puesto. Primero van las intervenciones que bajan críticos: cada crítico que baja vale 1 punto más
-   * 0,5 por persona vulnerable (menores de 5, adultos mayores, personas con discapacidad) que vive allí, y se ordenan por
-   * puntos por cada $1.000 M. Después van las que solo alivian el riesgo, por cuánto baja el puntaje por peso.
-   * Opcionales: los planes guardados antes no los traen.
-   */
-  vulnerables_bajan?: number; // personas vulnerables en los inmuebles críticos que bajan de nivel
-  puntos?: number; // críticos que bajan + 0,5 × vulnerables_bajan (0 si no baja ninguno)
-  puntos_por_mil_millones?: number; // puntos / costo en miles de millones: el criterio del orden
   dentro_presupuesto: boolean;
   /**
    * Comparación mitigar vs. reubicar: la otra opción para los mismos inmuebles (reubicar si se eligió mitigar, mitigar
@@ -63,9 +55,50 @@ export interface MetaReduccion {
   criticos_despues: number;
   inmuebles_bajan: number; // inmuebles críticos que bajan de nivel
   personas_bajan: number;
-  vulnerables_bajan: Pick<ConteoNivel, "menores_5" | "adultos_mayores" | "personas_discapacidad">;
+  /** Del plan entero; `null` si bajan menos de MINIMO_INMUEBLES_VULNERABLES inmuebles (señalaría casas). */
+  vulnerables_bajan: Vulnerables;
   costo_total_cop: number;
   zonas_atendidas: number;
+}
+
+/**
+ * POST /simulacion: lo que el navegador ya no puede calcular porque no recibe las personas de cada inmueble. Con los
+ * pesos, cortes y presupuesto que se estén probando, el servidor devuelve los totales por nivel, el plan y el después.
+ */
+export interface PeticionSimulacion {
+  modelo: ParametrosModelo;
+  presupuesto_cop: number;
+  /** Filtros de la lista: solo cambian los indicadores (el plan es siempre de todo el territorio). */
+  filtros?: Partial<Record<"localidad" | "barrio" | "id_zona" | "tipo_amenaza" | "nivel", string>>;
+}
+
+/** Un inmueble si se ejecuta el plan: solo sus factores y su nivel (las contribuciones no cambian con el plan). */
+export type DespuesInmueble = Pick<ResultadoInmueble, "id_inmueble" | "puntaje" | "nivel" | "posicion" | "A" | "Vf" | "Vs" | "E">;
+
+export interface Simulacion {
+  indicadores: Indicadores;
+  plan: Plan;
+  despues: DespuesInmueble[];
+  /** Costo de atender todo lo que piden las reglas: el tope del presupuesto. */
+  costo_total_cop: number;
+}
+
+/** Los campos de personas que traían las intervenciones de los planes guardados antes de quitarlos. */
+const CAMPOS_PERSONAS_PLAN = ["personas", "menores_5", "adultos_mayores", "personas_discapacidad", "vulnerables_bajan", "puntos", "puntos_por_mil_millones"] as const;
+
+/**
+ * Un plan listo para salir de la API: sin personas por intervención (también los guardados antes, que sí las traían) y
+ * sin el total de vulnerables si bajan muy pocos inmuebles.
+ */
+export function planSinPersonas(plan: Plan): Plan {
+  const zonas = plan.zonas.map((z) => {
+    const copia: Record<string, unknown> = { ...z };
+    for (const campo of CAMPOS_PERSONAS_PLAN) delete copia[campo];
+    return copia as unknown as PlanZona;
+  });
+  const pocos = plan.meta.inmuebles_bajan < MINIMO_INMUEBLES_VULNERABLES;
+  const vulnerables_bajan = pocos ? { menores_5: null, adultos_mayores: null, personas_discapacidad: null } : plan.meta.vulnerables_bajan;
+  return { ...plan, zonas, meta: { ...plan.meta, vulnerables_bajan } };
 }
 
 export type EstadoPlan = "borrador" | "aprobado";

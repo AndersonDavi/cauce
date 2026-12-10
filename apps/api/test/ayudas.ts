@@ -2,8 +2,9 @@
 
 import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
-import type { Rol, Sesion } from "@cauce/contrato";
+import type { Hogar, Inmueble, Rol, Sesion } from "@cauce/contrato";
 import { crearApp } from "../src/app.js";
+import { ModeloService } from "../src/model/modelo.service.js";
 import { leerConfig } from "../src/config.js";
 
 export const CLAVE_DE_PRUEBA = "clave-de-prueba";
@@ -20,6 +21,15 @@ export interface Prueba {
   publico: () => Agente;
   /** Peticiones con la sesión de un rol (el token se pide una sola vez). */
   como: (rol: Exclude<Rol, "publico">) => Agente;
+}
+
+/**
+ * Los inmuebles y hogares completos, como los tiene el servidor por dentro. Por la API ya no salen las personas de cada
+ * inmueble, así que los tests que comprueban totales los toman de aquí.
+ */
+export async function datosInternos(prueba: Prueba): Promise<{ inmuebles: Inmueble[]; hogares: Hogar[] }> {
+  const calculo = await prueba.app.get(ModeloService).calculo();
+  return { inmuebles: calculo.inmuebles, hogares: calculo.hogares };
 }
 
 export async function crearPrueba(env: NodeJS.ProcessEnv = {}): Promise<Prueba> {
