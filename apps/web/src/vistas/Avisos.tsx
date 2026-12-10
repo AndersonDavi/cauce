@@ -54,8 +54,10 @@ const ESTADO: Record<EstadoAviso, { texto: string; color: string; ayuda: string 
   descartada: { texto: "Descartada", color: "var(--tenue)", ayuda: "Un funcionario descartó el borrador: no se envió." },
 };
 
-/** Canales que sí salen de verdad en modo real; el resto se simula en la bandeja de salida. */
+/** Canales que sí salen de verdad en modo real; el resto se simula en la bandeja de salida. WhatsApp (Cloud API de
+ *  Meta) sale de verdad solo en el aviso a toda la zona: a los hogares sigue simulado, sus teléfonos vienen enmascarados. */
 const CANALES_REALES: CanalNotificacion[] = ["telegram", "correo"];
+const esReal = (g: GrupoAviso, c: CanalNotificacion) => CANALES_REALES.includes(c) || (c === "whatsapp" && g.tipo === "alerta_zona");
 
 const listaDeCanales = (canales: CanalNotificacion[]) => new Intl.ListFormat("es", { style: "long", type: "conjunction" }).format(canales.map((c) => ETIQUETA_CANAL[c]));
 
@@ -119,8 +121,8 @@ function TarjetaBorrador({ g, zona, alerta, estacion, puedeAprobar, usuario, ocu
 }) {
   const [texto, setTexto] = useState(g.mensaje);
   const ctx = contextoDe(g, zona, alerta, estacion);
-  const reales = g.canales.filter((c) => CANALES_REALES.includes(c));
-  const simulados = g.canales.filter((c) => !CANALES_REALES.includes(c));
+  const reales = g.canales.filter((c) => esReal(g, c));
+  const simulados = g.canales.filter((c) => !esReal(g, c));
   const pregunta = (
     <>
       ¿Aprobar y enviar a <strong>{destinatarios(g).toLowerCase()}</strong> por {listaDeCanales(g.canales)}? Quedará registrado a nombre de {usuario}.{" "}
