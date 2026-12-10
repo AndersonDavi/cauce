@@ -6,6 +6,7 @@ import { enviarCorreo } from "../common/correo.js";
 import { ErrorApi } from "../common/errores.filter.js";
 import { CONFIG, type Config } from "../config.js";
 import { codigoAlAzar, coincide, huellaDe } from "./claves.js";
+import { correoDeRecuperacion } from "./correo-recuperacion.js";
 import type { CodigoRecuperacion, Cuenta, Foto, Huella } from "./sesion.tipos.js";
 
 /** Usuarios de prueba, uno por rol. Los demás gestores los crea el superadministrador (gestores.service.ts). */
@@ -114,7 +115,7 @@ export class SesionService {
     if (previa && ahora - previa.pedido < ESPERA_ENTRE_CODIGOS_MS) return;
     const codigo = codigoAlAzar();
     this.recuperaciones.set(cuenta.id_usuario, { codigo: huellaDe(codigo), pedido: ahora, vence: ahora + VIGENCIA_CODIGO_MS, intentos: 0 });
-    void this.enviarCodigo(cuenta.correo, codigo);
+    void this.enviarCodigo(cuenta, codigo);
   }
 
   /** Cambia la clave con el código recibido y abre la sesión, igual que el ingreso. */
@@ -183,16 +184,22 @@ export class SesionService {
   }
 
   /** Por Brevo si está configurado. Sin Brevo, en desarrollo el código sale en el log para poder probar; en producción, no. */
-  private async enviarCodigo(correo: string, codigo: string): Promise<void> {
+  private async enviarCodigo(cuenta: Cuenta, codigo: string): Promise<void> {
     const brevo = this.config.correo;
     if (!brevo) {
       if (this.config.produccion) this.log.warn("Se pidió recuperar una clave, pero sin Brevo configurado no se puede enviar el código");
-      else this.log.warn(`[solo en desarrollo] Código para recuperar la clave de ${correo}: ${codigo}`);
+      else this.log.warn(`[solo en desarrollo] Código para recuperar la clave de ${cuenta.correo}: ${codigo}`);
       return;
     }
-    const texto = `Tu código para recuperar la clave de Cauce es ${codigo}.\n\nVence en 10 minutos. Si no lo pediste, ignora este correo: tu clave sigue igual.`;
+    const { asunto, texto, html } = correoDeRecuperacion({
+      nombre: cuenta.nombre,
+      codigo,
+      minutos: VIGENCIA_CODIGO_MS / 60_000,
+      intentos: INTENTOS_CODIGO,
+      urlPublica: this.config.urlPublica,
+    });
     try {
-      const r = await enviarCorreo(brevo, correo, "Código para recuperar tu clave de Cauce", texto);
+      const r = await enviarCorreo(brevo, cuenta.correo, asunto, texto, html);
       if (!r.ok) this.log.warn(`Brevo respondió ${r.status} al enviar un código de recuperación`);
     } catch (error) {
       this.log.warn(`No se pudo llegar a Brevo para enviar un código de recuperación (${error instanceof Error ? error.name : "error"})`);
