@@ -789,9 +789,10 @@
   color: var(--apagado);
 }
 
+/* Abajo al centro: arriba están los controles del mapa y se montaban encima. */
 .mapa__aviso {
   position: absolute;
-  top: var(--esp-4);
+  bottom: var(--margen-mapa, 10px);
   left: 50%;
   transform: translateX(-50%);
   height: 32px;

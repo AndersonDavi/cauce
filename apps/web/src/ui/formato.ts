@@ -3,7 +3,8 @@ const decimal = new Intl.NumberFormat("es-CO", { minimumFractionDigits: 1, maxim
 
 export const numero = (n: number) => entero.format(n);
 export const unDecimal = (n: number) => decimal.format(n);
-export const porcentaje = (parte: number, total: number) => (total ? `${entero.format((100 * parte) / total)} %` : "0 %");
+// Espacio sin corte entre la cifra y el "%": así "54 %" no se parte al final de una línea.
+export const porcentaje = (parte: number, total: number) => (total ? `${entero.format((100 * parte) / total)}\u00a0%` : "0\u00a0%");
 
 /** Pesos colombianos: $10.000 M, $2,4 M y, por debajo de un millón, $350.000 (el formato vive en el motor). */
 export { pesos as millones } from "@cauce/motor";
