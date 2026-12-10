@@ -525,10 +525,23 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  width: 100%;
   padding: var(--esp-3);
   border-radius: var(--radio-s);
   background: var(--elevada);
   border: 1px solid var(--borde);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--rapido);
+}
+.publico__zona:hover {
+  border-color: var(--apagado);
+}
+.publico__zona[aria-pressed="true"] {
+  border-color: var(--tinta);
+  box-shadow: 0 0 0 1px var(--tinta);
 }
 .publico__cabecera {
   display: flex;

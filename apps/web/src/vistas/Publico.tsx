@@ -18,6 +18,7 @@ export function useResumenPublico() {
 
 export function Publico() {
   const zonas = useResumenPublico();
+  const { filtros, setFiltros } = useCauce();
 
   return (
     <div className="publico ui-aparecer">
@@ -26,9 +27,18 @@ export function Publico() {
         {zonas.map((z) => {
           const niveles = z.inmuebles_por_nivel;
           const total = NIVELES.reduce((s, n) => s + niveles[n], 0);
+          const elegida = filtros.id_zona === z.id_zona;
           return (
-            <li key={z.id_zona} className="publico__zona">
-              <div className="publico__cabecera">
+            <li key={z.id_zona}>
+              {/* Al elegir una zona el mapa se acerca a ella y marca su contorno; volver a tocarla la suelta. */}
+              <button
+                type="button"
+                className="publico__zona"
+                aria-pressed={elegida}
+                title={elegida ? "Volver a ver todas las zonas" : "Ver esta zona en el mapa"}
+                onClick={() => setFiltros({ ...filtros, id_zona: elegida ? "" : z.id_zona })}
+              >
+              <span className="publico__cabecera">
                 <span>
                   <IconoAmenaza tipo={z.tipo_amenaza} tamano={18} /> <strong>{z.nombre_zona}</strong>
                   {z.alerta_activa && (
@@ -42,13 +52,14 @@ export function Publico() {
                   {ETIQUETA_AMENAZA[z.tipo_amenaza]} · {z.localidad.replace("Localidad ", "")} · Riesgo de la zona:{" "}
                   <strong style={{ color: COLOR_NIVEL[tramoZona(z).nivel] }}>{tramoZona(z).etiqueta.toLowerCase()}</strong>
                 </span>
-              </div>
-              <div className="publico__barra" aria-label={`${niveles.critico} críticos, ${niveles.alto} altos, ${niveles.medio} medios, ${niveles.bajo} bajos`}>
+              </span>
+              <span className="publico__barra" aria-label={`${niveles.critico} críticos, ${niveles.alto} altos, ${niveles.medio} medios, ${niveles.bajo} bajos`}>
                 {[...NIVELES].reverse().map((n) => (niveles[n] ? <span key={n} style={{ flex: niveles[n], background: COLOR_NIVEL[n] }} title={`${niveles[n]} ${n}`} /> : null))}
-              </div>
+              </span>
               <span className="publico__sub">
                 {numero(total)} inmuebles · {numero(z.personas_expuestas)} personas expuestas · {numero(niveles.critico)} en riesgo crítico
               </span>
+              </button>
             </li>
           );
         })}
