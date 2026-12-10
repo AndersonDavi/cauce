@@ -5,8 +5,11 @@ import type { CanalNotificacion, EstadoNotificacion } from "@cauce/contrato";
 
 export const CANALES = ["telegram", "correo", "sms", "whatsapp", "llamada"] as const satisfies readonly CanalNotificacion[];
 
-/** Canales de los borradores que deja una alerta de lluvia (como en el demo); Telegram y correo se suman si están configurados, y WhatsApp sale de verdad si lo está. */
-export const CANALES_ALERTA: CanalNotificacion[] = ["sms", "whatsapp"];
+/**
+ * Las alertas de lluvia se avisan solo por WhatsApp, el canal que prefiere más de la mitad de los hogares del sample.
+ * Como no va SMS, el borrador usa el texto largo: dice qué estación midió cuánta lluvia y contra qué umbral.
+ */
+export const CANALES_ALERTA: CanalNotificacion[] = ["whatsapp"];
 
 /** Un aviso cabe en un WhatsApp o un correo; un SMS largo se parte en varios. */
 export const MAXIMO_MENSAJE = 1000;
