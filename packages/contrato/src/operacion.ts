@@ -40,27 +40,6 @@ export interface ConfirmacionRecuperacion {
   nueva: string;
 }
 
-/**
- * Dónde corre la IA, para mostrarlo en la demo: el modelo del servidor de QVAC y cómo le fue a la última respuesta.
- * Sin el token y sin el texto de la conversación.
- */
-export interface EstadoIa {
-  /** Modelo que sirve el servidor (`qwen4-mtp`); null si no hay servidor configurado. */
-  modelo: string | null;
-  /** Qué servidor es: "QVAC (llama.cpp)". */
-  servidor: string | null;
-  /** true si el servidor respondió hace un momento. Sin servidor, la API redacta con plantillas. */
-  disponible: boolean;
-  /** La última respuesta del modelo desde que arrancó la API; null si todavía no hubo ninguna. */
-  ultima: {
-    fecha: string;
-    ms_total: number;
-    tokens_entrada: number;
-    tokens_salida: number;
-    tokens_por_segundo: number | null;
-  } | null;
-}
-
 export interface Sesion {
   token: string;
   usuario: Usuario;
@@ -157,6 +136,23 @@ export interface RespuestaAsistente {
   fuente: "qvac" | "plantilla";
   herramientas: { nombre: string; resumen: string }[];
   acciones: { etiqueta: string; ruta: string }[];
+}
+
+/**
+ * GET /ia/estado (issue #41): qué modelo responde y qué tan rápido, para mostrar en la demo que la inferencia es de
+ * QVAC. Datos de la última respuesta del modelo; nunca el token ni el texto de la conversación.
+ */
+export interface EstadoIA {
+  modelo: string; // "qwen4-mtp"
+  servidor: string; // "QVAC (llama.cpp)"
+  disponible: boolean;
+  ultima: {
+    fecha: string;
+    ms_total: number;
+    tokens_entrada: number;
+    tokens_salida: number;
+    tokens_por_segundo: number;
+  } | null;
 }
 
 export interface Visita {

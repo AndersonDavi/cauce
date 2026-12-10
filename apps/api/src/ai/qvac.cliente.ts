@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import type { EstadoIa } from "@cauce/contrato";
+import type { EstadoIA } from "@cauce/contrato";
 import { CONFIG, type Config } from "../config.js";
 import type { MensajeQvac, TurnoQvac } from "./chat.tipos.js";
 import { MAXIMO_TOKENS, TIEMPOS_POR_DEFECTO, type TiemposQvac } from "./ia.tipos.js";
@@ -28,6 +28,10 @@ interface ServidorVisto {
   cuando: number;
 }
 
+/** Sin servidor configurado la API redacta con plantillas; así se lee en el panel de la demo. */
+const SIN_MODELO = "Sin modelo: respuestas de plantilla";
+const SIN_SERVIDOR = "Sin servidor de QVAC configurado";
+
 const numero = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : null);
 
 /** La parte de la respuesta del servidor que se usa. */
@@ -48,7 +52,7 @@ export class QvacCliente {
   /** Se pueden acortar en los tests. */
   tiempos: TiemposQvac = { ...TIEMPOS_POR_DEFECTO };
   /** Cifras de la última respuesta del modelo, para GET /ia/estado. */
-  private ultima: EstadoIa["ultima"] = null;
+  private ultima: EstadoIA["ultima"] = null;
   private modeloVisto: string | null = null;
   private servidorVisto: ServidorVisto | null = null;
 
@@ -93,12 +97,12 @@ export class QvacCliente {
    * Dónde corre la IA, para la demo: el modelo que sirve el servidor y las cifras de la última respuesta. Sin el token
    * ni el texto de la conversación. Sin servidor configurado, la API redacta con plantillas.
    */
-  async estado(): Promise<EstadoIa> {
+  async estado(): Promise<EstadoIA> {
     const qvac = this.config.qvac;
-    if (!qvac) return { modelo: null, servidor: null, disponible: false, ultima: null };
+    if (!qvac) return { modelo: SIN_MODELO, servidor: SIN_SERVIDOR, disponible: false, ultima: null };
     if (!this.servidorVisto || Date.now() - this.servidorVisto.cuando > VIGENCIA_ESTADO_MS) this.servidorVisto = await this.consultarServidor();
     const visto = this.servidorVisto;
-    return { modelo: qvac.modelo ?? visto.modelo ?? this.modeloVisto, servidor: visto.servidor, disponible: visto.disponible, ultima: this.ultima };
+    return { modelo: qvac.modelo ?? visto.modelo ?? this.modeloVisto ?? "Modelo sin identificar", servidor: visto.servidor, disponible: visto.disponible, ultima: this.ultima };
   }
 
   /** GET /v1/models: qué modelo sirve y quién lo sirve ("llamacpp"). Si no responde, se marca como no disponible. */
@@ -132,14 +136,15 @@ export class QvacCliente {
     const msPrompt = numero(medicion.timings?.prompt_ms);
     const msPrediccion = numero(medicion.timings?.predicted_ms);
     const ms = msPrompt !== null && msPrediccion !== null ? msPrompt + msPrediccion : msMedidos;
-    const porSegundo = numero(medicion.timings?.predicted_per_second) ?? (salida && msPrediccion ? (salida * 1000) / msPrediccion : null);
+    // Sin los tiempos del servidor, la velocidad sale de lo que tardó la llamada completa.
+    const porSegundo = numero(medicion.timings?.predicted_per_second) ?? (salida && ms > 0 ? (salida * 1000) / ms : 0);
     if (typeof medicion.model === "string") this.modeloVisto = medicion.model;
     this.ultima = {
       fecha: new Date().toISOString(),
       ms_total: Math.round(ms),
       tokens_entrada: entrada,
       tokens_salida: salida,
-      tokens_por_segundo: porSegundo === null ? null : Math.round(porSegundo * 10) / 10,
+      tokens_por_segundo: Math.round(porSegundo * 10) / 10,
     };
   }
 

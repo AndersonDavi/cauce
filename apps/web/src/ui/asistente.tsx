@@ -5,10 +5,45 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Mascota, type EstadoMascota } from "./mascota";
 import { NOMBRE_ASISTENTE } from "./nombre-asistente";
-import { InsigniaIA } from "./componentes";
+import { BotonCerrar, Esqueleto, InsigniaIA } from "./componentes";
 import { bloqueMatematico, conMatematicas, Latex, prepararMatematicas } from "./formula";
 import { BarraPesos, EscalaCortes } from "./graficas-chat";
 import { EntradaMensaje, PensandoIA, TextoEnVivo, useSeguirFinal } from "./animaciones-chat";
+
+/** Panel "IA local · QVAC": qué modelo responde y qué tan rápido (quien usa el chat arma las filas). */
+export interface InfoIA {
+  cargando: boolean;
+  filas: { etiqueta: string; valor: string }[];
+  nota: string;
+}
+
+function TarjetaIA({ info, onCerrar }: { info: InfoIA; onCerrar: () => void }) {
+  return (
+    <section className="ui-ia-estado ui-aparecer" aria-label="IA local · QVAC">
+      <div className="ui-ia-estado__cab">
+        <strong>IA local · QVAC</strong>
+        <BotonCerrar onClick={onCerrar} etiqueta="Cerrar el estado de la IA" />
+      </div>
+      {info.cargando ? (
+        <div aria-busy>
+          <Esqueleto alto={14} />
+          <Esqueleto alto={14} ancho="70%" />
+          <Esqueleto alto={14} ancho="80%" />
+        </div>
+      ) : (
+        <dl className="ui-ia-estado__datos">
+          {info.filas.map((f) => (
+            <div key={f.etiqueta}>
+              <dt>{f.etiqueta}</dt>
+              <dd>{f.valor}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <p className="ui-ia-estado__nota">{info.nota}</p>
+    </section>
+  );
+}
 
 export interface MensajeChat {
   id: string;
@@ -20,19 +55,31 @@ export interface MensajeChat {
   error?: boolean;
 }
 
-/** Negritas (**así**), código en línea (`así`) y matemáticas en línea ($w_f$) dentro de una línea. */
-function enLinea(t: string): ReactNode[] {
+/** Código en línea (`así`) y matemáticas en línea ($w_f$) dentro de un trozo de texto. */
+function codigoYMatematicas(t: string): ReactNode[] {
   return conMatematicas(t, (plano) =>
-    plano.split(/(`[^`]+`|\*\*[^*]+\*\*)/g).map((parte, i) =>
+    plano.split(/(`[^`]+`)/g).map((parte, i) =>
       parte.length > 1 && parte.startsWith("`") && parte.endsWith("`") ? (
         <code key={i} className="ui-chat__codigo-linea">
           {parte.slice(1, -1)}
         </code>
-      ) : parte.startsWith("**") && parte.endsWith("**") ? (
-        <strong key={i}>{parte.slice(2, -2)}</strong>
       ) : (
         <Fragment key={i}>{parte}</Fragment>
       ),
+    ),
+  );
+}
+
+/**
+ * Negritas (**así**), código en línea y matemáticas en línea dentro de una línea. La negrita se separa primero, para
+ * que una fórmula en negrita (**$V_s$**) no deje los asteriscos a la vista.
+ */
+export function enLinea(t: string): ReactNode[] {
+  return t.split(/(\*\*[^*\n]+?\*\*)/g).map((parte, i) =>
+    parte.length > 4 && parte.startsWith("**") && parte.endsWith("**") ? (
+      <strong key={i}>{codigoYMatematicas(parte.slice(2, -2))}</strong>
+    ) : (
+      <Fragment key={i}>{codigoYMatematicas(parte)}</Fragment>
     ),
   );
 }
@@ -137,7 +184,7 @@ export function BotonAsistente({ abierto, onClick, estado, aviso }: { abierto: b
   );
 }
 
-export function PanelAsistente({ nombre = NOMBRE_ASISTENTE, mensajes, pensando, sugerencias, fuente, onEnviar, onAccion, onCerrar, onReiniciar, alerta, saliendo, conversacion, conversaciones = [], onAbrirConversacion, onBorrarConversacion }: {
+export function PanelAsistente({ nombre = NOMBRE_ASISTENTE, mensajes, pensando, sugerencias, fuente, onEnviar, onAccion, onCerrar, onReiniciar, alerta, saliendo, conversacion, conversaciones = [], onAbrirConversacion, onBorrarConversacion, infoIA, onVerIA }: {
   nombre?: string;
   mensajes: MensajeChat[];
   pensando: boolean;
@@ -157,8 +204,18 @@ export function PanelAsistente({ nombre = NOMBRE_ASISTENTE, mensajes, pensando, 
   conversaciones?: { id: string; titulo: string; fecha: string }[];
   onAbrirConversacion?: (id: string) => void;
   onBorrarConversacion?: (id: string) => void;
+  /** Estado del modelo para el panel que abre la insignia "IA · QVAC". */
+  infoIA?: InfoIA;
+  onVerIA?: () => void;
 }) {
   const [borrador, setBorrador] = useState("");
+  const [verIA, setVerIA] = useState(false);
+  const abrirIA = infoIA
+    ? () => {
+        if (!verIA) onVerIA?.();
+        setVerIA(!verIA);
+      }
+    : undefined;
   const [escribiendo, setEscribiendo] = useState<string | null>(null);
   const caja = useRef<HTMLTextAreaElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
@@ -272,12 +329,13 @@ export function PanelAsistente({ nombre = NOMBRE_ASISTENTE, mensajes, pensando, 
         </div>
       )}
       <div className="ui-asistente__cuerpo" ref={scroll} hidden={verLista}>
+        {verIA && infoIA && <TarjetaIA info={infoIA} onCerrar={() => setVerIA(false)} />}
         {mensajes.length === 0 && (
           <div className="ui-asistente__bienvenida">
             <Mascota estado={alerta ? "alerta" : "reposo"} tamano={72} />
             <p className="ui-asistente__saludo">Hola, soy {nombre}.</p>
             <p className="ui-asistente__nota">Te respondo con las cifras del plan y los datos vigentes, y te ayudo a usar la app. Las cifras salen del motor, no de la IA.</p>
-            <InsigniaIA fuente={fuente} />
+            <InsigniaIA fuente={fuente} onClick={abrirIA} />
           </div>
         )}
 
@@ -304,7 +362,7 @@ export function PanelAsistente({ nombre = NOMBRE_ASISTENTE, mensajes, pensando, 
                   )}
                   {escribiendo !== m.id && (m.herramientas?.length || m.fuente) && (
                     <div className="ui-chat__pie">
-                      {m.fuente && <InsigniaIA fuente={m.fuente} />}
+                      {m.fuente && <InsigniaIA fuente={m.fuente} onClick={abrirIA} />}
                       {/* El modelo puede llamar la misma herramienta varias veces: se muestra una sola. */}
                       {m.herramientas?.filter((h, i, todas) => todas.findIndex((x) => x.nombre === h.nombre) === i).map((h) => (
                         <span key={h.nombre} className="ui-chat__herramienta" title={h.resumen}>

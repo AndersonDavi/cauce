@@ -3,7 +3,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { EstadoIa } from "@cauce/contrato";
+import type { EstadoIA } from "@cauce/contrato";
 import { crearPrueba, type Prueba } from "./ayudas.js";
 
 const TOKEN = "token-secreto-de-prueba";
@@ -46,11 +46,11 @@ afterAll(async () => {
 
 describe("estado de la IA", () => {
   it("sin servidor configurado: no disponible y sin modelo", async () => {
-    expect((await sinQvac.como("planeacion").get("/api/v1/ia/estado").expect(200)).body).toEqual({ modelo: null, servidor: null, disponible: false, ultima: null });
+    expect((await sinQvac.como("planeacion").get("/api/v1/ia/estado").expect(200)).body).toEqual({ modelo: "Sin modelo: respuestas de plantilla", servidor: "Sin servidor de QVAC configurado", disponible: false, ultima: null });
   });
 
   it("con QVAC: el modelo y quién lo sirve, antes de cualquier respuesta", async () => {
-    const estado: EstadoIa = (await conQvac.como("campo").get("/api/v1/ia/estado").expect(200)).body;
+    const estado: EstadoIA = (await conQvac.como("campo").get("/api/v1/ia/estado").expect(200)).body;
     expect(estado).toEqual({ modelo: "qwen4-mtp", servidor: "QVAC (llama.cpp)", disponible: true, ultima: null });
     expect(servidor.autorizaciones.at(-1)).toBe(`Bearer ${TOKEN}`);
   });
@@ -58,7 +58,7 @@ describe("estado de la IA", () => {
   it("después de una respuesta trae sus tokens y tiempos, sin el texto ni el token", async () => {
     await conQvac.como("planeacion").post("/api/v1/ia/redactar").send({ tipo: "zona", id: "ZI-01" }).expect(200);
     const r = await conQvac.como("admin_datos").get("/api/v1/ia/estado").expect(200);
-    const estado = r.body as EstadoIa;
+    const estado = r.body as EstadoIA;
     expect(estado.ultima).toMatchObject({ ms_total: 1360, tokens_entrada: 29, tokens_salida: 20, tokens_por_segundo: 256.4 });
     expect(Number.isNaN(Date.parse(estado.ultima!.fecha))).toBe(false);
     expect(r.text).not.toContain("Texto de la zona");
