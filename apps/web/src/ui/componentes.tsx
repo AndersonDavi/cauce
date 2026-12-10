@@ -539,9 +539,9 @@ export function Esqueleto({ ancho = "100%", alto = 14, style }: { ancho?: number
  * mapa angosto la leyenda se dibuja como una barra de colores de menor a mayor en vez de una lista (la regla vive con el
  * mapa, en app.css).
  */
-export function Leyenda({ titulo, filas, escala }: { titulo: string; filas: { color: string; etiqueta: ReactNode; forma?: "punto" | "area" | "linea"; icono?: ReactNode }[]; escala?: "asc" | "desc" }) {
+export function Leyenda({ titulo, filas, escala, className }: { titulo: string; filas: { color: string; etiqueta: ReactNode; forma?: "punto" | "area" | "linea"; icono?: ReactNode }[]; escala?: "asc" | "desc"; className?: string }) {
   return (
-    <div className={clases("ui-leyenda", escala && "ui-leyenda--escala", escala === "desc" && "ui-leyenda--desc")}>
+    <div className={clases("ui-leyenda", escala && "ui-leyenda--escala", escala === "desc" && "ui-leyenda--desc", className)}>
       <span className="ui-leyenda__titulo">{titulo}</span>
       {filas.map((f, i) => (
         <span key={i} className="ui-leyenda__fila">

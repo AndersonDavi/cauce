@@ -417,9 +417,9 @@ function Territorio({ publico }: { publico: boolean }) {
         {/* Pie izquierdo del mapa: las leyendas arriba (todas de la misma altura) y la ruta de hoy abajo. */}
         <div className="mapa__pie">
         {capas.leyendas && (
-        <div className="mapa__leyendas">
+        <div className={celular ? "mapa__leyendas ui-leyendas-compactas" : "mapa__leyendas"}>
           {capas.relieve && (
-            <Leyenda escala="asc" titulo="Altura" filas={ALTURAS.slice(0, 5).map((a, i) => ({ color: a.color, etiqueta: i === 4 ? `${a.m}+ m` : `${a.m} m`, forma: "area" as const }))} />
+            <Leyenda escala="asc" className="leyenda-altura" titulo="Altura" filas={ALTURAS.slice(0, 5).map((a, i) => ({ color: a.color, etiqueta: i === 4 ? `${a.m}+ m` : `${a.m} m`, forma: "area" as const }))} />
           )}
           {conAgenda && capas.agenda && agendaMapa.todos.length > 0 && (
             <Leyenda
@@ -432,9 +432,10 @@ function Territorio({ publico }: { publico: boolean }) {
             />
           )}
           {!publico && <Leyenda escala="desc" titulo="Riesgo" filas={(["critico", "alto", "medio", "bajo"] as const).map((n) => ({ color: COLOR_NIVEL[n], etiqueta: ETIQUETA_NIVEL[n] }))} />}
-          {publico && capas.zonas && <Leyenda escala="desc" titulo="Riesgo de la zona" filas={TRAMOS_ZONA.map((t) => ({ color: COLOR_NIVEL[t.nivel], etiqueta: t.etiqueta }))} />}
+          {publico && capas.zonas && <Leyenda escala="desc" className="leyenda-zona" titulo="Riesgo de la zona" filas={TRAMOS_ZONA.map((t) => ({ color: COLOR_NIVEL[t.nivel], etiqueta: t.etiqueta }))} />}
           {(capas.zonas || capas.cauces) && (
             <Leyenda
+              className="leyenda-zona"
               titulo="Amenaza"
             filas={[
               { color: COLOR_AMENAZA.inundacion, etiqueta: "Inundación", icono: <IconoAmenaza tipo="inundacion" tamano={16} /> },

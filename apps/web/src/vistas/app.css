@@ -206,78 +206,10 @@
     gap: 3px;
     font-size: 11px;
   }
-  /* Mapa angosto: cada leyenda es una tarjeta baja en vez de una lista. Las de escala (riesgo, altura) son una barra de
-     colores de menor a mayor con la etiqueta debajo; las demás (amenaza) ponen sus filas una al lado de otra. */
-  /* Todas en una sola tarjeta: tres tarjetas con su borde y su sombra tapaban medio mapa. */
-  .mapa .mapa__leyendas {
-    flex-direction: column;
-    flex-wrap: nowrap;
-    align-items: stretch;
-    gap: 6px;
+  /* Mapa angosto: las leyendas van en una sola tarjeta baja (ui-leyendas-compactas); aquí solo su ancho. */
+  .mapa .mapa__leyendas.ui-leyendas-compactas {
     width: 252px;
     max-width: calc(100% - 2 * var(--margen-mapa) - 56px);
-    padding: 6px 8px;
-    border-radius: var(--radio-m);
-    background: var(--elevada);
-    border: 1px solid var(--borde);
-    box-shadow: var(--sombra-suave);
-  }
-  .mapa .mapa__leyendas:empty {
-    display: none;
-  }
-  .mapa .mapa__leyendas .ui-leyenda {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    column-gap: 8px;
-    row-gap: 3px;
-    padding: 0;
-    max-width: 100%;
-    font-size: 10px;
-    background: none;
-    border: 0;
-    box-shadow: none;
-    border-radius: 0;
-  }
-  .mapa .mapa__leyendas .ui-leyenda .ui-amenaza {
-    width: 14px;
-    height: 14px;
-  }
-  .mapa .mapa__leyendas .ui-leyenda__titulo {
-    flex-basis: 100%;
-    font-size: 10px;
-  }
-  .mapa .mapa__leyendas .ui-leyenda__fila {
-    gap: 3px;
-  }
-  .mapa .mapa__leyendas .ui-leyenda--escala {
-    column-gap: 2px;
-  }
-  /* El riesgo se lista de mayor a menor; la barra va de menor a mayor, como la altura. */
-  .mapa .mapa__leyendas .ui-leyenda--desc {
-    flex-direction: row-reverse;
-  }
-  .mapa .mapa__leyendas .ui-leyenda--escala .ui-leyenda__titulo {
-    order: -1;
-  }
-  .mapa .mapa__leyendas .ui-leyenda--escala .ui-leyenda__fila {
-    flex: 1 1 0;
-    min-width: 0;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 2px;
-    font-size: 10px;
-    line-height: 1.1;
-    text-align: center;
-    white-space: nowrap;
-  }
-  .mapa .mapa__leyendas .ui-leyenda--escala .ui-punto,
-  .mapa .mapa__leyendas .ui-leyenda--escala .ui-muestra {
-    width: 100%;
-    height: 8px;
-    border-radius: 2px;
-    opacity: 1 !important;
-    outline: none !important;
   }
 }
 .mapa__controles {
@@ -2198,6 +2130,117 @@
   }
   .publico__zona {
     padding: var(--esp-2) var(--esp-3);
+  }
+}
+
+/* Teléfonos de la zona elegida: tres botones parejos, el número en grande y a quién llama debajo. */
+.publico__telefonos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.publico__telefono {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 8px 4px;
+  border-radius: var(--radio-s);
+  background: var(--elevada);
+  border: 1px solid var(--borde);
+  color: inherit;
+  text-decoration: none;
+  font-size: var(--texto-xs);
+}
+.publico__telefono strong {
+  font-size: var(--texto-l);
+  line-height: 1.1;
+}
+.publico__telefono span {
+  color: var(--apagado);
+}
+/* «Prepárate desde ya» y «Si llega la emergencia»: filas que se despliegan, con ícono, cuántos consejos y una flecha. */
+.publico__plegable {
+  border-radius: var(--radio-s);
+  background: var(--elevada);
+  border: 1px solid var(--borde);
+}
+.publico__plegable summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.publico__plegable summary::-webkit-details-marker {
+  display: none;
+}
+.publico__plegable-icono {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--relleno);
+}
+.publico__plegable-texto {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.publico__plegable-texto span {
+  color: var(--apagado);
+  font-size: var(--texto-xs);
+}
+.publico__plegable-flecha {
+  flex: none;
+  color: var(--apagado);
+  transition: rotate var(--rapido) var(--curva);
+}
+.publico__plegable[open] .publico__plegable-flecha {
+  rotate: 180deg;
+}
+.publico__plegable ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0 12px 12px 54px;
+}
+/* La leyenda en la pestaña de zonas solo va en el celular; en escritorio está sobre el mapa. */
+.publico__leyenda {
+  display: none;
+}
+@media (max-width: 900px) {
+  .publico__leyenda.ui-leyendas-compactas {
+    display: flex;
+    box-shadow: none;
+  }
+  /* En el mapa del celular ya no van las de riesgo y amenaza (están en la pestaña); si no queda ninguna, ni la tarjeta. */
+  .app--publico .mapa__leyendas .leyenda-zona {
+    display: none;
+  }
+  .app--publico .mapa__leyendas:not(:has(.leyenda-altura)) {
+    display: none;
+  }
+  /* Controles del mapa repartidos a lo ancho: la vista a la izquierda y el botón del panel al borde derecho. */
+  .app--publico .mapa__controles {
+    justify-content: space-between;
+  }
+  /* Selector de vista y botones del pie más bajos, sin dejar de ser cómodos de tocar. */
+  .mapa__controles .ui-segmentado {
+    padding: 2px;
+  }
+  .mapa__controles .ui-segmentado__opcion {
+    height: 34px;
+    padding: 0 var(--esp-3);
+  }
+  .mapa__controles .ui-segmentado__indicador {
+    top: 2px;
+  }
+  .mapa__controles .ui-boton--s {
+    height: 40px;
+    min-height: 40px;
   }
 }
 

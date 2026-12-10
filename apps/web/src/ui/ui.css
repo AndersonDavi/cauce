@@ -462,6 +462,77 @@
   align-items: center;
   gap: var(--esp-2);
 }
+/* Leyendas compactas (celular): todas en una sola tarjeta baja. Las de escala (riesgo, altura) son una barra de colores
+   de menor a mayor con la etiqueta debajo; las demás (amenaza) ponen sus filas una al lado de otra. */
+.ui-leyendas-compactas {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radio-m);
+  background: var(--elevada);
+  border: 1px solid var(--borde);
+  box-shadow: var(--sombra-suave);
+}
+.ui-leyendas-compactas:empty {
+  display: none;
+}
+.ui-leyendas-compactas .ui-leyenda {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 3px;
+  padding: 0;
+  max-width: 100%;
+  font-size: 10px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+.ui-leyendas-compactas .ui-leyenda .ui-amenaza {
+  width: 14px;
+  height: 14px;
+}
+.ui-leyendas-compactas .ui-leyenda__titulo {
+  flex-basis: 100%;
+  font-size: 10px;
+}
+.ui-leyendas-compactas .ui-leyenda__fila {
+  gap: 3px;
+}
+.ui-leyendas-compactas .ui-leyenda--escala {
+  column-gap: 2px;
+}
+/* El riesgo se lista de mayor a menor; la barra va de menor a mayor, como la altura. */
+.ui-leyendas-compactas .ui-leyenda--desc {
+  flex-direction: row-reverse;
+}
+.ui-leyendas-compactas .ui-leyenda--escala .ui-leyenda__titulo {
+  order: -1;
+}
+.ui-leyendas-compactas .ui-leyenda--escala .ui-leyenda__fila {
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  font-size: 10px;
+  line-height: 1.1;
+  text-align: center;
+  white-space: nowrap;
+}
+.ui-leyendas-compactas .ui-leyenda--escala .ui-punto,
+.ui-leyendas-compactas .ui-leyenda--escala .ui-muestra {
+  width: 100%;
+  height: 8px;
+  border-radius: 2px;
+  opacity: 1 !important;
+  outline: none !important;
+}
 .ui-muestra {
   width: 14px;
   height: 10px;

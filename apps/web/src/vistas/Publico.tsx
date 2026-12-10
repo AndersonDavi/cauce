@@ -1,10 +1,10 @@
 // Consulta pública: solo agregados por zona, sin inmuebles ni hogares (Ley 1581).
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { NIVELES } from "@cauce/contrato";
-import { Chip, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, numero, Punto } from "../ui";
+import { Chip, COLOR_AMENAZA, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAlerta, IconoAmenaza, IconoReloj, Leyenda, numero, Punto } from "../ui";
 import { useCauce } from "../estado/cauce";
-import { resumenPublico, tramoZona } from "../api/publico";
+import { resumenPublico, TRAMOS_ZONA, tramoZona } from "../api/publico";
 import { inmueblesVigentesMock, MODO } from "../api/cliente";
 import { CONTACTOS, MENSAJE_SIN_PUNTO_ENCUENTRO, QUE_HACER, SI_PASA } from "../ficha/contenido";
 import { MiZona } from "../publico/MiZona";
@@ -39,21 +39,59 @@ export function Publico() {
   );
 }
 
+/** Una fila que se despliega con sus consejos: ícono, título, cuántos consejos trae y una flecha que gira al abrir. */
+function Plegable({ icono, titulo, consejos }: { icono: ReactNode; titulo: string; consejos: string[] }) {
+  return (
+    <details className="publico__plegable">
+      <summary>
+        <span className="publico__plegable-icono">{icono}</span>
+        <span className="publico__plegable-texto">
+          <strong>{titulo}</strong>
+          <span>{consejos.length} consejos</span>
+        </span>
+        <svg className="publico__plegable-flecha" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </summary>
+      <ol>
+        {consejos.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
 /** «Zonas de riesgo»: el riesgo agregado de cada zona y, al elegir una, qué hacer si se vive en ella. */
 function ZonasPublicas() {
   const zonas = useResumenPublico();
   const { filtros, setFiltros } = useCauce();
-  // Si se llega con una zona elegida («Qué hacer si vives aquí»), la lista baja hasta ella.
+  // Con una zona elegida (al tocarla o al llegar desde «Qué hacer si vives aquí»), la lista sube hasta su título. Va
+  // después de dibujar: si otra zona se cierra arriba, la lista se corre y un desplazamiento hecho antes quedaba corto.
   const lista = useRef<HTMLUListElement>(null);
   useEffect(() => {
-    lista.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "start" });
-    // Solo al abrir la pestaña.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!filtros.id_zona) return;
+    const li = lista.current?.querySelector('[aria-pressed="true"]')?.closest("li");
+    li?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [filtros.id_zona]);
+
 
   return (
     <div className="publico ui-aparecer">
       <h3 className="publico__titulo">Zonas de riesgo en Barranquilla</h3>
+      {/* En el celular la leyenda va aquí y no flotando sobre el mapa, donde tapaba media pantalla. */}
+      <div className="publico__leyenda ui-leyendas-compactas">
+        <Leyenda escala="desc" titulo="Riesgo de la zona" filas={TRAMOS_ZONA.map((t) => ({ color: COLOR_NIVEL[t.nivel], etiqueta: t.etiqueta }))} />
+        <Leyenda
+          titulo="Amenaza"
+          filas={[
+            { color: COLOR_AMENAZA.inundacion, etiqueta: "Inundación", icono: <IconoAmenaza tipo="inundacion" tamano={16} /> },
+            { color: COLOR_AMENAZA.deslizamiento, etiqueta: "Deslizamiento", icono: <IconoAmenaza tipo="deslizamiento" tamano={16} /> },
+            { color: COLOR_AMENAZA.incendio_forestal, etiqueta: "Incendio", icono: <IconoAmenaza tipo="incendio_forestal" tamano={16} /> },
+            { color: COLOR_AMENAZA.inundacion, etiqueta: "Cauce", forma: "linea" },
+          ]}
+        />
+      </div>
       <p className="publico__nota">Vista de consulta pública: el riesgo se muestra agregado por zona. No incluye inmuebles ni datos de las familias.</p>
       <ul ref={lista} className="publico__zonas">
         {zonas.map((z) => {
@@ -105,26 +143,19 @@ function ZonasPublicas() {
                     {z.alerta_activa && <strong>Hay alerta por lluvia en esta zona. </strong>}
                     <strong>{SI_PASA[z.tipo_amenaza].titulo}:</strong> {SI_PASA[z.tipo_amenaza].accion}
                   </p>
-                  <h4>Desde ya</h4>
-                  <ul>
-                    {QUE_HACER[z.tipo_amenaza].antes.map((t) => (
-                      <li key={t}>{t}</li>
-                    ))}
-                  </ul>
-                  <h4>Durante la emergencia</h4>
-                  <ul>
-                    {QUE_HACER[z.tipo_amenaza].durante.map((t) => (
-                      <li key={t}>{t}</li>
-                    ))}
-                  </ul>
-                  <p className="publico__sub">{MENSAJE_SIN_PUNTO_ENCUENTRO}</p>
-                  <div className="publico__llamar">
+                  {/* A quién llamar, siempre a la vista: tres botones parejos con el número en grande. */}
+                  <div className="publico__telefonos">
                     {CONTACTOS.map((c) => (
-                      <a key={c.telefono} className="ui-boton ui-boton--secundario ui-boton--s" href={`tel:${c.telefono}`}>
-                        {c.nombre}: {c.telefono}
+                      <a key={c.telefono} className="publico__telefono" href={`tel:${c.telefono}`}>
+                        <strong>{c.telefono}</strong>
+                        <span>{c.nombre.replace("Línea de emergencias", "Emergencias")}</span>
                       </a>
                     ))}
                   </div>
+                  {/* Lo demás se despliega: abierto todo, en el celular era una pantalla entera de texto. */}
+                  <Plegable icono={<IconoReloj tamano={20} />} titulo="Prepárate desde ya" consejos={QUE_HACER[z.tipo_amenaza].antes} />
+                  <Plegable icono={<IconoAlerta tamano={20} />} titulo="Si llega la emergencia" consejos={QUE_HACER[z.tipo_amenaza].durante} />
+                  <p className="publico__sub">{MENSAJE_SIN_PUNTO_ENCUENTRO}</p>
                   <p className="publico__sub">El riesgo de cada vivienda no se publica: cada familia lo recibe en su ficha, en la visita técnica.</p>
                 </section>
               )}
