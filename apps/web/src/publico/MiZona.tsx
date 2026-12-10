@@ -87,6 +87,8 @@ export function useBuscador(alEncontrar?: () => void) {
     return todas
       .filter((s) => s.p >= 0)
       .sort((a, b) => a.p - b.p || a.texto.length - b.texto.length)
+      // Un mismo nombre una sola vez (el Malecón, por ejemplo, está mapeado en varios puntos).
+      .filter((s, i, todas) => todas.findIndex((o) => sinTildes(o.texto) === sinTildes(s.texto)) === i)
       .slice(0, 6)
       .map(({ p: _p, ...s }) => s);
   }, [texto, elegido, resumen, zonasGeo, listaBarrios, listaLugares]);
