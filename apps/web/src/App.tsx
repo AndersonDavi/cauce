@@ -177,12 +177,14 @@ function Territorio({ publico }: { publico: boolean }) {
         { id: "zonas", etiqueta: "Zonas de amenaza", activa: capas.zonas },
         { id: "cauces", etiqueta: "Cauces", activa: capas.cauces },
         { id: "nombres", etiqueta: "Nombres de las zonas", activa: capas.nombres },
+        { id: "barrios", etiqueta: "Nombres de los barrios", activa: capas.barrios },
+        { id: "calles", etiqueta: "Nombres de las calles", activa: capas.calles },
         ...(conAgenda ? [{ id: "agenda", etiqueta: "Visitas agendadas y ruta del día", activa: capas.agenda }] : []),
       ]}
       onCambio={(id, activa) => setCapas({ ...capas, [id]: activa })}
       atajos={[
         ...(!publico
-          ? [{ etiqueta: "Solo inmuebles", onClick: () => setCapas({ zonas: false, calor: false, cauces: false, nombres: false, relieve: false, edificios: false, agenda: capas.agenda }) }]
+          ? [{ etiqueta: "Solo inmuebles", onClick: () => setCapas({ zonas: false, calor: false, cauces: false, nombres: false, relieve: false, edificios: false, calles: false, barrios: false, agenda: capas.agenda }) }]
           : []),
         ...(conAgenda && idsAgenda.size > 0 ? [{ etiqueta: nombreSoloAgenda, onClick: () => { setCapas({ ...capas, agenda: true }); setSoloAgenda(true); } }] : []),
         { etiqueta: "Mostrar todo", onClick: () => { setCapas(TODAS_LAS_CAPAS); setSoloAgenda(false); } },
