@@ -1569,3 +1569,21 @@
     right: 76px;
   }
 }
+
+/* Escritorio: la fecha de los datos va centrada en la barra (columnas iguales a los lados), no pegada al título. */
+@media (min-width: 901px) {
+  .barra {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  .barra__marca {
+    grid-column: 1;
+  }
+  .barra__carga {
+    grid-column: 2;
+  }
+  .barra > :last-child:not(.barra__marca, .barra__carga) {
+    grid-column: 3;
+    justify-self: end;
+  }
+}
