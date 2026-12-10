@@ -115,6 +115,21 @@ describe("plan", () => {
     expect(gastado).toBeLessThanOrEqual(PARAMETROS_PLAN_POR_DEFECTO.presupuesto_cop);
   });
 
+  it("el orden es el rendimiento: puntos (críticos que bajan + 0,5 por vulnerable) por cada $1.000 M", () => {
+    const { plan } = generarPlan(datos, PARAMETROS_PLAN_POR_DEFECTO, ids, antes);
+    const bajanCriticos = plan.zonas.filter((z) => z.puntos! > 0);
+    expect(bajanCriticos.length).toBeGreaterThan(0);
+    for (const z of bajanCriticos) {
+      expect(z.puntos).toBeCloseTo(z.criticos_antes - z.criticos_despues + 0.5 * z.vulnerables_bajan!, 9);
+      expect(z.puntos_por_mil_millones).toBeCloseTo((z.puntos! / Math.max(1, z.costo_cop / 1_000_000)) * 1000, 9);
+    }
+    // Las que bajan críticos van primero, de mayor a menor rendimiento; después, las que solo alivian.
+    const rendimientos = bajanCriticos.map((z) => z.puntos_por_mil_millones!);
+    expect(rendimientos).toEqual([...rendimientos].sort((a, b) => b - a));
+    expect(plan.zonas.slice(0, bajanCriticos.length)).toEqual(bajanCriticos);
+    expect(plan.zonas.slice(bajanCriticos.length).every((z) => z.puntos === 0 && z.puntos_por_mil_millones === 0)).toBe(true);
+  });
+
   it("sin presupuesto no baja ningún crítico", () => {
     const { plan } = generarPlan(datos, { ...PARAMETROS_PLAN_POR_DEFECTO, presupuesto_cop: 0 }, ids, antes);
     expect(plan.meta.inmuebles_bajan).toBe(0);

@@ -266,6 +266,7 @@ export function generarPlan(
     let criticos_antes = 0;
     let criticos_despues = 0;
     let beneficio = 0; // críticos que bajan, ponderados por personas vulnerables
+    let vulnerablesBajan = 0;
     let alivio = 0; // reducción del puntaje, para ordenar lo que no baja críticos
     let hogares = 0;
     for (const inm of g.inmuebles) {
@@ -274,7 +275,10 @@ export function generarPlan(
       hogares += inm.num_hogares;
       if (r0.nivel === "critico") criticos_antes++;
       if (r1.nivel === "critico") criticos_despues++;
-      if (r0.nivel === "critico" && r1.nivel !== "critico") beneficio += 1 + 0.5 * vulnerables(inm);
+      if (r0.nivel === "critico" && r1.nivel !== "critico") {
+        beneficio += 1 + 0.5 * vulnerables(inm);
+        vulnerablesBajan += vulnerables(inm);
+      }
       alivio += r0.puntaje - r1.puntaje;
     }
     const costo_cop = costoGrupo(g.medida, g.inmuebles, g.id_zona, geo, hogares, costos);
@@ -307,6 +311,9 @@ export function generarPlan(
         costo_cop,
         criticos_antes,
         criticos_despues,
+        vulnerables_bajan: vulnerablesBajan,
+        puntos: beneficio,
+        puntos_por_mil_millones: beneficio > 0 ? (beneficio / costoM) * 1000 : 0,
         ...(alternativa ? { alternativa } : {}),
       },
     };

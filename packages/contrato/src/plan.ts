@@ -33,6 +33,15 @@ export interface PlanZona {
   costo_cop: number;
   criticos_antes: number;
   criticos_despues: number;
+  /**
+   * Por qué va en ese puesto. Primero van las intervenciones que bajan críticos: cada crítico que baja vale 1 punto más
+   * 0,5 por persona vulnerable (menores de 5, adultos mayores, personas con discapacidad) que vive allí, y se ordenan por
+   * puntos por cada $1.000 M. Después van las que solo alivian el riesgo, por cuánto baja el puntaje por peso.
+   * Opcionales: los planes guardados antes no los traen.
+   */
+  vulnerables_bajan?: number; // personas vulnerables en los inmuebles críticos que bajan de nivel
+  puntos?: number; // críticos que bajan + 0,5 × vulnerables_bajan (0 si no baja ninguno)
+  puntos_por_mil_millones?: number; // puntos / costo en miles de millones: el criterio del orden
   dentro_presupuesto: boolean;
   /**
    * Comparación mitigar vs. reubicar: la otra opción para los mismos inmuebles (reubicar si se eligió mitigar, mitigar
