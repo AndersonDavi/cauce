@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Carga, ConjuntoDatos, Hallazgo, TipoHallazgo } from "@cauce/contrato";
-import { Boton, Chip, Cifra, descargarArchivo, Esqueleto, IconoCosto, IconoEvento, IconoHogar, IconoInmueble, IconoZona, Pasos, Segmentado, Tarjeta, ZonaArchivo, numero, type Paso } from "../ui";
+import { Aviso, Boton, Chip, Cifra, descargarArchivo, Esqueleto, IconoCosto, IconoEvento, IconoHogar, IconoInmueble, IconoZona, Pasos, Segmentado, Tarjeta, ZonaArchivo, numero, type Paso } from "../ui";
 import { hogaresVigentesMock, listarCargas, MODO, registrosDe, subirCarga, type DatosConjunto, type ModoCarga, type VersionCarga } from "../api/cliente";
 import { diferenciaCargas, plantillaCsv } from "../carga/limpieza";
 import {
@@ -298,6 +298,8 @@ export function Cargas() {
   const [error, setError] = useState<string | undefined>();
   const [subiendo, setSubiendo] = useState(false);
   const [elegida, setElegida] = useState<string | null>(null);
+  // Error al usar una versión anterior (con la API, mientras no exista POST /cargas/:id/usar).
+  const [errorUsar, setErrorUsar] = useState<string | undefined>();
   const [proceso, setProceso] = useState<VersionCarga | null>(null);
   const [modo, setModo] = useState<ModoCarga>("completo");
   const conf = CONJUNTOS[conjunto];
@@ -359,6 +361,8 @@ export function Cargas() {
       if (p) {
         c.agregarVersion(p);
         setElegida(p.carga.id_carga);
+        // Con la API, una carga lista ya está en uso: la vigente pasa a ser esta.
+        if (MODO === "real" && p.carga.estado === "lista") c.tomarSubida(p);
       }
       return null;
     });
@@ -562,7 +566,7 @@ export function Cargas() {
               {version.carga.id_carga !== vigente && (
                 <div className="carga__usar">
                   <span>
-                    <strong>{version.carga.id_carga} todavía no se usa.</strong> {conjunto === "costos" ? "El plan" : "El mapa, la lista y el plan"} siguen con {vigente}.
+                    <strong>{version.carga.id_carga} todavía no se usa.</strong> {conjunto === "costos" ? "El plan sigue" : "El mapa, la lista y el plan siguen"} con {vigente}.
                   </span>
                   <span className="carga__botones">
                     {MODO === "mock" && (
@@ -577,13 +581,20 @@ export function Cargas() {
                       </Boton>
                     )}
                     {version.carga.estado === "lista" && (
-                      <Boton variante="primario" onClick={() => c.usarVersion(version)}>
+                      <Boton
+                        variante="primario"
+                        onClick={() => {
+                          setErrorUsar(undefined);
+                          c.usarVersion(version).catch((e: unknown) => setErrorUsar(e instanceof Error ? e.message : String(e)));
+                        }}
+                      >
                         Usar {version.carga.id_carga}
                       </Boton>
                     )}
                   </span>
                 </div>
               )}
+              {errorUsar && version.carga.id_carga !== vigente && <Aviso tipo="error">{errorUsar}</Aviso>}
               <Reporte version={version} anterior={anterior} />
             </>
           ) : (
