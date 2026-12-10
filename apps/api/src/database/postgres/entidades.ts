@@ -3,7 +3,7 @@
 // Si se cambia algo aquí, va con una migración nueva en migrations/ (el test del almacén avisa si no coinciden).
 
 import { EntitySchema } from "typeorm";
-import type { FilaAuditoria, FilaCarga, FilaFicha, FilaInmuebleGeo, FilaNotificacion, FilaParametros, FilaPlan, FilaVisita, FilaZonaGeo } from "./postgres.tipos.js";
+import type { FilaAuditoria, FilaCarga, FilaFicha, FilaInmuebleGeo, FilaNotificacion, FilaParametros, FilaPlan, FilaVigente, FilaVisita, FilaZonaGeo } from "./postgres.tipos.js";
 
 export const CargaEntidad = new EntitySchema<FilaCarga>({
   name: "carga",
@@ -19,6 +19,20 @@ export const CargaEntidad = new EntitySchema<FilaCarga>({
     datos: { type: "jsonb", nullable: true },
   },
   indices: [{ name: "cargas_conjunto_estado_idx", columns: ["conjunto", "estado", "orden"] }],
+});
+
+/** Qué versión está en uso en cada conjunto (POST /cargas/:id/usar). Sin fila, ese conjunto aún no tiene versión lista. */
+export const VigenteEntidad = new EntitySchema<FilaVigente>({
+  name: "vigente",
+  tableName: "vigentes",
+  columns: {
+    conjunto: { type: "text", primary: true },
+    id_carga: { type: "text" },
+    desde: { type: "timestamptz" },
+  },
+  relations: {
+    carga: { type: "many-to-one", target: "carga", joinColumn: { name: "id_carga", referencedColumnName: "id_carga" }, nullable: false, onDelete: "NO ACTION" },
+  },
 });
 
 export const ParametrosEntidad = new EntitySchema<FilaParametros>({
@@ -141,4 +155,4 @@ export const VisitaEntidad = new EntitySchema<FilaVisita>({
   indices: [{ name: "visitas_inmueble_idx", columns: ["id_inmueble"] }],
 });
 
-export const ENTIDADES = [CargaEntidad, ParametrosEntidad, InmuebleGeoEntidad, ZonaGeoEntidad, PlanEntidad, AuditoriaEntidad, NotificacionEntidad, FichaEntidad, VisitaEntidad];
+export const ENTIDADES = [CargaEntidad, VigenteEntidad, ParametrosEntidad, InmuebleGeoEntidad, ZonaGeoEntidad, PlanEntidad, AuditoriaEntidad, NotificacionEntidad, FichaEntidad, VisitaEntidad];

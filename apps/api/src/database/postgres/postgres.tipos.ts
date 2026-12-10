@@ -105,3 +105,12 @@ export interface FilaVisita {
   estado_estructural: "Bueno" | "Regular" | "Malo" | null;
   observaciones: string;
 }
+
+/** Versión en uso de un conjunto: una fila por conjunto. */
+export interface FilaVigente {
+  conjunto: ConjuntoDatos;
+  id_carga: string;
+  /** Desde cuándo está en uso. */
+  desde: Date;
+  carga?: FilaCarga;
+}
