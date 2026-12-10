@@ -89,9 +89,14 @@
 /* Cuerpo: panel + mapa */
 .cuerpo {
   display: grid;
-  grid-template-columns: minmax(360px, 440px) 1fr;
+  /* El ancho del panel lo elige el funcionario con el tirador (--ancho-panel); nunca más del 60 % de la ventana. */
+  grid-template-columns: clamp(320px, var(--ancho-panel, 440px), 60vw) 1fr;
   min-height: 0;
   transition: grid-template-columns var(--medio) var(--curva);
+}
+/* Mientras se arrastra el tirador, el ancho sigue al mouse sin animación. */
+.ui-arrastrando-ancho .cuerpo {
+  transition: none;
 }
 .cuerpo--plegado {
   grid-template-columns: 0 1fr;
@@ -101,6 +106,9 @@
   overflow: hidden;
 }
 .panel {
+  position: relative;
+  /* Lo de adentro se acomoda al ancho del panel, no al de la ventana: el panel se puede angostar o ensanchar. */
+  container: panel / inline-size;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -115,6 +123,10 @@
 }
 .panel__pestanas > .ui-segmentado {
   flex: 1;
+  min-width: 0;
+}
+.panel__tirador {
+  right: -5px;
 }
 .panel__titulo {
   flex: 1;
@@ -353,6 +365,32 @@
 }
 .lista__fila:hover {
   background: var(--relleno);
+}
+/* Panel angosto: cada fila en dos líneas (nombre y amenaza arriba, a todo el ancho; puntaje y nivel abajo), en vez de
+   cortar el nombre con puntos suspensivos. */
+@container panel (max-width: 400px) {
+  .lista__fila {
+    grid-template-columns: 3ch auto minmax(0, 1fr);
+    grid-template-areas:
+      "posicion cuerpo cuerpo"
+      ". puntaje nivel";
+    row-gap: var(--esp-1);
+  }
+  .lista__posicion {
+    grid-area: posicion;
+    align-self: start;
+    padding-top: 2px;
+  }
+  .lista__cuerpo {
+    grid-area: cuerpo;
+  }
+  .lista__puntaje {
+    grid-area: puntaje;
+  }
+  .lista__fila > .ui-chip {
+    grid-area: nivel;
+    justify-self: start;
+  }
 }
 .lista__fila[aria-current="true"] {
   background: var(--elevada);
@@ -686,6 +724,10 @@
     order: 2;
     border-right: 0;
     border-top: 1px solid var(--separador);
+  }
+  /* En el celular el panel va abajo, a todo el ancho: no hay ancho que ajustar. */
+  .panel__tirador {
+    display: none;
   }
   .barra {
     padding: var(--esp-2) var(--esp-3);
