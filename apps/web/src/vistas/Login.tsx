@@ -6,6 +6,7 @@ import { Aviso, Boton, CampoTexto, Flujo, Marca, Selector } from "../ui";
 import { useCauce, type SesionLocal } from "../estado/cauce";
 import { verificarClaveMock } from "../api/perfil";
 import { ingresar, MODO } from "../api/cliente";
+import { RecuperarClave } from "./RecuperarClave";
 import "./login.css";
 
 /**
@@ -36,6 +37,8 @@ export function Login() {
   const [usuario, setUsuario] = useState("");
   const [clave, setClave] = useState("");
   const [rol, setRol] = useState<SesionLocal["rol"]>("planeacion");
+  // Clave olvidada (solo con la API): la tarjeta de ingreso se cambia por la de recuperar.
+  const [recuperar, setRecuperar] = useState(false);
 
   const [error, setError] = useState<string | undefined>();
   // La sesión venció (la guardia de cauce.tsx la cerró): se avisa una vez.
@@ -77,6 +80,9 @@ export function Login() {
         <p className="login__lema">El territorio ya sabe dónde está el riesgo. Cauce le dice por dónde empezar.</p>
       </section>
 
+      {recuperar ? (
+        <RecuperarClave correoInicial={usuario} onVolver={() => setRecuperar(false)} onEntrar={iniciarSesion} />
+      ) : (
       <form className="login__tarjeta" onSubmit={(e) => void entrar(e)} noValidate>
         <div>
           <h2 className="login__titulo">Ingresar</h2>
@@ -126,7 +132,13 @@ export function Login() {
         <Boton variante="fantasma" bloque onClick={() => iniciarSesion({ usuario: "", rol: "publico" })}>
           Ver la consulta pública sin cuenta
         </Boton>
+        {MODO === "real" && (
+          <button type="button" className="login__olvido" onClick={() => setRecuperar(true)}>
+            ¿Olvidaste tu clave?
+          </button>
+        )}
       </form>
+      )}
 
       <footer className="login__pies">
         <p className="login__pie">Datos sintéticos del reto Territorio Previene · Hackatón Territorios Inteligentes 2026</p>
