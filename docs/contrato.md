@@ -43,8 +43,10 @@ La limpieza de referencia, con las
 mismas reglas y tests, está en `apps/web/src/carga/limpieza.ts`: columnas sin importar mayúsculas, tildes ni separador,
 números con coma decimal, valores ilegibles imputados con la zona (hallazgo `valor_corregido`) y el nivel de amenaza por
 el polígono donde cae el punto. Los demás conjuntos están en `apps/web/src/carga/conjuntos.ts` (hogares de inmuebles que
-existen, teléfonos completos enmascarados con el hallazgo `dato_sensible`, zonas con geometría válida, eventos de zonas que
-existen y con fecha legible, costos positivos). Cada conjunto tiene su historial y su versión vigente; la `Carga` dice de
+existen, teléfonos completos enmascarados con el hallazgo `dato_sensible`, zonas con todos sus anillos bien formados,
+eventos de zonas que existen y con fecha legible, costos positivos). Una columna repetida deja el hallazgo
+`columna_repetida` (gana el primer valor no vacío) y una carga completa que retiraría más del 20 % de lo vigente queda con
+errores con el hallazgo `retiro_excesivo`, salvo que `POST /cargas` traiga `confirmar_retiro=true`. Cada conjunto tiene su historial y su versión vigente; la `Carga` dice de
 qué `conjunto` es y cuántos `registros` trae. El plan toma los costos de la versión vigente (`costosDesde` en el motor).
 | Modelo | `GET/PUT /modelo/parametros`, `GET /resultados`, `GET /resultados.csv`, `GET /indicadores` | planeación edita |
 | Simulación en vivo | `POST /simulacion` (`modelo`, `presupuesto_cop`, `filtros`): indicadores por nivel, plan, después por inmueble (solo factores y nivel) y costo de atender todo | funcionarios |

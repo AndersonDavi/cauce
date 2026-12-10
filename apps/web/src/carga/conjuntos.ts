@@ -4,6 +4,7 @@
 
 import type {
   CanalContacto,
+  ConjuntoDatos,
   CostoReferencia,
   ElementoZona,
   EventoHistorico,
@@ -18,7 +19,7 @@ import type {
   TipoAmenaza,
   ZonasGeoJSON,
 } from "@cauce/contrato";
-import { booleano, categoria, clave, lista, llenos, mediana, numero, texto } from "./limpieza";
+import { ACCION_COLUMNA_REPETIDA, booleano, categoria, clave, columnasRepetidas, hallazgoSinFilas, lista, llenos, mediana, numero, texto } from "./limpieza";
 
 export interface Limpieza<T> {
   datos: T;
@@ -66,6 +67,16 @@ const faltan = (filas: Record<string, string>[], obligatorias: string[]) => {
   return obligatorias.filter((c) => !cabecera.has(c));
 };
 
+/** Un archivo sin filas: sin filas no se sabe qué columnas traía, así que no se dice que faltan. */
+const sinFilas = <T>(datos: T): Limpieza<T> => ({ datos, hallazgos: [hallazgoSinFilas()], filasLeidas: 0, validos: 0, columnasFaltantes: [] });
+
+/** Abre el cuaderno de una tabla con las columnas que vinieron repetidas. */
+function cuadernoDe(filas: Record<string, string>[]) {
+  const c = cuaderno();
+  for (const columna of columnasRepetidas(filas)) c.anotar("columna_repetida", columna, ACCION_COLUMNA_REPETIDA);
+  return c;
+}
+
 // ---------- Hogares ----------
 
 export const COLUMNAS_HOGARES = [
@@ -87,13 +98,21 @@ function sisben(v: string | undefined): GrupoSisben | null {
   return (["A", "B", "C", "D"] as const).find((x) => x === g) ?? null;
 }
 
-/** Un teléfono completo se guarda enmascarado: 3 primeros y 4 últimos dígitos (Ley 1581). */
-function enmascarar(v: string): { valor: string; cambio: boolean } {
+/** Teléfono ya enmascarado como se guarda: hasta 3 dígitos, tres asteriscos o más y hasta 4 dígitos (300***1234). */
+const ENMASCARADO = /^\d{0,3}\*{3,}\d{0,4}$/;
+
+/**
+ * Un teléfono se guarda enmascarado (Ley 1581): nunca con todos sus dígitos a la vista. Con 10 dígitos o más quedan los
+ * 3 primeros y los 4 últimos; uno más corto (un fijo de 7) muestra solo los últimos, y siempre esconde al menos 3. Lo
+ * que ya viene enmascarado así no se toca; si trae un asterisco suelto (300*1234567) se enmascara de nuevo.
+ */
+export function enmascarar(v: string): { valor: string; cambio: boolean } {
   const t = texto(v);
-  if (t.includes("*")) return { valor: t, cambio: false };
   const d = t.replace(/\D/g, "");
-  if (d.length < 7) return { valor: t, cambio: false };
-  return { valor: `${d.slice(0, 3)}***${d.slice(-4)}`, cambio: true };
+  if (!d || ENMASCARADO.test(t)) return { valor: t, cambio: false };
+  const inicio = d.length >= 10 ? d.slice(0, 3) : "";
+  const final = d.slice(d.length - Math.max(0, Math.min(4, d.length - 3)));
+  return { valor: `${inicio}***${final}`, cambio: true };
 }
 
 /**
@@ -101,9 +120,10 @@ function enmascarar(v: string): { valor: string; cambio: boolean } {
  * el consentimiento para notificar, si no viene claro, se toma como "no".
  */
 export function limpiarHogares(filas: Record<string, string>[], inmuebles: Inmueble[]): Limpieza<Hogar[]> {
+  if (!filas.length) return sinFilas([]);
   const columnasFaltantes = faltan(filas, ["id_hogar", "id_inmueble"]);
   if (columnasFaltantes.length) return { datos: [], hallazgos: [], filasLeidas: filas.length, validos: 0, columnasFaltantes };
-  const c = cuaderno();
+  const c = cuadernoDe(filas);
   const existen = new Set(inmuebles.map((i) => i.id_inmueble));
   const hogares: Hogar[] = [];
   const pendientes: { h: Hogar; campo: "num_personas" | "menores_5" | "adultos_mayores" | "personas_discapacidad" }[] = [];
@@ -120,7 +140,7 @@ export function limpiarHogares(filas: Record<string, string>[], inmuebles: Inmue
       return v ?? porDefecto;
     };
     const tel = enmascarar(r.telefono_enmascarado ?? "");
-    if (tel.cambio) c.anotar("dato_sensible", id, "Teléfono completo: se guarda enmascarado (3 primeros y 4 últimos dígitos)");
+    if (tel.cambio) c.anotar("dato_sensible", id, "Teléfono completo o mal enmascarado: se guarda enmascarado (a lo sumo los 3 primeros y los 4 últimos dígitos)");
     const h: Hogar = {
       id_hogar: id,
       id_inmueble,
@@ -156,8 +176,14 @@ export function limpiarHogares(filas: Record<string, string>[], inmuebles: Inmue
 const TIPOS: TipoAmenaza[] = ["inundacion", "deslizamiento", "incendio_forestal"];
 const SINONIMOS_TIPO: Record<string, TipoAmenaza> = { inund: "inundacion", desliz: "deslizamiento", remocion: "deslizamiento", incend: "incendio_forestal", vegetal: "incendio_forestal" };
 
-const coordenadasValidas = (anillo: unknown): anillo is Posicion[] =>
-  Array.isArray(anillo) && anillo.length >= 2 && anillo.every((p) => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+/** Una posición en grados: longitud entre -180 y 180, latitud entre -90 y 90. */
+const posicionValida = (p: unknown): p is Posicion =>
+  Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0] as number) <= 180 && Math.abs(p[1] as number) <= 90;
+/** Al menos `minimo` posiciones válidas: 2 para una línea, 4 para cada anillo de un polígono (el último cierra). */
+const coordenadasValidas = (anillo: unknown, minimo: number): anillo is Posicion[] => Array.isArray(anillo) && anillo.length >= minimo && anillo.every(posicionValida);
+/** Un polígono vale si trae su borde y todos sus anillos (borde y huecos) están bien formados. */
+const poligonoValido = (coordenadas: unknown): coordenadas is Posicion[][] =>
+  Array.isArray(coordenadas) && coordenadas.length >= 1 && coordenadas.every((anillo) => coordenadasValidas(anillo, 4));
 
 /**
  * Zonas de amenaza (GeoJSON): cada elemento es un polígono de amenaza alta o media, o un cauce (línea). Las
@@ -165,27 +191,30 @@ const coordenadasValidas = (anillo: unknown): anillo is Posicion[] =>
  */
 export function limpiarZonas(textoGeojson: string): Limpieza<ZonasGeoJSON> {
   const vacio: ZonasGeoJSON = { type: "FeatureCollection", features: [] };
-  let crudo: { features?: unknown[] };
+  let crudo: unknown;
   try {
-    crudo = JSON.parse(textoGeojson.replace(/^﻿/, "")) as { features?: unknown[] };
+    crudo = JSON.parse(textoGeojson.replace(/^﻿/, ""));
   } catch {
     return { datos: vacio, hallazgos: [], filasLeidas: 0, validos: 0, columnasFaltantes: ["(el archivo no es un GeoJSON válido)"] };
   }
-  if (!Array.isArray(crudo.features)) return { datos: vacio, hallazgos: [], filasLeidas: 0, validos: 0, columnasFaltantes: ["features"] };
+  // JSON válido pero sin la forma de un GeoJSON (null, una lista, un texto): igual que si faltara «features».
+  const elementos = esObjeto(crudo) ? crudo.features : undefined;
+  if (!Array.isArray(elementos)) return { datos: vacio, hallazgos: [], filasLeidas: 0, validos: 0, columnasFaltantes: ["features"] };
   const c = cuaderno();
   const vistos = new Set<string>();
   const features: ZonasGeoJSON["features"] = [];
 
-  crudo.features.forEach((f, i) => {
-    const feature = f as { geometry?: { type?: string; coordinates?: unknown }; properties?: Record<string, unknown> };
-    const p = Object.fromEntries(Object.entries(feature.properties ?? {}).map(([k, v]) => [clave(k).replace(/[^a-z0-9]+/g, "_"), v]));
-    const g = feature.geometry;
+  elementos.forEach((f: unknown, i) => {
+    // Un elemento que no es un objeto (null, un número) queda sin zona ni geometría: se descarta abajo.
+    const feature = esObjeto(f) ? f : {};
+    const p = Object.fromEntries(Object.entries(esObjeto(feature.properties) ? feature.properties : {}).map(([k, v]) => [clave(k).replace(/[^a-z0-9]+/g, "_"), v]));
+    const g = esObjeto(feature.geometry) ? (feature.geometry as { type?: unknown; coordinates?: unknown }) : undefined;
     const id_zona = texto(String(p.id_zona ?? "")).toUpperCase();
-    const esPoligono = g?.type === "Polygon" && Array.isArray(g.coordinates) && coordenadasValidas((g.coordinates as unknown[])[0]);
-    const esLinea = g?.type === "LineString" && coordenadasValidas(g.coordinates);
+    const esPoligono = g?.type === "Polygon" && poligonoValido(g.coordinates);
+    const esLinea = g?.type === "LineString" && coordenadasValidas(g.coordinates, 2);
     const etiqueta = id_zona || `elemento ${i + 1}`;
     if (!id_zona || (!esPoligono && !esLinea)) {
-      c.anotar("fila_invalida", etiqueta, "Elemento sin zona o sin geometría válida (polígono o línea): no se usa");
+      c.anotar("fila_invalida", etiqueta, "Elemento sin zona o sin geometría válida (polígono con todos sus anillos bien formados, o línea): no se usa");
       return;
     }
     let corregido = false;
@@ -225,8 +254,10 @@ export function limpiarZonas(textoGeojson: string): Limpieza<ZonasGeoJSON> {
     if (corregido) c.anotar("valor_corregido", k, "Tipo, elemento o umbral ilegible: el tipo sale del código de la zona y el elemento de la geometría");
     features.push({ type: "Feature", id: k, geometry: g as Poligono | Linea, properties: props });
   });
-  return { datos: { type: "FeatureCollection", features }, hallazgos: c.lista(), filasLeidas: crudo.features.length, validos: features.length, columnasFaltantes: [] };
+  return { datos: { type: "FeatureCollection", features }, hallazgos: c.lista(), filasLeidas: elementos.length, validos: features.length, columnasFaltantes: [] };
 }
+
+const esObjeto = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 
 // ---------- Eventos ----------
 
@@ -247,9 +278,10 @@ function fechaIso(v: string | undefined): string | null {
 
 /** Eventos históricos: cada uno de una zona existente y con fecha legible. Los barrios se normalizan con las zonas. */
 export function limpiarEventos(filas: Record<string, string>[], zonas: ZonasGeoJSON): Limpieza<EventoHistorico[]> {
+  if (!filas.length) return sinFilas([]);
   const columnasFaltantes = faltan(filas, ["id_evento", "fecha", "id_zona"]);
   if (columnasFaltantes.length) return { datos: [], hallazgos: [], filasLeidas: filas.length, validos: 0, columnasFaltantes };
-  const c = cuaderno();
+  const c = cuadernoDe(filas);
   const existen = new Set(zonas.features.map((f) => f.properties.id_zona));
   const barrios = new Map<string, string>();
   for (const f of zonas.features) for (const b of f.properties.barrios) barrios.set(clave(b), b);
@@ -299,9 +331,10 @@ export const COLUMNAS_COSTOS = ["intervencion", "unidad", "costo_referencia_cop"
 
 /** Costos de referencia: cada intervención con un costo positivo. El plan los reconoce por palabras clave. */
 export function limpiarCostos(filas: Record<string, string>[]): Limpieza<CostoReferencia[]> {
+  if (!filas.length) return sinFilas([]);
   const columnasFaltantes = faltan(filas, ["intervencion", "costo_referencia_cop"]);
   if (columnasFaltantes.length) return { datos: [], hallazgos: [], filasLeidas: filas.length, validos: 0, columnasFaltantes };
-  const c = cuaderno();
+  const c = cuadernoDe(filas);
   const costos: CostoReferencia[] = [];
   for (const [, r] of sinRepetidas(filas, (r) => clave(texto(r.intervencion)), c, "intervención")) {
     const costo = numero(r.costo_referencia_cop);
@@ -330,6 +363,41 @@ export function fusionarPor<T>(vigentes: T[], cambios: T[], claveDe: (x: T) => s
   const m = new Map(vigentes.map((x) => [claveDe(x), x]));
   for (const x of cambios) m.set(claveDe(x), x);
   return [...m.values()];
+}
+
+/**
+ * Parte de los registros vigentes que una carga completa puede retirar. Más que eso casi siempre es un archivo parcial
+ * subido como completo (5 filas buenas de 910 retirarían 905): la vista lo avisa y la limpieza no deja la versión lista.
+ */
+export const LIMITE_RETIRO = 0.2;
+export const retiraDemasiado = (retirados: number, vigentes: number) => vigentes > 0 && retirados > vigentes * LIMITE_RETIRO;
+
+/** Lo que trae cada conjunto, como lo guardan el servidor y el modo mock. */
+interface DatosDe {
+  inmuebles: Inmueble[];
+  hogares: Hogar[];
+  zonas: ZonasGeoJSON;
+  eventos: EventoHistorico[];
+  costos: CostoReferencia[];
+}
+
+/**
+ * En una carga completa lo que no venga se retira. Si eso es más del 20 % de lo vigente, devuelve el hallazgo que
+ * bloquea la versión (no queda lista y la vigente no cambia); si no, null. Quien llama decide la carga como con errores.
+ */
+export function revisarRetiro<C extends ConjuntoDatos>(conjunto: C, vigentes: DatosDe[C], nuevos: DatosDe[C]): Hallazgo | null {
+  const claveDe = CLAVE[conjunto] as (x: unknown) => string;
+  const registros = (d: DatosDe[C]): unknown[] => (Array.isArray(d) ? d : (d as ZonasGeoJSON).features);
+  const antes = registros(vigentes).map(claveDe);
+  const quedan = new Set(registros(nuevos).map(claveDe));
+  const retirados = antes.filter((k) => !quedan.has(k));
+  if (!retiraDemasiado(retirados.length, antes.length)) return null;
+  return {
+    tipo: "retiro_excesivo",
+    cantidad: retirados.length,
+    ids: retirados,
+    accion: `Este archivo dejaría fuera ${retirados.length} de los ${antes.length} registros vigentes (más del ${Math.round(LIMITE_RETIRO * 100)} %): no se usó y la versión vigente no cambia. Si solo traía cambios, súbelo de nuevo como «Solo cambios»; si es el conjunto entero, revisa que no le falten filas`,
+  };
 }
 
 /** Registros nuevos, retirados y con datos distintos entre dos versiones. */

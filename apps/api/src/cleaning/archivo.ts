@@ -3,7 +3,7 @@
 import ExcelJS from "exceljs";
 import { ErrorApi } from "../common/errores.filter.js";
 import type { ArchivoSubido } from "./archivo.tipos.js";
-import { leerCsv, normalizarColumna } from "./referencia.js";
+import { filasConNombre, leerCsv, SIN_FILAS } from "./referencia.js";
 
 export const extensionDe = (nombre: string) => /\.([a-z0-9]+)$/i.exec(nombre.trim())?.[1]?.toLowerCase() ?? "";
 
@@ -20,8 +20,6 @@ export function leerTexto(archivo: ArchivoSubido): string {
   }
   return texto.replace(/^﻿/, "");
 }
-
-const SIN_FILAS = "El archivo no tiene filas de datos: está vacío o solo trae la cabecera";
 
 /** Filas de un CSV o de la primera hoja de un XLSX, con todos los valores como texto. */
 export async function leerFilas(archivo: ArchivoSubido): Promise<Record<string, string>[]> {
@@ -66,7 +64,7 @@ async function leerXlsx(contenido: Buffer): Promise<Record<string, string>[]> {
 
   const [cabecera, ...datos] = filas;
   if (!cabecera) return [];
-  // Mismos nombres de columna que da leerCsv: sin importar mayúsculas, tildes, espacios ni guiones.
-  const columnas = cabecera.map(normalizarColumna);
-  return datos.filter((f) => f.some((v) => v.trim() !== "")).map((f) => Object.fromEntries(columnas.map((columna, i) => [columna, f[i] ?? ""])));
+  // Mismos nombres de columna que da leerCsv (sin importar mayúsculas, tildes, espacios ni guiones) y el mismo trato a
+  // las columnas repetidas.
+  return filasConNombre(cabecera, datos.filter((f) => f.some((v) => v.trim() !== "")));
 }

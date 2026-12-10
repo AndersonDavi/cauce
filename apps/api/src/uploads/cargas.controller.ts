@@ -24,6 +24,8 @@ const CuerpoCarga = z.object({
   // Las primeras versiones del front no mandaban conjunto ni modo: inmuebles y completo.
   conjunto: z.enum(CONJUNTOS).default("inmuebles"),
   modo: z.enum(MODOS).default("completo"),
+  // Un formulario manda texto: "true" confirma que una carga completa retire más del 20 % de lo vigente.
+  confirmar_retiro: z.enum(["true", "false"]).default("false"),
 });
 
 // Quién puede cada ruta lo decide el contrato (RUTAS): suben admin_datos y planeacion; consultan los funcionarios.
@@ -46,14 +48,21 @@ export class CargasController {
         archivo: { type: "string", format: "binary", description: "CSV o XLSX; las zonas, en GeoJSON" },
         conjunto: { type: "string", enum: [...CONJUNTOS], default: "inmuebles" },
         modo: { type: "string", enum: [...MODOS], default: "completo", description: "completo: lo que no venga queda retirado. cambios: se mezcla con la versión vigente" },
+        confirmar_retiro: {
+          type: "string",
+          enum: ["true", "false"],
+          default: "false",
+          description: "Solo en modo completo: si el archivo retira más del 20 % de los registros vigentes, la carga queda con errores salvo que esto venga en true",
+        },
       },
     },
   })
   subir(@UploadedFile() archivo: ArchivoMultipart | undefined, @Body() cuerpo: unknown, @UsuarioActual() usuario: Usuario) {
     if (!archivo) throw new ErrorApi(400, "Falta el archivo (campo «archivo»)");
     const datos = CuerpoCarga.safeParse(cuerpo ?? {});
-    if (!datos.success) throw new ErrorApi(400, `El conjunto debe ser ${CONJUNTOS.join(", ")} y el modo, ${MODOS.join(" o ")}`);
-    return this.cargas.subir({ nombre: nombreDe(archivo), contenido: archivo.buffer }, datos.data.conjunto, datos.data.modo, usuario.nombre);
+    if (!datos.success) throw new ErrorApi(400, `El conjunto debe ser ${CONJUNTOS.join(", ")}; el modo, ${MODOS.join(" o ")}; y confirmar_retiro, true o false`);
+    const { conjunto, modo, confirmar_retiro } = datos.data;
+    return this.cargas.subir({ nombre: nombreDe(archivo), contenido: archivo.buffer }, conjunto, modo, usuario.nombre, confirmar_retiro === "true");
   }
 
   @Get()

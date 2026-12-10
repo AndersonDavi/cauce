@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ZonasGeoJSON } from "@cauce/contrato";
-import { diferenciaCargas, fusionarCambios, leerCsv, limpiarInmuebles } from "./limpieza";
+import { columnasRepetidas, diferenciaCargas, filasConNombre, fusionarCambios, leerCsv, limpiarInmuebles } from "./limpieza";
 
 const zonas = {
   type: "FeatureCollection",
@@ -151,6 +151,39 @@ describe("valores absurdos, vacíos que pesan y encabezados en español", () => 
     const h = r.hallazgos.find((x) => x.tipo === "columna_ausente");
     expect(h?.ids).toContain("material_predominante");
     expect(h?.ids).not.toContain("num_personas");
+  });
+});
+
+describe("cabeceras repetidas y archivos sin filas", () => {
+  it("de una columna repetida toma el primer valor no vacío, no el de la última columna", () => {
+    const filas = leerCsv(
+      [
+        "id_inmueble,latitud,longitud,id_zona,barrio,localidad,Barrio",
+        "INM-1,11.01,-74.80,ZI-01,La Playa,Riomar,", // la última viene vacía: no borra la primera
+        "INM-2,11.01,-74.80,ZI-01,,Riomar,La Playa", // la primera viene vacía: se usa la segunda
+      ].join("\n"),
+    );
+    expect(filas.map((f) => f.barrio)).toEqual(["La Playa", "La Playa"]);
+    expect(columnasRepetidas(filas)).toEqual(["barrio"]);
+    const r = limpiarInmuebles(filas, zonas);
+    expect(r.inmuebles.map((i) => i.barrio)).toEqual(["La Playa", "La Playa"]);
+    expect(r.hallazgos.find((h) => h.tipo === "columna_repetida")).toMatchObject({ cantidad: 1, ids: ["barrio"] });
+  });
+
+  it("dos nombres que quieren decir lo mismo («lat» y «latitud») cuentan como repetidos", () => {
+    const filas = filasConNombre(["lat", "Latitud", "id"], [["", "11.01", "INM-1"]]);
+    expect(filas).toEqual([{ latitud: "11.01", id_inmueble: "INM-1" }]);
+    expect(columnasRepetidas(filas)).toEqual(["latitud"]);
+    expect(columnasRepetidas(leerCsv(cabecera + "\nINM-1"))).toEqual([]);
+  });
+
+  it("un archivo con cabecera y sin filas dice que no tiene filas, no que faltan columnas", () => {
+    const r = limpiarInmuebles(leerCsv(cabecera + "\n"), zonas);
+    expect(r.columnasFaltantes).toEqual([]);
+    expect(r.inmuebles).toEqual([]);
+    expect(r.hallazgos).toMatchObject([{ tipo: "fila_invalida", cantidad: 0 }]);
+    expect(r.hallazgos[0]!.accion).toMatch(/no tiene filas de datos/);
+    expect(limpiarInmuebles(leerCsv(""), zonas).columnasFaltantes).toEqual([]);
   });
 });
 

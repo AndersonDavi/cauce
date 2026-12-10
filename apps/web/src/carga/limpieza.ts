@@ -124,9 +124,42 @@ export function leerCsv(textoCsv: string): Record<string, string>[] {
   }
   const [cabecera, ...datos] = filas.filter((f) => f.some((v) => v.trim() !== ""));
   if (!cabecera) return [];
-  const nombres = cabecera.map(normalizarColumna);
-  return datos.map((f) => Object.fromEntries(nombres.map((k, i) => [k, f[i] ?? ""])));
+  return filasConNombre(cabecera, datos);
 }
+
+/** Columnas repetidas de cada tabla leída (ver filasConNombre). Se guardan aparte para no cambiar la forma de las filas. */
+const repetidasDe = new WeakMap<object, string[]>();
+
+/**
+ * Filas con nombre de columna normalizado, a partir de la cabecera y los valores crudos (de un CSV o de la hoja de un
+ * XLSX). Si dos columnas quedan con el mismo nombre («Latitud» dos veces, o «lat» y «latitud»), de cada fila se toma el
+ * primer valor no vacío y la limpieza lo avisa con un hallazgo (columnasRepetidas).
+ */
+export function filasConNombre(cabecera: string[], datos: string[][]): Record<string, string>[] {
+  const nombres = cabecera.map(normalizarColumna);
+  const repetidas = [...new Set(nombres.filter((n, i) => n !== "" && nombres.indexOf(n) !== i))];
+  const filas = datos.map((f) => {
+    const fila = new Map<string, string>();
+    nombres.forEach((k, i) => {
+      const v = f[i] ?? "";
+      if (!fila.has(k) || (fila.get(k)!.trim() === "" && v.trim() !== "")) fila.set(k, v);
+    });
+    return Object.fromEntries(fila);
+  });
+  if (repetidas.length) repetidasDe.set(filas, repetidas);
+  return filas;
+}
+
+/** Columnas que vinieron más de una vez en la tabla de donde salieron estas filas. */
+export const columnasRepetidas = (filas: Record<string, string>[]): string[] => repetidasDe.get(filas) ?? [];
+
+export const ACCION_COLUMNA_REPETIDA =
+  "Columna que viene más de una vez (o con dos nombres que quieren decir lo mismo, como «lat» y «latitud»): de cada fila se toma el primer valor que no esté vacío. Revisa el archivo y deja una sola";
+
+/** Lo que dice el reporte de un archivo que no trae filas de datos. */
+export const SIN_FILAS = "El archivo no tiene filas de datos: está vacío o solo trae la cabecera";
+/** Hallazgo de un archivo sin filas: la versión no queda lista (no hay registros válidos). */
+export const hallazgoSinFilas = (): Hallazgo => ({ tipo: "fila_invalida", cantidad: 0, ids: [], accion: `${SIN_FILAS}. No se usó` });
 
 // ---------- Geometría ----------
 
@@ -235,6 +268,7 @@ const ESTADOS: EstadoEstructural[] = ["Bueno", "Regular", "Malo"];
 /** Orden en que se muestran los hallazgos: primero lo que se corrigió, luego lo que se marcó. */
 export const ORDEN_HALLAZGOS: Hallazgo["tipo"][] = [
   "columna_ausente",
+  "columna_repetida",
   "fila_invalida",
   "duplicado",
   "coordenadas_invertidas",
@@ -279,6 +313,8 @@ export const llenos = (r: Record<string, string>) => Object.values(r).filter((v)
  * - marca construcciones nuevas y predios sin visita técnica.
  */
 export function limpiarInmuebles(filas: Record<string, string>[], zonas: ZonasGeoJSON): ResultadoLimpieza {
+  // Sin filas no se sabe qué columnas traía: decir que faltan las obligatorias confundiría.
+  if (!filas.length) return { inmuebles: [], hallazgos: [hallazgoSinFilas()], filasLeidas: 0, columnasFaltantes: [] };
   const cabecera = new Set(Object.keys(filas[0] ?? {}));
   const columnasFaltantes = COLUMNAS_OBLIGATORIAS.filter((c) => !cabecera.has(c));
   if (columnasFaltantes.length) return { inmuebles: [], hallazgos: [], filasLeidas: filas.length, columnasFaltantes };
@@ -305,6 +341,7 @@ export function limpiarInmuebles(filas: Record<string, string>[], zonas: ZonasGe
   };
 
   for (const c of ausentes) anotar("columna_ausente", c, "Columna que pesa en el riesgo y no vino en el archivo: esas variables no suman al puntaje. Revisa la plantilla");
+  for (const c of columnasRepetidas(filas)) anotar("columna_repetida", c, ACCION_COLUMNA_REPETIDA);
 
   // Filas repetidas: se agrupan por id antes de leerlas, para quedarse con la más completa.
   const elegidas = new Map<string, { fila: Record<string, string>; numero: number }>();

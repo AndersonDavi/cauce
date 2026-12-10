@@ -66,7 +66,8 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
   sube a mano: el back la consultaría sola (datos del IDEAM); los eventos sí, porque el consolidado de la UNGRD no se
   publica en tiempo real.
 - **Dos formas de subir: inventario completo o solo cambios.** Con "completo", lo que no venga se retira (y si el archivo
-  deja fuera más del 20 % se avisa, por si era una actualización parcial). Con "solo cambios", los inmuebles del archivo
+  deja fuera más del 20 % de lo vigente, la carga queda con errores y la vigente no cambia, porque casi siempre era una
+  actualización parcial; por la API se puede confirmar con `confirmar_retiro=true`). Con "solo cambios", los inmuebles del archivo
   se agregan o reemplazan en la versión vigente. Un archivo real puede venir de Excel: se aceptan cabeceras con otro
   formato, `;` como separador y coma decimal. Lo ilegible se imputa con la zona y se reporta; el nivel de amenaza ilegible
   se calcula con el polígono donde cae el punto. "Corregido" va en ámbar: es un aviso, no un error.

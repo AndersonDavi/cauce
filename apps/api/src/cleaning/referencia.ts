@@ -3,5 +3,5 @@
 // reporte de calidad. Este archivo es el único punto de la API que conoce esa ruta: si la limpieza pasa a un paquete
 // compartido (packages/), solo cambian estas dos líneas.
 
-export { diferenciaCargas, leerCsv, limpiarInmuebles, normalizarColumna } from "../../../web/src/carga/limpieza.js";
-export { CLAVE, fusionarPor, limpiarCostos, limpiarEventos, limpiarHogares, limpiarZonas } from "../../../web/src/carga/conjuntos.js";
+export { diferenciaCargas, filasConNombre, leerCsv, limpiarInmuebles, SIN_FILAS } from "../../../web/src/carga/limpieza.js";
+export { CLAVE, fusionarPor, limpiarCostos, limpiarEventos, limpiarHogares, limpiarZonas, revisarRetiro } from "../../../web/src/carga/conjuntos.js";

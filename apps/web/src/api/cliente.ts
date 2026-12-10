@@ -26,7 +26,7 @@ import {
 } from "@cauce/contrato";
 import { calcularIndicadores, calcularRiesgo, EFECTOS_POR_DEFECTO, generarPlan, reponderar } from "@cauce/motor";
 import { leerCsv, limpiarInmuebles } from "../carga/limpieza";
-import { CLAVE, fusionarPor, limpiarCostos, limpiarEventos, limpiarHogares, limpiarZonas } from "../carga/conjuntos";
+import { CLAVE, fusionarPor, limpiarCostos, limpiarEventos, limpiarHogares, limpiarZonas, revisarRetiro } from "../carga/conjuntos";
 
 export const MODO: "mock" | "real" = import.meta.env.VITE_API === "real" ? "real" : "mock";
 
@@ -335,12 +335,15 @@ export async function subirCarga(
   vigentes: DatosConjunto,
   usuario: string,
   numeroCarga: number,
+  /** En modo completo, confirma que el archivo es el conjunto entero aunque retire más del 20 % de lo vigente. */
+  confirmarRetiro = false,
 ): Promise<VersionCarga> {
   if (MODO === "real") {
     const cuerpo = new FormData();
     cuerpo.append("archivo", archivo);
     cuerpo.append("conjunto", conjunto);
     cuerpo.append("modo", modo);
+    if (confirmarRetiro) cuerpo.append("confirmar_retiro", "true");
     const token = localStorage.getItem("cauce.token");
     const r = await fetch(`${PREFIJO_API}/cargas`, { method: "POST", body: cuerpo, headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (!r.ok) {
@@ -355,9 +358,12 @@ export async function subirCarga(
     throw new Error(conjunto === "zonas" ? "Las zonas van en un archivo GeoJSON (.geojson o .json)." : "Con los datos de ejemplo solo se leen archivos CSV. El servidor también aceptará XLSX.");
   const l = await limpiarArchivo(conjunto, archivo, modo, vigentes);
   const version = { ...l.version, carga: null as unknown as Carga } as VersionCarga;
+  // Igual que el servidor: una carga completa que retiraría más del 20 % de lo vigente queda con errores.
+  const legible = l.validos > 0 && l.columnasFaltantes.length === 0;
+  const retiro = legible && modo === "completo" && !confirmarRetiro ? revisarRetiro(conjunto, vigentes[conjunto], version.datos!) : null;
   const hallazgos = l.columnasFaltantes.length
     ? [{ tipo: "fila_invalida" as const, cantidad: l.filasLeidas, ids: [], accion: `Faltan columnas obligatorias: ${l.columnasFaltantes.join(", ")}. No se usó ninguna fila.` }]
-    : l.hallazgos;
+    : [...l.hallazgos, ...(retiro ? [retiro] : [])];
   const inmuebles = version.conjunto === "inmuebles" && version.datos ? version.datos : vigentes.inmuebles;
   const ids = new Set(inmuebles.map((i) => i.id_inmueble));
   version.carga = {
@@ -365,7 +371,7 @@ export async function subirCarga(
     fecha: new Date().toISOString(),
     usuario,
     conjunto,
-    estado: l.validos ? "lista" : "con_errores",
+    estado: legible && !retiro ? "lista" : "con_errores",
     registros: registrosDe(version),
     inmuebles: inmuebles.length,
     hogares: (version.conjunto === "hogares" && version.datos ? version.datos : hogaresMock).filter((h) => ids.has(h.id_inmueble)).length,

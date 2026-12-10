@@ -10,7 +10,7 @@ import { extensionDe, leerFilas, leerTexto } from "../cleaning/archivo.js";
 import type { ArchivoSubido } from "../cleaning/archivo.tipos.js";
 import type { Limpia, ModoCarga } from "./cargas.tipos.js";
 import { asegurarHogares, asegurarZonas } from "../cleaning/resguardo.js";
-import { CLAVE, diferenciaCargas, fusionarPor, limpiarCostos, limpiarEventos, limpiarHogares, limpiarInmuebles, limpiarZonas } from "../cleaning/referencia.js";
+import { CLAVE, diferenciaCargas, fusionarPor, limpiarCostos, limpiarEventos, limpiarHogares, limpiarInmuebles, limpiarZonas, revisarRetiro } from "../cleaning/referencia.js";
 
 /** Sample del reto en el orden en que se puede cargar: los inmuebles necesitan zonas y los hogares, inmuebles. */
 const CARGA_INICIAL: [ConjuntoDatos, string][] = [
@@ -90,8 +90,12 @@ export class CargasService implements OnApplicationBootstrap {
     return new Set(Object.values(await this.almacen.idsVigentes()));
   }
 
-  subir(archivo: ArchivoSubido, conjunto: ConjuntoDatos, modo: ModoCarga, usuario: string): Promise<Carga> {
-    const turno = this.cola.then(() => this.procesar(archivo, conjunto, modo, usuario));
+  /**
+   * `confirmarRetiro`: en modo completo, quien sube confirma que el archivo es el conjunto entero aunque retire más del
+   * 20 % de lo vigente. Sin esa confirmación una carga así queda con errores (ver revisarRetiro).
+   */
+  subir(archivo: ArchivoSubido, conjunto: ConjuntoDatos, modo: ModoCarga, usuario: string, confirmarRetiro = false): Promise<Carga> {
+    const turno = this.cola.then(() => this.procesar(archivo, conjunto, modo, usuario, confirmarRetiro));
     this.cola = turno.catch(() => undefined);
     return turno;
   }
@@ -110,7 +114,7 @@ export class CargasService implements OnApplicationBootstrap {
     return version;
   }
 
-  private async procesar(archivo: ArchivoSubido, conjunto: ConjuntoDatos, modo: ModoCarga, usuario: string): Promise<Carga> {
+  private async procesar(archivo: ArchivoSubido, conjunto: ConjuntoDatos, modo: ModoCarga, usuario: string, confirmarRetiro: boolean): Promise<Carga> {
     let limpia: Limpia;
     try {
       limpia = await this.limpiar(archivo, conjunto, modo);
@@ -121,8 +125,12 @@ export class CargasService implements OnApplicationBootstrap {
       this.log.warn(`Carga de ${conjunto} rechazada: ${error instanceof Error ? error.name : "error"} al limpiar el archivo`);
       throw new ErrorApi(400, `No se pudo leer el archivo de ${conjunto}: su contenido no tiene la forma esperada`);
     }
-    const usable = limpia.validos > 0 && limpia.columnasFaltantes.length === 0;
     const { version } = limpia;
+    // Una carga completa que retiraría más del 20 % de lo vigente no queda lista: casi siempre es un archivo parcial.
+    const legible = limpia.validos > 0 && limpia.columnasFaltantes.length === 0;
+    const vigente = legible && modo === "completo" && !confirmarRetiro ? await this.almacen.vigente(conjunto) : null;
+    const retiro = vigente ? revisarRetiro(conjunto, vigente.datos, version.datos) : null;
+    const usable = legible && !retiro;
 
     // Totales de la carga: los inmuebles y hogares que quedan vigentes si esta versión se usa.
     const inmuebles = version.conjunto === "inmuebles" && usable ? version.datos : ((await this.almacen.vigente("inmuebles"))?.datos ?? []);
@@ -131,7 +139,7 @@ export class CargasService implements OnApplicationBootstrap {
 
     const hallazgos: Hallazgo[] = limpia.columnasFaltantes.length
       ? [{ tipo: "fila_invalida", cantidad: limpia.filasLeidas, ids: [], accion: `Faltan columnas obligatorias: ${limpia.columnasFaltantes.join(", ")}. No se usó ninguna fila.` }]
-      : limpia.hallazgos;
+      : [...limpia.hallazgos, ...(retiro ? [retiro] : [])];
 
     const carga: Carga = {
       id_carga: `carga-${String((await this.almacen.totalCargas()) + 1).padStart(3, "0")}`,

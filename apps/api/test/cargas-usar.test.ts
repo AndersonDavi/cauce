@@ -10,8 +10,15 @@ const SAMPLE = join(import.meta.dirname, "..", "..", "..", "data", "sample");
 
 describe("versión en uso de cada conjunto", () => {
   let prueba: Prueba;
+  // Tabla completa de una sola fila: retira las demás a propósito, así que se confirma el retiro.
   const subirCostos = (csv: string) =>
-    prueba.como("admin_datos").post("/api/v1/cargas").attach("archivo", Buffer.from(csv), "costos.csv").field("conjunto", "costos").field("modo", "completo");
+    prueba
+      .como("admin_datos")
+      .post("/api/v1/cargas")
+      .attach("archivo", Buffer.from(csv), "costos.csv")
+      .field("conjunto", "costos")
+      .field("modo", "completo")
+      .field("confirmar_retiro", "true");
   const usar = (id: string, rol: "planeacion" | "admin_datos" | "campo" = "planeacion") => prueba.como(rol).post(`/api/v1/cargas/${id}/usar`);
   const cargas = async (): Promise<Carga[]> => (await prueba.como("campo").get("/api/v1/cargas").expect(200)).body;
   const muro = async (): Promise<number> =>
@@ -76,9 +83,17 @@ describe("versión en uso de cada conjunto", () => {
     const inmueblesOriginal = (await cargas()).find((c) => c.conjunto === "inmuebles" && c.vigente)!;
     const total = await resultados();
 
-    // Una versión completa con solo 10 inmuebles: los demás quedan retirados y los resultados son 10.
+    // Una versión completa con solo 10 inmuebles, con el retiro confirmado: los demás quedan retirados y los resultados son 10.
     const csv = readFileSync(join(SAMPLE, "inmuebles.csv"), "utf8").split(/\r?\n/).slice(0, 11).join("\n");
-    const corta = (await prueba.como("admin_datos").post("/api/v1/cargas").attach("archivo", Buffer.from(csv), "inmuebles.csv").field("conjunto", "inmuebles").expect(201)).body as Carga;
+    const corta = (
+      await prueba
+        .como("admin_datos")
+        .post("/api/v1/cargas")
+        .attach("archivo", Buffer.from(csv), "inmuebles.csv")
+        .field("conjunto", "inmuebles")
+        .field("confirmar_retiro", "true")
+        .expect(201)
+    ).body as Carga;
     expect(corta.estado).toBe("lista");
     expect(await resultados()).toBe(10);
 

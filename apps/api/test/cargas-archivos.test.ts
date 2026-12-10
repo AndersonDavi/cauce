@@ -6,6 +6,7 @@ import ExcelJS from "exceljs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Carga } from "@cauce/contrato";
 import { leerFilas, leerTexto } from "../src/cleaning/archivo.js";
+import { limpiarCostos } from "../src/cleaning/referencia.js";
 import { crearPrueba, type Prueba } from "./ayudas.js";
 
 const SAMPLE = join(import.meta.dirname, "..", "..", "..", "data", "sample");
@@ -31,6 +32,20 @@ describe("lectura de archivos", () => {
       ["INM-1", 10.96, -74.78, null],
     ]);
     expect(await leerFilas({ nombre: "a.xlsx", contenido })).toEqual([{ id_inmueble: "INM-1", latitud: "10.96", longitud: "-74.78", codigo_predial: "" }]);
+  });
+
+  it("en un XLSX con una columna repetida toma el primer valor no vacío, igual que en un CSV", async () => {
+    const contenido = await xlsx([
+      ["intervencion", "Costo Referencia COP", "costo_referencia_cop"],
+      ["Visita", null, 350000],
+      ["Muro", 3200000, ""],
+    ]);
+    const filas = await leerFilas({ nombre: "a.xlsx", contenido });
+    expect(filas).toEqual([
+      { intervencion: "Visita", costo_referencia_cop: "350000" },
+      { intervencion: "Muro", costo_referencia_cop: "3200000" },
+    ]);
+    expect(limpiarCostos(filas).hallazgos).toMatchObject([{ tipo: "columna_repetida", ids: ["costo_referencia_cop"] }]);
   });
 
   it("una fórmula sin resultado guardado queda vacía, no como texto basura", async () => {

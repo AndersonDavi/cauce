@@ -92,6 +92,23 @@ describe("subir una carga", () => {
     expect(d.inmuebles_retirados).toEqual([]);
   });
 
+  it("una carga completa que retiraría más del 20 % queda con errores y la versión vigente no cambia", async () => {
+    const vigente = (await api().get("/api/v1/cargas").expect(200)).body.filter((c: Carga) => c.conjunto === "inmuebles" && c.vigente).at(-1) as Carga;
+    const parcial = [cabecera, ...filas.slice(0, 5)].join("\n");
+    const carga: Carga = (await subir(parcial, "pocos.csv", { conjunto: "inmuebles", modo: "completo" }).expect(201)).body;
+    expect(carga).toMatchObject({ estado: "con_errores", registros: 0, vigente: false, inmuebles: vigente.inmuebles });
+    expect(carga.reporte.filas_validas).toBe(5);
+    expect(cantidad(carga, "retiro_excesivo")).toBe(vigente.inmuebles - 5);
+    expect(carga.reporte.hallazgos.find((h) => h.tipo === "retiro_excesivo")!.accion).toMatch(/Solo cambios/);
+    // La vigente sigue siendo la misma.
+    expect((await api().get(`/api/v1/cargas/${vigente.id_carga}`).expect(200)).body.vigente).toBe(true);
+
+    // El mismo archivo como «solo cambios» sí queda listo: no retira nada.
+    const cambios: Carga = (await subir(parcial, "pocos.csv", { conjunto: "inmuebles", modo: "cambios" }).expect(201)).body;
+    expect(cambios).toMatchObject({ estado: "lista", registros: vigente.inmuebles });
+    expect(cantidad(cambios, "retiro_excesivo")).toBe(0);
+  });
+
   it("lee XLSX igual que CSV", async () => {
     const libro = new ExcelJS.Workbook();
     const hoja = libro.addWorksheet("inmuebles");

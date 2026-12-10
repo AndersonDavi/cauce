@@ -14,7 +14,14 @@ export type TipoHallazgo =
   /** Dato personal que venía completo (p. ej. un teléfono): se enmascara antes de guardarlo (Ley 1581). */
   | "dato_sensible"
   /** Columna que pesa en el riesgo y no vino en el archivo (personas, año, material…): ids = nombres de columna. */
-  | "columna_ausente";
+  | "columna_ausente"
+  /** Columna que vino más de una vez (o con dos nombres que quieren decir lo mismo): ids = nombres de columna. */
+  | "columna_repetida"
+  /**
+   * Carga completa que retiraría más del 20 % de los registros vigentes: la versión no queda lista. ids = registros que
+   * se retirarían.
+   */
+  | "retiro_excesivo";
 
 export interface Hallazgo {
   tipo: TipoHallazgo;

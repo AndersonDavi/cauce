@@ -18,6 +18,7 @@ import {
   EJEMPLO_HOGAR,
   plantillaDe,
   plantillaZonas,
+  retiraDemasiado,
 } from "../carga/conjuntos";
 import { useCauce } from "../estado/cauce";
 import urlInmuebles from "../../../../data/sample/inmuebles.csv?url";
@@ -121,6 +122,8 @@ const TITULO_HALLAZGO: Record<TipoHallazgo, string> = {
   construccion_nueva: "Construcciones nuevas",
   sin_visita_tecnica: "Sin visita técnica",
   columna_ausente: "Columnas que no vinieron",
+  columna_repetida: "Columnas repetidas",
+  retiro_excesivo: "Registros que se retirarían",
 };
 
 /** Corregido = el dato cambió o se descartó; marcado = se conserva y se señala para vigilar. */
@@ -194,7 +197,8 @@ function Reporte({ version, anterior }: { version: VersionCarga; anterior: Versi
   const r = carga.reporte;
   const conf = CONJUNTOS[version.conjunto];
   const corregidos = r.hallazgos.filter((h) => CORREGIDO.has(h.tipo)).reduce((s, h) => s + h.cantidad, 0);
-  const marcados = r.hallazgos.filter((h) => !CORREGIDO.has(h.tipo)).reduce((s, h) => s + h.cantidad, 0);
+  // Los registros que una carga bloqueada retiraría no son marcas de esta versión: no se cuentan.
+  const marcados = r.hallazgos.filter((h) => !CORREGIDO.has(h.tipo) && h.tipo !== "retiro_excesivo").reduce((s, h) => s + h.cantidad, 0);
   const dif = useMemo(() => (anterior ? comparar(anterior, version) : null), [anterior, version]);
   const nuevasConstrucciones = useMemo(
     () =>
@@ -229,7 +233,7 @@ function Reporte({ version, anterior }: { version: VersionCarga; anterior: Versi
           {nuevasConstrucciones !== null && <> y {cuantos(nuevasConstrucciones, "construcción nueva", "construcciones nuevas")}</>}.
         </p>
       )}
-      {dif && dif.retirados > dif.antes * 0.2 && (
+      {dif && retiraDemasiado(dif.retirados, dif.antes) && (
         <p className="carga__aviso" role="alert">
           Este archivo deja fuera {numero(dif.retirados)} de {numero(dif.antes)} {conf.varios}. Si solo traía cambios, súbelo de nuevo como «Solo cambios» para
           no retirarlos.
