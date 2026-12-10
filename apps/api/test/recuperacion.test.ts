@@ -2,6 +2,7 @@ import { Logger } from "@nestjs/common";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Sesion } from "@cauce/contrato";
 import { coincide, huellaDe } from "../src/auth/claves.js";
+import { correoDeRecuperacion } from "../src/auth/correo-recuperacion.js";
 import { CLAVE_DE_PRUEBA, crearPrueba, type Prueba } from "./ayudas.js";
 
 describe("huellas de las claves", () => {
@@ -16,15 +17,15 @@ describe("huellas de las claves", () => {
 
 describe("recuperar la clave por correo", () => {
   let prueba: Prueba;
-  const correos: { para: string; asunto: string; texto: string }[] = [];
+  const correos: { para: string; asunto: string; texto: string; html: string }[] = [];
   const codigoDe = (para: string) => /\b(\d{6})\b/.exec(correos.filter((c) => c.para === para).at(-1)?.texto ?? "")?.[1];
   const recuperar = (correo: string) => prueba.publico().post("/api/v1/auth/recuperar").send({ correo });
   const confirmar = (correo: string, codigo: string, nueva = "nueva-clave-2026") => prueba.publico().post("/api/v1/auth/recuperar/confirmar").send({ correo, codigo, nueva });
 
   beforeAll(async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
-      const cuerpo = JSON.parse(String(init?.body)) as { to: { email: string }[]; subject: string; textContent: string };
-      correos.push({ para: cuerpo.to[0]!.email, asunto: cuerpo.subject, texto: cuerpo.textContent });
+      const cuerpo = JSON.parse(String(init?.body)) as { to: { email: string }[]; subject: string; textContent: string; htmlContent: string };
+      correos.push({ para: cuerpo.to[0]!.email, asunto: cuerpo.subject, texto: cuerpo.textContent, html: cuerpo.htmlContent });
       return new Response("{}", { status: 201 });
     });
     prueba = await crearPrueba({ BREVO_API_KEY: "clave-de-prueba", CORREO_REMITENTE: "cauce@ejemplo.test" });
@@ -38,7 +39,12 @@ describe("recuperar la clave por correo", () => {
     const r = await recuperar("Campo@Cauce.example").expect(204);
     expect(r.text).toBe("");
     await vi.waitFor(() => expect(codigoDe("campo@cauce.example")).toMatch(/^\d{6}$/));
-    expect(correos.at(-1)!.asunto).toBe("Código para recuperar tu clave de Cauce");
+    const ultimo = correos.at(-1)!;
+    const codigo = codigoDe("campo@cauce.example")!;
+    // El código va en el asunto y en la primera frase (así Gmail ofrece copiarlo) y el correo lleva HTML y texto.
+    expect(ultimo.asunto).toBe(`${codigo} es tu código de verificación de Cauce`);
+    expect(ultimo.texto.split("\n")[0]).toBe(`Tu código de verificación de Cauce es ${codigo}.`);
+    expect(ultimo.html).toContain(`<strong>${codigo}</strong>`);
   });
 
   it("responde igual si el correo no existe, y no manda nada", async () => {
@@ -143,5 +149,29 @@ describe("límite de intentos por conexión", () => {
     await pedir().expect(204);
     await pedir().expect(204);
     await pedir().expect(429);
+  });
+});
+
+describe("plantilla del correo de recuperación", () => {
+  const base = { nombre: "Campo", codigo: "482913", minutos: 10, intentos: 5, urlPublica: null };
+
+  it("con dirección pública pide el logo a la app; sin ella, la marca va sin imagen", () => {
+    expect(correoDeRecuperacion({ ...base, urlPublica: "https://demo.ejemplo.test" }).html).toContain('src="https://demo.ejemplo.test/correo/logo.png"');
+    expect(correoDeRecuperacion(base).html).not.toContain("<img");
+  });
+
+  it("escapa el nombre, que cada quien escribe en su perfil", () => {
+    const { html, texto } = correoDeRecuperacion({ ...base, nombre: '<img src=x onerror="alert(1)">' });
+    expect(html).not.toContain("<img src=x");
+    expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+    expect(texto).toContain("Hola, <img"); // el texto plano no se interpreta
+  });
+
+  it("el código va en una sola pieza y es el único número: la vigencia y los intentos van en letras", () => {
+    const { asunto, html, texto } = correoDeRecuperacion(base);
+    expect(html).toMatch(/>482913</);
+    expect(texto).toContain("Vence en diez minutos");
+    expect(texto).toContain("Después de cinco intentos");
+    for (const parte of [asunto, texto, html.replace(/<[^>]*>/g, " ")]) expect(parte.match(/\d+/g)?.every((n) => n === "482913")).toBe(true);
   });
 });

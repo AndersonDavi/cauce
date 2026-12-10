@@ -20,6 +20,8 @@ export interface Config {
   telegram: ConfigTelegram | null;
   /** Correo por Brevo: avisos a la zona (si hay buzón de destino) y códigos para recuperar la clave. null = sin correo. */
   correo: ConfigCorreo | null;
+  /** Dirección pública de la app (https://…, sin / al final). Los correos piden de ahí el logo. null = sin logo en imagen. */
+  urlPublica: string | null;
   /** Ingresos por minuto desde una misma dirección antes de responder 429. */
   limiteIngresos: number;
   /** Pedidos de código para recuperar la clave cada 10 minutos desde una misma dirección. */
