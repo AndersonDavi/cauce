@@ -1,6 +1,6 @@
 // Simulador del plan: presupuesto y pesos en vivo, la cifra grande y qué zonas atender primero, con qué medida y por qué.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ETIQUETA_MEDIDA } from "@cauce/motor";
 import type { PlanZona } from "@cauce/contrato";
 import { Boton, Chip, COLOR_MEDIDA, COLOR_NIVEL, Deslizador, millones, numero, NumeroAnimado, porcentaje, Segmentado } from "../ui";
@@ -40,6 +40,15 @@ export function Plan() {
   const c = useCauce();
   const [abierto, setAbierto] = useState<number | null>(null);
   const nombreZona = useMemo(() => new Map((c.datos?.zonas.features ?? []).map((f) => [f.properties.id_zona, f.properties.nombre_zona])), [c.datos]);
+
+  // La intervención abierta se ve en el mapa: sus inmuebles, de cerca. Se compara por la lista de ids para no volver a
+  // encuadrar cada vez que el plan se recalcula (mover el presupuesto no cambia qué inmuebles tiene la intervención).
+  const { setIntervencion } = c;
+  const idsAbierta = c.simulacion?.plan.zonas.find((z) => z.orden === abierto)?.inmuebles.join(",") ?? "";
+  useEffect(() => setIntervencion(idsAbierta ? new Set(idsAbierta.split(",")) : null), [idsAbierta, setIntervencion]);
+  // Al salir de la pestaña Plan el mapa vuelve a mostrar todo.
+  useEffect(() => () => setIntervencion(null), [setIntervencion]);
+
   if (!c.simulacion) return null;
   const { plan } = c.simulacion;
   const m = plan.meta;
@@ -63,7 +72,12 @@ export function Plan() {
     const abiertoAqui = abierto === z.orden;
     return (
       <li key={z.orden} className={z.dentro_presupuesto ? "plan__grupo" : "plan__grupo plan__grupo--fuera"}>
-        <button className="plan__grupo-cabecera" aria-expanded={abiertoAqui} onClick={() => setAbierto(abiertoAqui ? null : z.orden)}>
+        <button
+          className="plan__grupo-cabecera"
+          aria-expanded={abiertoAqui}
+          title={abiertoAqui ? "Volver a ver todo el mapa" : "Ver sus inmuebles en el mapa"}
+          onClick={() => setAbierto(abiertoAqui ? null : z.orden)}
+        >
           <span className="plan__orden">{z.orden}</span>
           <span className="plan__grupo-cuerpo">
             <span className="plan__zona">{nombreZona.get(z.id_zona) ?? z.id_zona}</span>

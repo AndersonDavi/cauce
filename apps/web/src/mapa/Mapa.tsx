@@ -48,6 +48,8 @@ export interface MapaProps {
   seleccionZona: SeleccionZona;
   /** Zona a encuadrar (filtro de zona); null encuadra todo. */
   encuadre: string | null;
+  /** Inmuebles a encuadrar de cerca (la intervención abierta en el plan); al quitarlos vuelve al encuadre. */
+  enfoque?: Set<string> | null;
   /** Vista pública: solo zonas, sin inmuebles ni mapa de calor. */
   soloZonas: boolean;
   /** Vista pública: color de cada zona según su riesgo agregado (id_zona → color). Ningún punto de inmueble. */
@@ -590,6 +592,33 @@ export function Mapa(props: MapaProps) {
     const b = limites(props.zonas, props.encuadre);
     if (b) m.fitBounds(b, { padding: 48, duration: 800, maxZoom: 15.5, pitch: m.getPitch(), bearing: m.getBearing() });
   }, [props.encuadre, props.zonas]);
+
+  // Intervención del plan: se acerca a sus inmuebles; al cerrarla, vuelve al encuadre de la zona o de todo.
+  const habiaEnfoque = useRef(false);
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m) return;
+    const enfoque = props.enfoque;
+    if (!enfoque?.size) {
+      if (!habiaEnfoque.current) return;
+      habiaEnfoque.current = false;
+      const b = limites(ultimas.current.zonas, ultimas.current.encuadre);
+      if (b) m.fitBounds(b, { padding: 48, duration: 800, maxZoom: 15.5, pitch: m.getPitch(), bearing: m.getBearing() });
+      return;
+    }
+    habiaEnfoque.current = true;
+    let [oeste, sur, este, norte] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const i of ultimas.current.inmuebles) {
+      if (!enfoque.has(i.id_inmueble)) continue;
+      oeste = Math.min(oeste, i.longitud);
+      este = Math.max(este, i.longitud);
+      sur = Math.min(sur, i.latitud);
+      norte = Math.max(norte, i.latitud);
+    }
+    if (!Number.isFinite(oeste)) return;
+    // Hasta un zoom en el que ya se ven los puntos de los inmuebles (no el mapa de calor).
+    m.fitBounds([oeste, sur, este, norte], { padding: 80, duration: 800, maxZoom: 16.5, pitch: m.getPitch(), bearing: m.getBearing() });
+  }, [props.enfoque]);
 
   return <div ref={contenedor} style={{ position: "absolute", inset: 0 }} />;
 }
