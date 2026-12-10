@@ -7,8 +7,8 @@
 // Se recuerda en este navegador (no hace falta cuenta): al cerrarla, de cualquier forma, no vuelve a salir.
 
 import { useState } from "react";
-import { Boton, BotonEnlace, CampoTexto, ChipNivel, Dialogo, ETIQUETA_AMENAZA, IconoAmenaza, IconoCandado, IconoHecha, IconoUbicacion, Marca, numero } from "../ui";
-import { CHIP_RELACION, NIVEL_RELACION, useBuscador, useVerQueHacer, useZonasDelLugar } from "./MiZona";
+import { Boton, BotonEnlace, CampoTexto, ChipNivel, Dialogo, ETIQUETA_AMENAZA, IconoAmenaza, IconoHecha, IconoUbicacion, Marca, numero } from "../ui";
+import { CHIP_RELACION, NIVEL_RELACION, NotaPrivacidad, useBuscador, useVerQueHacer, useZonasDelLugar } from "./MiZona";
 import { ponerPestanaPublica, useLugarPublico } from "./estado";
 import { enlaceWhatsapp, hayCanalWhatsapp } from "./canal";
 
@@ -59,10 +59,7 @@ function Buscar({ cerrar, texto, cambiar, error, buscando, campo, buscar, miUbic
           <IconoUbicacion tamano={18} /> {buscando === "gps" ? "Ubicando…" : "Usar mi ubicación"}
         </Boton>
       </form>
-      <p className="bienvenida__privacidad">
-        <IconoCandado tamano={14} />
-        No guardamos tu dirección: se busca en tu teléfono.
-      </p>
+      <NotaPrivacidad className="nota-privacidad bienvenida__privacidad" />
       <button type="button" className="bienvenida__saltar" onClick={cerrar}>
         Prefiero ver el mapa
       </button>

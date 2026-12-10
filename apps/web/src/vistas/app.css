@@ -2090,14 +2090,15 @@
   min-height: 48px;
   font-size: var(--texto-m);
 }
-/* Una nota discreta: texto gris con el candado, sin fondo. */
-.bienvenida__privacidad {
+/* Nota de privacidad (bienvenida y «Mi casa»): texto gris con el candado, sin fondo. El candado va dentro del texto,
+   pegado a la primera palabra aunque la frase pase a dos líneas. */
+.nota-privacidad {
+  margin: 0;
   color: var(--apagado);
   font-size: var(--texto-xs);
   text-wrap: balance;
 }
-/* El candado va dentro del texto, pegado a la primera palabra aunque la frase pase a dos líneas. */
-.bienvenida__privacidad svg {
+.nota-privacidad svg {
   margin-right: 4px;
   vertical-align: -3px;
 }
@@ -2174,7 +2175,7 @@
     font-size: var(--texto-s);
   }
   .app--publico .panel__contenido {
-    padding: var(--esp-2) var(--esp-3) var(--esp-5);
+    padding: var(--esp-2) var(--esp-3) var(--esp-3);
   }
   .publico {
     gap: var(--esp-2);

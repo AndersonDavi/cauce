@@ -3,7 +3,7 @@
 // alertas. La dirección se ubica en el navegador y no se manda a ningún lado (Ley 1581).
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Boton, BotonEnlace, CampoTexto, ChipNivel, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, numero } from "../ui";
+import { Boton, BotonEnlace, CampoTexto, ChipNivel, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, IconoCandado, numero } from "../ui";
 import type { NivelRiesgo } from "@cauce/contrato";
 import { useCauce } from "../estado/cauce";
 import { useResumenPublico } from "../vistas/Publico";
@@ -29,8 +29,15 @@ const cargarBarrios = () =>
 
 const NO_ENCONTRADA = "No encontramos esa dirección. Escríbela como «Calle 72 # 41C-64», prueba con el nombre de tu barrio o toca el mapa donde vives.";
 
-/** Lo que el texto de privacidad dice en toda la consulta pública, sin palabras técnicas. */
-export const PRIVACIDAD_DIRECCION = "Tu dirección no se guarda en ningún lado: la buscamos aquí mismo, en tu teléfono, y no se la mandamos a nadie.";
+/** La nota de privacidad de toda la consulta pública, sin palabras técnicas: una línea gris con un candado. */
+export function NotaPrivacidad({ className }: { className?: string }) {
+  return (
+    <p className={className ?? "nota-privacidad"}>
+      <IconoCandado tamano={14} />
+      No guardamos tu dirección: se busca en tu teléfono.
+    </p>
+  );
+}
 
 /**
  * Buscar «mi casa»: por dirección o barrio, o con la ubicación del teléfono. Lo usan la tarjeta del panel y la bienvenida;
@@ -133,7 +140,7 @@ export function MiZona() {
             autoComplete="street-address"
             obligatorio
             error={error}
-            ayuda="O toca el mapa donde vives: el pin se puede arrastrar."
+            ayuda="O toca el mapa donde vives."
           />
         </div>
         <div className="mi-zona__acciones">
@@ -148,7 +155,7 @@ export function MiZona() {
           </Boton>
         </div>
       </form>
-      <p className="publico__sub">{PRIVACIDAD_DIRECCION}</p>
+      <NotaPrivacidad />
       {lugar && zonasGeo && <Resultado lugar={lugar} zonas={zonasDelPunto(zonasGeo, lugar.lon, lugar.lat)} />}
     </section>
   );
