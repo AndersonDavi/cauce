@@ -1,6 +1,7 @@
 import { Logger } from "@nestjs/common";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { EntradaAuditoria, Gestor, Invitacion, Sesion } from "@cauce/contrato";
+import { correoDeInvitacion } from "../src/auth/correo-invitacion.js";
 import { leerConfig } from "../src/config.js";
 import { CLAVE_DE_PRUEBA, CORREO_SUPERADMIN, crearPrueba, type Prueba } from "./ayudas.js";
 
@@ -9,7 +10,7 @@ const TOKEN_FALSO = "A".repeat(43);
 
 describe("gestores: el superadministrador crea las cuentas", () => {
   let prueba: Prueba;
-  const correos: { para: string; asunto: string; texto: string }[] = [];
+  const correos: { para: string; asunto: string; texto: string; html: string }[] = [];
   /** Con esto se hace fallar a Brevo en un test. */
   let estadoBrevo = 201;
   const enlaceDe = (para: string) => /https?:\/\/\S+/.exec(correos.filter((c) => c.para === para).at(-1)?.texto ?? "")?.[0];
@@ -23,8 +24,8 @@ describe("gestores: el superadministrador crea las cuentas", () => {
   beforeAll(async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
       if (estadoBrevo !== 201) return new Response("{}", { status: estadoBrevo });
-      const cuerpo = JSON.parse(String(init?.body)) as { to: { email: string }[]; subject: string; textContent: string };
-      correos.push({ para: cuerpo.to[0]!.email, asunto: cuerpo.subject, texto: cuerpo.textContent });
+      const cuerpo = JSON.parse(String(init?.body)) as { to: { email: string }[]; subject: string; textContent: string; htmlContent: string };
+      correos.push({ para: cuerpo.to[0]!.email, asunto: cuerpo.subject, texto: cuerpo.textContent, html: cuerpo.htmlContent });
       return new Response("{}", { status: 201 });
     });
     prueba = await crearPrueba({ BREVO_API_KEY: "clave-de-prueba", CORREO_REMITENTE: "cauce@ejemplo.test", URL_WEB: "https://cauce.ejemplo.test/" });
@@ -75,6 +76,10 @@ describe("gestores: el superadministrador crea las cuentas", () => {
     expect(correo.texto).toContain("Hola, Ana Ruiz:");
     expect(correo.texto).toContain("Superadministrador te creó una cuenta en Cauce con el rol Funcionario de campo.");
     expect(enlaceDe("ana.ruiz@ejemplo.test")).toMatch(/^https:\/\/cauce\.ejemplo\.test\/#\/invitacion\/[A-Za-z0-9_-]{43}$/);
+    // Lleva también el HTML con el formato de la app: el botón abre el mismo enlace del texto y el logo sale de URL_WEB.
+    expect(correo.html).toContain(`<a href="${enlaceDe("ana.ruiz@ejemplo.test")}" target="_blank"`);
+    expect(correo.html).toContain(">Elegir mi clave</a>");
+    expect(correo.html).toContain('src="https://cauce.ejemplo.test/correo/logo.png"');
     expect(r.text).not.toContain(tokenDe("ana.ruiz@ejemplo.test")!);
     expect(JSON.stringify(await lista())).not.toContain(tokenDe("ana.ruiz@ejemplo.test")!);
     expect((await lista()).find((c) => c.correo === "ana.ruiz@ejemplo.test")).toEqual(gestor);
@@ -366,5 +371,53 @@ describe("gestores: cambiar el rol y quitar o devolver el acceso (#74)", () => {
     expect(detalles).toContain("Le devolvió el acceso a eva@ejemplo.test");
     // Quitar el acceso dos veces deja una sola entrada.
     expect(detalles.filter((d) => d === "Le quitó el acceso a eva@ejemplo.test")).toHaveLength(1);
+  });
+});
+
+describe("plantilla del correo de invitación (#73)", () => {
+  const enlace = `https://cauce.ejemplo.test/#/invitacion/${"Ab_-".repeat(10)}xyz`;
+  const base = { nombre: "Ana Ruiz", por: "Superadministrador", rol: "Funcionario de campo", enlace, vigencia: "48 horas", urlWeb: "http://127.0.0.1:8080" };
+
+  it("el texto plano sigue igual que antes, para quien no ve el HTML", () => {
+    const { asunto, texto } = correoDeInvitacion(base);
+    expect(asunto).toBe("Tu cuenta en Cauce: elige tu clave");
+    expect(texto).toBe(
+      [
+        "Hola, Ana Ruiz:",
+        "Superadministrador te creó una cuenta en Cauce con el rol Funcionario de campo.",
+        `Para elegir tu clave y entrar, abre este enlace:\n${enlace}`,
+        "El enlace vence en 48 horas y sirve una sola vez. Después ingresas con este correo y la clave que elijas.",
+        "Si no esperabas este correo, ignóralo: sin el enlace nadie puede usar la cuenta.",
+      ].join("\n\n"),
+    );
+  });
+
+  it("el HTML trae el título, quién la creó y con qué rol, el botón con el enlace, la vigencia y el enlace en letra pequeña", () => {
+    const { html } = correoDeInvitacion(base);
+    expect(html).toContain(">Te crearon una cuenta en Cauce</h1>");
+    expect(html).toContain("Hola, Ana Ruiz.");
+    expect(html).toContain("Superadministrador te creó una cuenta en Cauce con el rol <strong");
+    expect(html).toContain(">Funcionario de campo</strong>");
+    expect(html).toContain(`<a href="${enlace}" target="_blank" style="display:inline-block;`);
+    expect(html).toMatch(/>Elegir mi clave<\/a>/);
+    expect(html).toContain("48 horas</strong> · sirve una sola vez");
+    // El enlace también va como texto, en letra pequeña, por si el botón no abre.
+    expect(html).toContain(`>${enlace}</a>`);
+    expect(html).toContain("Si no esperabas este correo, ignóralo");
+  });
+
+  it("con URL_WEB pública pide el logo a la web; en local, la marca va sin imagen", () => {
+    expect(correoDeInvitacion({ ...base, urlWeb: "https://demo.ejemplo.test" }).html).toContain('src="https://demo.ejemplo.test/correo/logo.png"');
+    expect(correoDeInvitacion(base).html).not.toContain("<img");
+    expect(correoDeInvitacion({ ...base, urlWeb: "http://localhost:5173" }).html).not.toContain("<img");
+  });
+
+  it("escapa el nombre del invitado y el de quien lo invitó, que cada quien escribe en su perfil", () => {
+    const { html, texto } = correoDeInvitacion({ ...base, nombre: '<img src=x onerror="alert(1)">', por: "Jefa <b>& Cía</b>" });
+    expect(html).not.toContain("<img src=x");
+    expect(html).not.toContain("<b>");
+    expect(html).toContain("Hola, &lt;img src=x onerror=&quot;alert(1)&quot;&gt;.");
+    expect(html).toContain("Jefa &lt;b&gt;&amp; Cía&lt;/b&gt; te creó una cuenta");
+    expect(texto).toContain("Hola, <img"); // el texto plano no se interpreta
   });
 });

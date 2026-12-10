@@ -5,6 +5,7 @@ import { enviarCorreo } from "../common/correo.js";
 import { ErrorApi } from "../common/errores.filter.js";
 import { CONFIG, type Config } from "../config.js";
 import { huellaDeToken, tokenAlAzar } from "./claves.js";
+import { correoDeInvitacion } from "./correo-invitacion.js";
 import { SesionService, publico } from "./sesion.service.js";
 import type { Cuenta, InvitacionPendiente } from "./sesion.tipos.js";
 
@@ -163,16 +164,17 @@ export class GestoresService {
       this.log.warn(`[solo en desarrollo] Enlace de invitación para ${cuenta.correo}: ${enlace}`);
       return;
     }
-    const texto = [
-      `Hola, ${cuenta.nombre}:`,
-      `${por.nombre} te creó una cuenta en Cauce con el rol ${NOMBRE_ROL[cuenta.rol as RolGestor]}.`,
-      `Para elegir tu clave y entrar, abre este enlace:\n${enlace}`,
-      `El enlace vence en ${VIGENCIA_TEXTO} y sirve una sola vez. Después ingresas con este correo y la clave que elijas.`,
-      "Si no esperabas este correo, ignóralo: sin el enlace nadie puede usar la cuenta.",
-    ].join("\n\n");
+    const { asunto, texto, html } = correoDeInvitacion({
+      nombre: cuenta.nombre,
+      por: por.nombre,
+      rol: NOMBRE_ROL[cuenta.rol as RolGestor],
+      enlace,
+      vigencia: VIGENCIA_TEXTO,
+      urlWeb: this.config.urlWeb,
+    });
     let respuesta: Response;
     try {
-      respuesta = await enviarCorreo(brevo, cuenta.correo, "Tu cuenta en Cauce: elige tu clave", texto);
+      respuesta = await enviarCorreo(brevo, cuenta.correo, asunto, texto, html);
     } catch (error) {
       this.log.warn(`No se pudo llegar a Brevo para enviar una invitación (${error instanceof Error ? error.name : "error"})`);
       throw new ErrorApi(502, "No se pudo enviar el correo de la invitación: intenta de nuevo");
