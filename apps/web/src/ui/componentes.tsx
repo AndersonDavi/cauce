@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type AnchorHTMLAtt
 import { createPortal } from "react-dom";
 import type { NivelRiesgo } from "@cauce/contrato";
 import { COLOR_NIVEL, ETIQUETA_NIVEL } from "./colores";
+import { numero, pesosEnPalabras } from "./formato";
 
 const clases = (...c: (string | false | undefined | null)[]) => c.filter(Boolean).join(" ");
 
@@ -557,7 +558,7 @@ export function Leyenda({ titulo, filas }: { titulo: string; filas: { color: str
 
 // ---------- Deslizador ----------
 
-export function Deslizador({ etiqueta, valor, min, max, paso, onCambio, formato = String, extremos }: {
+export function Deslizador({ etiqueta, valor, min, max, paso, onCambio, formato = String, extremos, campo }: {
   etiqueta: string;
   valor: number;
   min: number;
@@ -566,13 +567,17 @@ export function Deslizador({ etiqueta, valor, min, max, paso, onCambio, formato 
   onCambio: (v: number) => void;
   formato?: (v: number) => string;
   extremos?: [string, string];
+  /** Un campo para escribir el valor exacto (p. ej. <CampoDinero>), en lugar de la cifra de la cabecera. */
+  campo?: ReactNode;
 }) {
-  const avance = max > min ? ((valor - min) / (max - min)) * 100 : 0;
+  const avance = max > min ? ((Math.min(valor, max) - min) / (max - min)) * 100 : 0;
+  // Con un campo dentro no puede ser <label>: dos controles en una misma etiqueta confunden el clic y el lector.
+  const Raiz = campo ? "div" : "label";
   return (
-    <label className="ui-deslizador">
+    <Raiz className={clases("ui-deslizador", campo != null && "ui-deslizador--campo")}>
       <span className="ui-deslizador__cabecera">
         <span className="ui-campo__etiqueta">{etiqueta}</span>
-        <span className="ui-deslizador__valor">{formato(valor)}</span>
+        {campo ?? <span className="ui-deslizador__valor">{formato(valor)}</span>}
       </span>
       <input
         type="range"
@@ -580,7 +585,7 @@ export function Deslizador({ etiqueta, valor, min, max, paso, onCambio, formato 
         min={min}
         max={max}
         step={paso}
-        value={valor}
+        value={Math.min(valor, max)}
         onChange={(e) => onCambio(Number(e.target.value))}
         aria-label={etiqueta}
         aria-valuetext={formato(valor)}
@@ -592,7 +597,71 @@ export function Deslizador({ etiqueta, valor, min, max, paso, onCambio, formato 
           <span>{extremos[1]}</span>
         </span>
       )}
-    </label>
+    </Raiz>
+  );
+}
+
+// ---------- Campo de dinero ----------
+
+/**
+ * Una cifra en pesos para escribir a mano: pone los puntos de miles mientras se escribe y debajo dice la cifra en
+ * palabras («cien mil pesos», «12 mil 500 millones de pesos») para confirmar los ceros. Avisa el cambio al dejar de
+ * escribir un momento, con Enter o al salir del campo.
+ */
+export function CampoDinero({ etiqueta, valor, onCambio, espera = 500 }: { etiqueta: string; valor: number; onCambio: (v: number) => void; espera?: number }) {
+  const [texto, setTexto] = useState(() => (valor ? numero(valor) : ""));
+  const editando = useRef(false);
+  const temporizador = useRef<number | undefined>(undefined);
+  const cifra = Number(texto.replace(/\D/g, "")) || 0;
+
+  // Si el valor cambia desde fuera (el deslizador), el campo lo muestra; mientras se escribe, no se pisa.
+  useEffect(() => {
+    if (!editando.current) setTexto(valor ? numero(valor) : "");
+  }, [valor]);
+  useEffect(() => () => window.clearTimeout(temporizador.current), []);
+
+  const enviar = (n: number) => {
+    window.clearTimeout(temporizador.current);
+    if (n !== valor) onCambio(n);
+  };
+  const cambiar = (bruto: string) => {
+    const digitos = bruto.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 15);
+    const n = Number(digitos) || 0;
+    setTexto(digitos ? numero(n) : "");
+    window.clearTimeout(temporizador.current);
+    temporizador.current = window.setTimeout(() => onCambio(n), espera);
+  };
+
+  return (
+    <span className="ui-dinero">
+      <span className="ui-dinero__caja">
+        <span className="ui-dinero__signo" aria-hidden="true">
+          $
+        </span>
+        <input
+          className="ui-input ui-dinero__input"
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          aria-label={etiqueta}
+          value={texto}
+          placeholder="0"
+          onFocus={() => (editando.current = true)}
+          onChange={(e) => cambiar(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") enviar(cifra);
+          }}
+          onBlur={() => {
+            editando.current = false;
+            enviar(cifra);
+            setTexto(cifra ? numero(cifra) : "");
+          }}
+        />
+      </span>
+      <span className="ui-dinero__palabras" aria-live="polite">
+        {pesosEnPalabras(cifra)}
+      </span>
+    </span>
   );
 }
 
