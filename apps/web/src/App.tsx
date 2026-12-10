@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   Boton,
   BotonRiel,
@@ -164,6 +164,16 @@ function Territorio({ publico }: { publico: boolean }) {
   const resumenPublico = useResumenPublico();
   const lugarPublico = useLugarPublico();
   const pestanaPublica = usePestanaPublica();
+  // Cambiar de pestaña desde fuera del panel (la bienvenida: «Ver las zonas de riesgo») abre el panel si estaba plegado;
+  // si no, solo cambiaba la pestaña escondida y quedaba el mapa solo. Al entrar no se toca lo que el panel recuerda.
+  const primeraPestana = useRef(true);
+  useEffect(() => {
+    if (primeraPestana.current) {
+      primeraPestana.current = false;
+      return;
+    }
+    if (publico) setAbierto(true);
+  }, [pestanaPublica, publico]);
   const riesgoZona = useMemo(() => Object.fromEntries(resumenPublico.map((z) => [z.id_zona, COLOR_NIVEL[tramoZona(z).nivel]])), [resumenPublico]);
 
   const cambiarModo = (m: ModoMapa) => {

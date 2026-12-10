@@ -23,6 +23,9 @@ export function Bienvenida() {
   const cerrar = () => {
     localStorage.setItem(LLAVE, "vista");
     setAbierta(false);
+    // Fuera «?bienvenida» de la dirección (sin recargar ni disparar hashchange): si se queda, cualquier cambio de la
+    // dirección la volvía a abrir.
+    if (forzada()) history.replaceState(null, "", location.hash.replace(/[?&]bienvenida(?:=[^&]*)?/, "").replace(/#\/publico&/, "#/publico?"));
   };
   const buscador = useBuscador(() => setPaso("respuesta"));
   const lugar = useLugarPublico();
