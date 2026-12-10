@@ -27,6 +27,14 @@ function leerSuperadmin(env: NodeJS.ProcessEnv, produccion: boolean, claveDemo: 
   return produccion ? null : { correo: "superadmin@cauce.example", clave: claveDemo };
 }
 
+/** «no» apaga el envío sin revisión; un número son minutos (0 = enseguida, admite decimales); vacío, 10. */
+function minutosSinRevision(valor: string | undefined): number | null {
+  if (valor === undefined || valor.trim() === "") return 10 * 60_000;
+  if (/^(no|false)$/i.test(valor.trim())) return null;
+  const min = Number(valor);
+  return Number.isFinite(min) && min >= 0 ? Math.round(min * 60_000) : 10 * 60_000;
+}
+
 export function leerConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const produccion = env.NODE_ENV === "production";
   const claveDemo = env.CLAVE_DEMO || "cauce-demo";
@@ -49,6 +57,7 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env): Config {
     // Cada canal real necesita todas sus variables; si falta alguna, queda simulado.
     telegram: env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID ? { token: env.TELEGRAM_BOT_TOKEN, chat: env.TELEGRAM_CHAT_ID } : null,
     correo: env.BREVO_API_KEY && env.CORREO_REMITENTE ? { claveBrevo: env.BREVO_API_KEY, remitente: env.CORREO_REMITENTE, destino: env.CORREO_DESTINO || null } : null,
+    envioSinRevisionMs: minutosSinRevision(env.ENVIO_SIN_REVISION_MIN),
     limiteIngresos: Number(env.LIMITE_INGRESOS_POR_MINUTO) || 10,
     limiteRecuperacion: Number(env.LIMITE_RECUPERACION) || 5,
     produccion,

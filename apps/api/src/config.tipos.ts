@@ -27,6 +27,11 @@ export interface Config {
   telegram: ConfigTelegram | null;
   /** Correo por Brevo: avisos a la zona (si hay buzón de destino), códigos para recuperar la clave e invitaciones. null = sin correo. */
   correo: ConfigCorreo | null;
+  /**
+   * Minutos que un borrador de una alerta de lluvia reciente espera a una persona antes de salir solo a la zona
+   * (ENVIO_SIN_REVISION_MIN, 10 por defecto; «no» lo apaga y todo espera aprobación).
+   */
+  envioSinRevisionMs: number | null;
   /** Ingresos por minuto desde una misma dirección antes de responder 429. */
   limiteIngresos: number;
   /** Pedidos de código para recuperar la clave cada 10 minutos desde una misma dirección. */

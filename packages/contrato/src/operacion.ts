@@ -135,6 +135,8 @@ export interface AlertaLluvia {
   fecha_hora: string;
   lluvia_mm_h: number;
   umbral_mm_h: number;
+  /** Simulacro: lluvia inventada en una zona, ahora, para practicar el aviso (la crea planeación). */
+  simulada?: boolean;
 }
 
 export type CanalNotificacion = "telegram" | "correo" | "sms" | "whatsapp" | "llamada";
@@ -154,14 +156,25 @@ export interface Notificacion {
   mensaje: string;
   estado: EstadoNotificacion;
   fecha: string;
-  /** De dónde salió: escrito por un funcionario o creado por una alerta de lluvia. */
-  origen?: "manual" | "alerta_lluvia";
+  /** De dónde salió: escrito por un funcionario, creado por una alerta de lluvia o aclaración de un aviso ya enviado. */
+  origen?: "manual" | "alerta_lluvia" | "aclaracion";
   id_alerta?: string | null;
   /** Quién lo aprobó y cuándo (null mientras es borrador). */
   aprobada_por?: string | null;
   fecha_aprobacion?: string | null;
   /** Quién redactó el texto: la IA local (QVAC) o la plantilla. */
   fuente_texto?: "qvac" | "plantilla";
+  /**
+   * Borrador de una alerta de lluvia reciente: si nadie lo aprueba ni lo descarta antes de esta hora (ISO), sale solo a
+   * toda la zona. null = espera a una persona (avisos a mano, a hogares, o alertas de lluvia viejas).
+   */
+  sale_solo?: string | null;
+  /** true si salió solo porque nadie lo revisó a tiempo. */
+  sin_revision?: boolean;
+  /** En una aclaración: el aviso que aclara. */
+  aclara?: string | null;
+  /** En un aviso enviado: la aclaración que lo levantó, si la hubo. */
+  aclarado_por?: string | null;
 }
 
 // ---------- Ficha para la familia ----------
