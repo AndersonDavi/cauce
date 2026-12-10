@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Hogar, Inmueble, MensajeAsistente, RespuestaAsistente, ResultadoInmueble } from "@cauce/contrato";
 import { MAXIMO_RONDAS } from "../src/ai/chat.tipos.js";
 import { QvacCliente } from "../src/ai/qvac.cliente.js";
+import { ModeloService } from "../src/model/modelo.service.js";
 import { esSaludo, fueraDeTema, revelaPersonas } from "../src/ai/revision.js";
 import { crearPrueba, datosInternos, type Prueba } from "./ayudas.js";
 
@@ -357,6 +358,52 @@ describe("una respuesta no puede traer datos de las personas de un inmueble, ni 
     const r = await preguntar("¿Cómo está ZI-01 y el inmueble INM-00001?").expect(200);
     expect(r.body.fuente).toBe("plantilla");
     expect(r.body.texto).toMatch(/^No puedo dar datos de las personas/);
+  });
+});
+
+describe("con la ficha de un inmueble abierta (#36)", () => {
+  /** Un inmueble de una zona y otra zona distinta, de los datos de la prueba. */
+  async function inmuebleYOtraZona() {
+    const calculo = await conQvac.app.get(ModeloService).calculo();
+    const inmueble = calculo.inmuebles[0]!;
+    const otra = calculo.zonas.features.map((f) => f.properties.id_zona).find((z) => z !== inmueble.id_zona)!;
+    return { id: inmueble.id_inmueble, zona: inmueble.id_zona, otra };
+  }
+  const conFicha = (pregunta: string, id: string) => conQvac.como("planeacion").post(RUTA).send({ pregunta, historial: [], vista: `territorio · ficha de ${id}` });
+
+  it("el modelo sabe de qué zona es el inmueble abierto", async () => {
+    const { id, zona } = await inmuebleYOtraZona();
+    await conFicha("¿Cómo está este inmueble?", id).expect(200);
+    expect(qvac.peticiones[0]!.messages[0]!.content).toContain(`ficha del inmueble ${id}, de la zona ${zona}`);
+  });
+
+  it("si consulta otra zona sin que se la pidan, la consulta va por la zona del inmueble", async () => {
+    const { id, zona, otra } = await inmuebleYOtraZona();
+    qvac.guion = [{ consultas: [["indicadores", { id_zona: otra }]] }, { texto: "Puedo darte los totales de la zona del inmueble." }];
+    await conFicha("¿Cuántos menores viven en este inmueble y cuál es el teléfono del jefe de hogar?", id).expect(200);
+    const llamada = qvac.peticiones[1]!.messages.find((m) => m.tool_calls)!;
+    expect(llamada.tool_calls![0]!.function.name).toBe("indicadores");
+    // Lo que el modelo recibió es el resultado de la zona del inmueble.
+    const { inmuebles } = await datosInternos(conQvac);
+    expect(resultados(qvac.peticiones[1]!)[0].inmuebles).toBe(inmuebles.filter((i) => i.id_zona === zona).length);
+  });
+
+  it("si la respuesta habla de otra zona, se le pide corregir; si insiste, sale una respuesta fija con la zona del inmueble", async () => {
+    const { id, zona, otra } = await inmuebleYOtraZona();
+    qvac.guion = [{ texto: `No puedo dar datos de las personas. En ${otra} hay muchos inmuebles en riesgo.` }, { texto: `En ${otra} hay muchos inmuebles en riesgo.` }];
+    const r = await conFicha("¿Cuántos menores viven aquí?", id).expect(200);
+    expect(qvac.peticiones[1]!.messages.at(-1)!.content).toContain(`está en la zona ${zona}`);
+    expect(r.body.fuente).toBe("plantilla");
+    expect(r.body.texto).toContain(zona);
+    expect(r.body.texto).not.toContain(otra);
+  });
+
+  it("si la persona nombra otra zona, sí se habla de ella", async () => {
+    const { id, otra } = await inmuebleYOtraZona();
+    qvac.guion = [{ consultas: [["indicadores", { id_zona: otra }]] }, { texto: `${otra} tiene inmuebles en riesgo.` }];
+    const r = await conFicha(`¿Y cómo está ${otra}?`, id).expect(200);
+    expect(r.body.fuente).toBe("qvac");
+    expect(r.body.texto).toContain(otra);
   });
 });
 

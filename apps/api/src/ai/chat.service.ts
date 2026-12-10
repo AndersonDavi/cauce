@@ -76,6 +76,35 @@ const DEL_TEMA = /\b(zonas?|inmuebles?|riesgo|plan|prioridad|prioriz|atiend|aten
 // «¿Qué zonas atiendo primero?»: también empieza consultando. Ahorra la vuelta en que un modelo chico la rechaza.
 const DE_PRIORIDAD = /(que|cuales) zonas? (atiendo|atender|atiende|intervengo|priorizo)|atiendo primero|atender primero|zonas? (mas )?(urgentes?|prioritarias?)/;
 const DE_PRESUPUESTO = /presupuest|cuanto (cuesta|vale|costaria|cuestan|se invierte|dinero|plata)|cuanta plata|inversion|invertir|costo (del plan|total)/;
+/** Códigos de zona en un texto (ZI-01, zd 03, ZF-2). */
+const CODIGO_ZONA = /\bz([idf])[-\s]?0?(\d{1,2})\b/gi;
+const codigosDeZona = (texto: string) => new Set([...texto.matchAll(CODIGO_ZONA)].map((m) => `Z${m[1]!.toUpperCase()}-${m[2]!.padStart(2, "0")}`));
+/** Consultas que se pueden pedir por zona: con una ficha abierta, van por la zona de ese inmueble. */
+const POR_ZONA = new Set(["indicadores", "detalle_zona", "inmuebles_prioritarios", "emergencias"]);
+
+/**
+ * El inmueble de la ficha abierta («territorio · ficha de INM-00291»), con su zona. Con una ficha abierta, las cifras
+ * agregadas que se ofrezcan son las de su zona: el modelo tendía a ofrecer las de otra (#36).
+ */
+function fichaDeLaVista(vista: string | undefined, contexto: ContextoChat): { id_inmueble: string; id_zona: string; nombre_zona: string } | null {
+  const id = vista?.match(/ficha de (INM-\d+)/i)?.[1]?.toUpperCase();
+  const inmueble = id ? contexto.calculo.inmuebles.find((i) => i.id_inmueble === id) : undefined;
+  if (!inmueble) return null;
+  const nombre_zona = contexto.calculo.zonas.features.find((f) => f.properties.id_zona === inmueble.id_zona)?.properties.nombre_zona ?? inmueble.id_zona;
+  return { id_inmueble: inmueble.id_inmueble, id_zona: inmueble.id_zona, nombre_zona };
+}
+
+/** Si la persona no nombró ninguna zona, una consulta por zona con la ficha abierta va por la zona del inmueble. */
+function aLaZonaDeLaFicha(nombre: string, argumentos: string, ficha: { id_zona: string } | null, nombradas: Set<string>): string {
+  if (!ficha || !POR_ZONA.has(nombre) || nombradas.size) return argumentos;
+  try {
+    const leidos = JSON.parse(argumentos || "{}") as Record<string, unknown>;
+    if (typeof leidos.id_zona !== "string" || leidos.id_zona.toUpperCase() === ficha.id_zona) return argumentos;
+    return JSON.stringify({ ...leidos, id_zona: ficha.id_zona });
+  } catch {
+    return argumentos;
+  }
+}
 
 /**
  * Asistente de preguntas libres con QVAC. El modelo decide qué consultar y cómo explicarlo, pero los números salen
@@ -105,8 +134,15 @@ export class ChatService {
     if (!this.qvac.configurado) return this.conPlantilla(pregunta, contexto);
 
     const previos = historial.filter((m) => m.texto.trim()).slice(-HISTORIAL_AL_MODELO);
+    const ficha = fichaDeLaVista(vista, contexto);
+    // Zonas que la persona nombró: de esas sí se puede hablar aunque la ficha abierta sea de otra.
+    const nombradas = codigosDeZona([pregunta, ...previos.map((m) => m.texto)].join("\n"));
+    const enPantalla = vista ? `\nLa persona está en la pantalla «${vista}» de la app.` : "";
+    const deLaFicha = ficha
+      ? `\nTiene abierta la ficha del inmueble ${ficha.id_inmueble}, de la zona ${ficha.id_zona} (${ficha.nombre_zona}). Si das u ofreces cifras agregadas, que sean de esa zona: consulta con id_zona "${ficha.id_zona}". No hables de otra zona si no te la piden.`
+      : "";
     const mensajes: MensajeQvac[] = [
-      { role: "system", content: vista ? `${INSTRUCCIONES}\nLa persona está en la pantalla «${vista}» de la app.` : INSTRUCCIONES },
+      { role: "system", content: `${INSTRUCCIONES}${enPantalla}${deLaFicha}` },
       ...previos.map((m): MensajeQvac => ({ role: m.de === "usuario" ? "user" : "assistant", content: m.texto.slice(0, LARGO_AL_MODELO) })),
       { role: "user", content: pregunta },
     ];
@@ -123,6 +159,7 @@ export class ChatService {
     let agregadas = false;
     let reservaCorregida = false;
     let temaReintentado = false;
+    let zonaCorregida = false;
 
     for (let ronda = 1; ronda <= MAXIMO_RONDAS; ronda++) {
       const turno = await this.qvac.conversar(mensajes, DEFINICIONES, TOKENS_POR_RONDA, obligarConsulta);
@@ -132,7 +169,9 @@ export class ChatService {
       if (turno.llamadas.length) {
         mensajes.push({ role: "assistant", content: turno.texto, tool_calls: turno.llamadas.map((l) => ({ id: l.id, type: "function", function: { name: l.nombre, arguments: l.argumentos } })) });
         for (const llamada of turno.llamadas) {
-          const { resultado, usada, accion, porInmueble } = ejecutarHerramienta(llamada.nombre, llamada.argumentos, contexto);
+          const argumentos = aLaZonaDeLaFicha(llamada.nombre, llamada.argumentos, ficha, nombradas);
+          if (argumentos !== llamada.argumentos) this.log.warn(`Con la ficha de ${ficha!.id_inmueble} abierta, ${llamada.nombre} pedía otra zona: va por ${ficha!.id_zona}`);
+          const { resultado, usada, accion, porInmueble } = ejecutarHerramienta(llamada.nombre, argumentos, contexto);
           const contenido = JSON.stringify(resultado);
           if (usada) herramientas.push(usada);
           if (usada && porInmueble) deInmuebles = true;
@@ -180,6 +219,29 @@ export class ChatService {
           },
         );
         continue;
+      }
+
+      // Con una ficha abierta, la respuesta no habla de una zona que no es la del inmueble ni la que se preguntó.
+      const otras = ficha ? [...codigosDeZona(texto)].filter((z) => z !== ficha.id_zona && !nombradas.has(z)) : [];
+      if (otras.length && !zonaCorregida) {
+        zonaCorregida = true;
+        mensajes.push(
+          { role: "assistant", content: turno.texto },
+          {
+            role: "user",
+            content: `Tu respuesta habla de ${otras.join(", ")}, pero el inmueble ${ficha!.id_inmueble} está en la zona ${ficha!.id_zona} y no te pregunté por otra. Responde de nuevo a la pregunta original: si das cifras agregadas, que sean de ${ficha!.id_zona}, consultándolas con id_zona "${ficha!.id_zona}". No te disculpes ni menciones esta corrección.`,
+          },
+        );
+        continue;
+      }
+      if (otras.length) {
+        this.log.warn(`La respuesta insistía en otra zona (${otras.join(", ")}) con la ficha de ${ficha!.id_inmueble} abierta: sale una respuesta fija`);
+        return {
+          texto: `Con la ficha de ${ficha!.id_inmueble} abierta, las cifras agregadas que puedo darte son las de su zona, **${ficha!.id_zona} · ${ficha!.nombre_zona}**. Pregúntame por ellas o nombra la zona que te interesa.`,
+          fuente: "plantilla",
+          herramientas: [],
+          acciones: [],
+        };
       }
 
       const respuesta = { fuente: "qvac" as const, herramientas, acciones: acciones.slice(0, MAXIMO_ACCIONES) };
