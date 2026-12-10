@@ -2,7 +2,7 @@
 // llega a ese correo, la clave nueva. Al terminar entra directo, como el ingreso.
 
 import { useState, type FormEvent } from "react";
-import { Aviso, Boton, CampoTexto } from "../ui";
+import { Aviso, Boton, CampoTexto, useErroresEnVivo } from "../ui";
 import { confirmarCodigo, pedirCodigo } from "../api/cliente";
 import { validarClave, type ErroresClave } from "../api/perfil";
 import type { SesionLocal } from "../estado/cauce";
@@ -18,7 +18,17 @@ export function RecuperarClave({ correoInicial, onVolver, onEntrar }: { correoIn
   const [codigo, setCodigo] = useState("");
   const [nueva, setNueva] = useState("");
   const [confirmacion, setConfirmacion] = useState("");
-  const [errores, setErrores] = useState<Errores>({});
+  const { errores, validarAhora, reiniciar } = useErroresEnVivo<Errores>(() => {
+    const e: Errores = {};
+    if (paso === "correo") {
+      if (!correo.trim()) e.correo = "Escribe el correo de tu cuenta.";
+      else if (!CORREO.test(correo.trim())) e.correo = "Revisa el correo: falta algo (por ejemplo, la @).";
+    } else {
+      Object.assign(e, validarClave({ actual: "", nueva, confirmacion }, false));
+      if (!/^\d{6}$/.test(codigo.trim())) e.codigo = "El código tiene 6 dígitos.";
+    }
+    return e;
+  }, [paso, correo, codigo, nueva, confirmacion]);
   const [general, setGeneral] = useState<string | undefined>();
   const [ocupado, setOcupado] = useState(false);
 
@@ -31,15 +41,13 @@ export function RecuperarClave({ correoInicial, onVolver, onEntrar }: { correoIn
 
   const pedir = async (ev?: FormEvent) => {
     ev?.preventDefault();
-    const e: Errores = {};
-    if (!correo.trim()) e.correo = "Escribe el correo de tu cuenta.";
-    else if (!CORREO.test(correo.trim())) e.correo = "Revisa el correo: falta algo (por ejemplo, la @).";
-    setErrores(e);
+    const e = validarAhora();
     setGeneral(undefined);
     if (Object.keys(e).length) return enfocar(e);
     setOcupado(true);
     try {
       await pedirCodigo(correo);
+      reiniciar();
       setPaso("codigo");
       setTimeout(() => document.getElementById("recuperar-codigo")?.focus(), 0);
     } catch (err) {
@@ -51,9 +59,7 @@ export function RecuperarClave({ correoInicial, onVolver, onEntrar }: { correoIn
 
   const confirmar = async (ev: FormEvent) => {
     ev.preventDefault();
-    const e: Errores = { ...validarClave({ actual: "", nueva, confirmacion }, false) };
-    if (!/^\d{6}$/.test(codigo.trim())) e.codigo = "El código tiene 6 dígitos.";
-    setErrores(e);
+    const e = validarAhora();
     setGeneral(undefined);
     if (Object.keys(e).length) return enfocar(e);
     setOcupado(true);

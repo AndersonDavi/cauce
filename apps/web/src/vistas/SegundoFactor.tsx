@@ -5,7 +5,7 @@
 
 import { useState, type FormEvent } from "react";
 import type { DesafioSegundoFactor } from "@cauce/contrato";
-import { Aviso, Boton, CampoTexto, CodigoQR } from "../ui";
+import { Aviso, Boton, CampoTexto, CodigoQR, useErroresEnVivo } from "../ui";
 import { configurarSegundoFactor, verificarSegundoFactor } from "../api/cliente";
 import { validarClave } from "../api/perfil";
 import type { SesionLocal } from "../estado/cauce";
@@ -21,7 +21,12 @@ export function SegundoFactor({ desafio, correo, onEntrar, onVolver }: { desafio
   const [codigo, setCodigo] = useState("");
   const [nueva, setNueva] = useState("");
   const [confirmacion, setConfirmacion] = useState("");
-  const [errores, setErrores] = useState<Errores>({});
+  const { errores, setErrores, validarAhora } = useErroresEnVivo<Errores>(() => {
+    const e: Errores = {};
+    if (!/^\d{6}$/.test(codigo)) e.codigo = "El código tiene 6 dígitos: el que muestra la app ahora.";
+    if (configurar) Object.assign(e, validarClave({ actual: "", nueva, confirmacion }, false));
+    return e;
+  }, [codigo, nueva, confirmacion]);
   const [general, setGeneral] = useState<string | null>(null);
   // Si el desafío venció o se agotaron los intentos, ya no hay nada que hacer aquí: volver a ingresar.
   const [terminado, setTerminado] = useState(false);
@@ -29,10 +34,7 @@ export function SegundoFactor({ desafio, correo, onEntrar, onVolver }: { desafio
 
   const enviar = async (ev: FormEvent) => {
     ev.preventDefault();
-    const e: Errores = {};
-    if (!/^\d{6}$/.test(codigo)) e.codigo = "El código tiene 6 dígitos: el que muestra la app ahora.";
-    if (configurar) Object.assign(e, validarClave({ actual: "", nueva, confirmacion }, false));
-    setErrores(e);
+    const e = validarAhora();
     setGeneral(null);
     const primero = (["codigo", "nueva", "confirmacion"] as const).find((k) => e[k]);
     if (primero) return document.getElementById(`dos-pasos-${primero}`)?.focus();

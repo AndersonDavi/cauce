@@ -4,7 +4,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import type { Invitacion as DatosInvitacion } from "@cauce/contrato";
-import { Aviso, Boton, CampoTexto, Esqueleto, fechaLarga } from "../ui";
+import { Aviso, Boton, CampoTexto, Esqueleto, fechaLarga, useErroresEnVivo } from "../ui";
 import { aceptarInvitacion, consultarInvitacion } from "../api/gestores";
 import { validarClave, type ErroresClave } from "../api/perfil";
 import type { SesionLocal } from "../estado/cauce";
@@ -16,7 +16,7 @@ export function Invitacion({ token, onEntrar, onIrAlIngreso }: { token: string; 
   const [invalida, setInvalida] = useState<string | null>(null);
   const [nueva, setNueva] = useState("");
   const [confirmacion, setConfirmacion] = useState("");
-  const [errores, setErrores] = useState<ErroresClave>({});
+  const { errores, validarAhora } = useErroresEnVivo<ErroresClave>(() => validarClave({ actual: "", nueva, confirmacion }, false), [nueva, confirmacion]);
   const [general, setGeneral] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
@@ -37,8 +37,7 @@ export function Invitacion({ token, onEntrar, onIrAlIngreso }: { token: string; 
 
   const guardar = async (ev: FormEvent) => {
     ev.preventDefault();
-    const e = validarClave({ actual: "", nueva, confirmacion }, false);
-    setErrores(e);
+    const e = validarAhora();
     setGeneral(null);
     const primero = (["nueva", "confirmacion"] as const).find((k) => e[k]);
     if (primero) return document.getElementById(`invitacion-${primero}`)?.focus();

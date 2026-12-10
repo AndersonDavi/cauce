@@ -19,7 +19,9 @@ export function useRuta(): [Ruta, (r: Ruta) => void] {
     addEventListener("hashchange", cambio);
     return () => removeEventListener("hashchange", cambio);
   }, []);
+  // La ruta cambia en el mismo render que lo que se haga después (no espera al evento hashchange).
   const ir = useCallback((r: Ruta) => {
+    setRuta(r);
     location.hash = `/${r}`;
   }, []);
   return [ruta, ir];

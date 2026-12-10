@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { FuncionarioCampo, InmuebleMapa, ParametrosModelo, ResultadoInmueble, Visita, VisitaProgramada } from "@cauce/contrato";
 import { ETIQUETA_MOTIVO, priorizarVisitas, riesgoConVisita, type MotivoVisita, type PrioridadVisita } from "@cauce/motor";
-import { Aviso, AreaTexto, Boton, BotonEnlace, Calendario, Chip, ElegirPersona, ChipNivel, Cifra, COLOR_NIVEL, Dialogo, ETIQUETA_NIVEL, EstadoVacio, Esqueleto, IconoAgendado, IconoAgendar, IconoAlerta, IconoHecha, IconoObraNueva, IconoReloj, IconoSinDato, IconoSinVisita, IconoVisitas, Segmentado, Selector, Tarjeta, fechaLarga, numero } from "../ui";
+import { Aviso, AreaTexto, Boton, BotonEnlace, Calendario, Chip, ElegirPersona, ChipNivel, Cifra, COLOR_NIVEL, Dialogo, ETIQUETA_NIVEL, EstadoVacio, Esqueleto, IconoAgendado, IconoAgendar, IconoAlerta, IconoHecha, IconoObraNueva, IconoReloj, IconoSinDato, IconoSinVisita, IconoVisitas, Segmentado, Selector, Tarjeta, fechaLarga, numero, useErroresEnVivo } from "../ui";
 import { useCauce } from "../estado/cauce";
 import {
   comoLlegar,
@@ -763,7 +763,12 @@ function FormularioVisita({ inm, r, parametros, zona, funcionario, onCancelar, o
 }) {
   const [estado, setEstado] = useState<Estado | "">("");
   const [observaciones, setObservaciones] = useState("");
-  const [errores, setErrores] = useState<{ estado?: string; observaciones?: string }>({});
+  const { errores, validarAhora } = useErroresEnVivo<{ estado?: string; observaciones?: string }>(() => {
+    const err: { estado?: string; observaciones?: string } = {};
+    if (!estado) err.estado = "Elige el estado que viste, o «No se pudo revisar».";
+    if (observaciones.length > MAXIMO_OBSERVACIONES) err.observaciones = `Máximo ${numero(MAXIMO_OBSERVACIONES)} caracteres.`;
+    return err;
+  }, [estado, observaciones]);
   const [general, setGeneral] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const raiz = useRef<HTMLFormElement>(null);
@@ -776,10 +781,7 @@ function FormularioVisita({ inm, r, parametros, zona, funcionario, onCancelar, o
 
   const guardar = async (e: FormEvent) => {
     e.preventDefault();
-    const err: typeof errores = {};
-    if (!estado) err.estado = "Elige el estado que viste, o «No se pudo revisar».";
-    if (observaciones.length > MAXIMO_OBSERVACIONES) err.observaciones = `Máximo ${numero(MAXIMO_OBSERVACIONES)} caracteres.`;
-    setErrores(err);
+    const err = validarAhora();
     setGeneral(null);
     if (err.estado) {
       const campo = document.getElementById("visita-estado");
