@@ -89,3 +89,34 @@
   margin: 0 0 4px;
   font-size: var(--texto-l);
 }
+
+/* Quien supervisa (planeación, superadministrador): más ancho, cifras arriba y dos columnas. */
+.visitas__contenido--ancho {
+  max-width: 1240px;
+}
+.visitas__cifras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--esp-3);
+}
+.visitas__columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--esp-4);
+}
+.visitas__seccion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  min-width: 0;
+}
+.visitas__subtitulo {
+  margin: 0;
+  font-size: var(--texto-m);
+}
+@container pagina (max-width: 820px) {
+  .visitas__columnas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
