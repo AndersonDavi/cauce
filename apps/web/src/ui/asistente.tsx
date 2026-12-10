@@ -55,19 +55,31 @@ export interface MensajeChat {
   error?: boolean;
 }
 
-/** Negritas (**así**), código en línea (`así`) y matemáticas en línea ($w_f$) dentro de una línea. */
-function enLinea(t: string): ReactNode[] {
+/** Código en línea (`así`) y matemáticas en línea ($w_f$) dentro de un trozo de texto. */
+function codigoYMatematicas(t: string): ReactNode[] {
   return conMatematicas(t, (plano) =>
-    plano.split(/(`[^`]+`|\*\*[^*]+\*\*)/g).map((parte, i) =>
+    plano.split(/(`[^`]+`)/g).map((parte, i) =>
       parte.length > 1 && parte.startsWith("`") && parte.endsWith("`") ? (
         <code key={i} className="ui-chat__codigo-linea">
           {parte.slice(1, -1)}
         </code>
-      ) : parte.startsWith("**") && parte.endsWith("**") ? (
-        <strong key={i}>{parte.slice(2, -2)}</strong>
       ) : (
         <Fragment key={i}>{parte}</Fragment>
       ),
+    ),
+  );
+}
+
+/**
+ * Negritas (**así**), código en línea y matemáticas en línea dentro de una línea. La negrita se separa primero, para
+ * que una fórmula en negrita (**$V_s$**) no deje los asteriscos a la vista.
+ */
+export function enLinea(t: string): ReactNode[] {
+  return t.split(/(\*\*[^*\n]+?\*\*)/g).map((parte, i) =>
+    parte.length > 4 && parte.startsWith("**") && parte.endsWith("**") ? (
+      <strong key={i}>{codigoYMatematicas(parte.slice(2, -2))}</strong>
+    ) : (
+      <Fragment key={i}>{codigoYMatematicas(parte)}</Fragment>
     ),
   );
 }

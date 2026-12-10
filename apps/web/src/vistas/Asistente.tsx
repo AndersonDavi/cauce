@@ -175,10 +175,10 @@ const segundos = (ms: number) => `${(ms / 1000).toLocaleString("es-CO", { maximu
 function armarInfoIA(e: EstadoIA | null): InfoIA {
   const nota = "Las cifras salen del motor de Cauce; la IA solo redacta. Ningún dato de un hogar viaja al modelo.";
   if (MODO !== "real") return { cargando: false, nota, filas: [{ etiqueta: "Modelo", valor: "Sin modelo: datos de ejemplo con respuestas de plantilla" }] };
-  const filas: InfoIA["filas"] = [
-    { etiqueta: "Modelo", valor: e?.modelo ?? "La API todavía no lo informa" },
-    { etiqueta: "Servidor", valor: e?.servidor ?? "QVAC (servidor de inferencia, sin nubes de pago)" },
-  ];
+  // Solo lo que se sabe: sin GET /ia/estado (issue #41) no hay modelo ni velocidad, y esas filas no se muestran.
+  const filas: InfoIA["filas"] = [];
+  if (e) filas.push({ etiqueta: "Modelo", valor: e.modelo });
+  filas.push({ etiqueta: "Servidor", valor: e?.servidor ?? "QVAC (servidor de inferencia, sin nubes de pago)" });
   if (e) filas.push({ etiqueta: "Estado", valor: e.disponible ? "Respondiendo" : "No responde: se usan plantillas" });
   if (e?.ultima) {
     const u = e.ultima;

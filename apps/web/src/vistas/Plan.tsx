@@ -24,6 +24,55 @@ export function Plan() {
     ventana.addEventListener("load", () => ventana.print());
   };
 
+  // Lo que cabe en el presupuesto va primero; lo que no, en su propio bloque (el plan salta lo que no cabe y sigue con lo
+  // siguiente, así que mezclados se alternarían).
+  const dentro = plan.zonas.filter((z) => z.dentro_presupuesto);
+  const fuera = plan.zonas.filter((z) => !z.dentro_presupuesto);
+  const grupo = (z: (typeof plan.zonas)[number]) => {
+    const bajan = z.criticos_antes - z.criticos_despues;
+    const abiertoAqui = abierto === z.orden;
+    return (
+      <li key={z.orden} className={z.dentro_presupuesto ? "plan__grupo" : "plan__grupo plan__grupo--fuera"}>
+        <button className="plan__grupo-cabecera" aria-expanded={abiertoAqui} onClick={() => setAbierto(abiertoAqui ? null : z.orden)}>
+          <span className="plan__orden">{z.orden}</span>
+          <span className="plan__grupo-cuerpo">
+            <span className="plan__zona">{nombreZona.get(z.id_zona) ?? z.id_zona}</span>
+            <span className="plan__grupo-detalle">
+              <Chip color={COLOR_MEDIDA[z.medida]}>{ETIQUETA_MEDIDA[z.medida]}</Chip>
+              <span>
+                {numero(z.inmuebles.length)} inm. · {numero(z.personas)} pers.
+              </span>
+            </span>
+          </span>
+          <span className="plan__grupo-cifras">
+            <strong>{millones(z.costo_cop)}</strong>
+            {bajan > 0 ? (
+              <span style={{ color: COLOR_NIVEL.critico }}>
+                −{numero(bajan)} crítico{bajan === 1 ? "" : "s"}
+              </span>
+            ) : (
+              <span className="plan__tenue">alivia riesgo</span>
+            )}
+          </span>
+        </button>
+        {abiertoAqui && (
+          <div className="plan__grupo-abierto ui-aparecer">
+            <p>{z.justificacion}</p>
+            <p className="plan__regla">{z.regla}</p>
+            <Boton
+              tamano="s"
+              onClick={() => {
+                c.setFiltros({ ...FILTROS_VACIOS, id_zona: z.id_zona });
+              }}
+            >
+              Ver la zona en el mapa
+            </Boton>
+          </div>
+        )}
+      </li>
+    );
+  };
+
   return (
     <div className="plan ui-aparecer">
       <section className="plan__meta" aria-live="polite">
@@ -82,53 +131,16 @@ export function Plan() {
 
       <section className="plan__zonas">
         <span className="plan__pregunta">¿Qué zonas atiendo primero, con qué medida y por qué?</span>
-        <ol className="plan__lista">
-          {plan.zonas.map((z) => {
-            const bajan = z.criticos_antes - z.criticos_despues;
-            const abiertoAqui = abierto === z.orden;
-            return (
-              <li key={z.orden} className={z.dentro_presupuesto ? "plan__grupo" : "plan__grupo plan__grupo--fuera"}>
-                <button className="plan__grupo-cabecera" aria-expanded={abiertoAqui} onClick={() => setAbierto(abiertoAqui ? null : z.orden)}>
-                  <span className="plan__orden">{z.orden}</span>
-                  <span className="plan__grupo-cuerpo">
-                    <span className="plan__zona">{nombreZona.get(z.id_zona) ?? z.id_zona}</span>
-                    <span className="plan__grupo-detalle">
-                      <Chip color={COLOR_MEDIDA[z.medida]}>{ETIQUETA_MEDIDA[z.medida]}</Chip>
-                      <span>
-                        {numero(z.inmuebles.length)} inm. · {numero(z.personas)} pers.
-                      </span>
-                    </span>
-                  </span>
-                  <span className="plan__grupo-cifras">
-                    <strong>{millones(z.costo_cop)}</strong>
-                    {bajan > 0 ? (
-                      <span style={{ color: COLOR_NIVEL.critico }}>
-                        −{numero(bajan)} crítico{bajan === 1 ? "" : "s"}
-                      </span>
-                    ) : (
-                      <span className="plan__tenue">alivia riesgo</span>
-                    )}
-                  </span>
-                </button>
-                {abiertoAqui && (
-                  <div className="plan__grupo-abierto ui-aparecer">
-                    <p>{z.justificacion}</p>
-                    <p className="plan__regla">{z.regla}</p>
-                    {!z.dentro_presupuesto && <p className="plan__regla">No cabe en el presupuesto actual.</p>}
-                    <Boton
-                      tamano="s"
-                      onClick={() => {
-                        c.setFiltros({ ...FILTROS_VACIOS, id_zona: z.id_zona });
-                      }}
-                    >
-                      Ver la zona en el mapa
-                    </Boton>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+        <h3 className="plan__bloque">Se atienden con {millones(c.presupuesto)}</h3>
+        <ol className="plan__lista">{dentro.map(grupo)}</ol>
+        {dentro.length === 0 && <p className="plan__ayuda">Con este presupuesto no alcanza para ninguna zona.</p>}
+        {fuera.length > 0 && (
+          <>
+            <h3 className="plan__bloque">No caben con este presupuesto</h3>
+            <p className="plan__ayuda">Siguen en la fila con su número de orden. Sube el presupuesto para incluirlas.</p>
+            <ol className="plan__lista">{fuera.map(grupo)}</ol>
+          </>
+        )}
       </section>
     </div>
   );
