@@ -128,8 +128,8 @@ describe("sin Brevo", () => {
 describe("límite de intentos por conexión", () => {
   let prueba: Prueba;
   beforeAll(async () => {
-    // crearPrueba ya hace 3 ingresos (uno por rol): con un límite de 5 quedan 2.
-    prueba = await crearPrueba({ LIMITE_INGRESOS_POR_MINUTO: "5", LIMITE_RECUPERACION: "2" });
+    // crearPrueba ya hace 4 ingresos (uno por rol): con un límite de 6 quedan 2.
+    prueba = await crearPrueba({ LIMITE_INGRESOS_POR_MINUTO: "6", LIMITE_RECUPERACION: "2" });
   });
   afterAll(() => prueba.app.close());
 

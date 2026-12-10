@@ -22,6 +22,8 @@ La lista completa, con roles y tipos, está en `packages/contrato/src/rutas.ts`.
 | Sesión | `POST /auth/login`, `GET /auth/yo` | todos |
 | Clave olvidada | `POST /auth/recuperar` (correo; responde 204 siempre), `POST /auth/recuperar/confirmar` (correo, código de 6 dígitos y clave nueva; devuelve la sesión) | sin login |
 | Perfil propio | `PATCH /auth/yo` (nombre, correo), `PUT`/`DELETE /auth/yo/foto` (multipart `foto`), `POST /auth/yo/clave` (actual y nueva) | funcionarios |
+| Gestores | `GET /usuarios`, `POST /usuarios` (nombre, correo y rol), `POST /usuarios/:id/invitacion` (enlace nuevo) | superadministrador |
+| Invitación | `POST /auth/invitacion` (token; dice de quién es), `POST /auth/invitacion/aceptar` (token y clave nueva; devuelve la sesión) | sin login |
 | Pública | `GET /publico/zonas`, `GET /publico/zonas.geojson`, `GET /alertas` | sin login (solo agregados) |
 | Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` | funcionarios |
 | Cargas | `POST /cargas`, `GET /cargas`, `GET /cargas/:id`, `GET /cargas/diferencia`, `POST /cargas/:id/usar` | admin de datos y planeación suben y eligen la versión en uso; funcionarios consultan |
@@ -51,6 +53,18 @@ qué `conjunto` es y cuántos `registros` trae. El plan toma los costos de la ve
 | Campo | `GET /visitas`, `POST /visitas` | campo |
 | IA | `POST /ia/redactar`, `POST /ia/preguntar` (asistente con herramientas del motor), `GET /ia/estado` (modelo y tiempos de la última respuesta) | redactar: planeación y campo; preguntar y estado: funcionarios |
 | Auditoría | `GET /auditoria` | planeación y admin de datos |
+
+**Gestores y superadministrador.** El rol `superadmin` entra a todas las rutas que piden sesión (en `rutas.ts` se agrega
+solo a cada una) y es el único que ve y crea cuentas. `POST /usuarios` recibe `nombre`, `correo` y `rol` (`planeacion`,
+`campo` o `admin_datos`; otro superadministrador no se crea desde la app), responde 201 con el `Gestor` en estado
+`invitado` y manda al correo un enlace `<web>/#/invitacion/<token>`. Si el correo no sale responde 502 (o 503 si el
+servidor no tiene correo) y la cuenta no queda creada; con un correo que ya tiene cuenta, 409. El token (43 caracteres)
+vence a las 48 horas y sirve una sola vez. La página del enlace llama a `POST /auth/invitacion` con `{ token }` para
+mostrar nombre, correo y rol, y a `POST /auth/invitacion/aceptar` con `{ token, nueva }`, que deja la cuenta `activo` y
+devuelve la `Sesion` (entra directo, como al recuperar la clave). Un token que no existe, ya se usó o venció responde
+400 con el mismo mensaje. Mientras no elija su clave, la cuenta no ingresa ni recupera clave. `POST /usuarios/:id/invitacion`
+manda un enlace nuevo y anula el anterior (429 antes de un minuto, 409 si la cuenta ya está activa). `GET /usuarios`
+devuelve todas las cuentas como `Gestor`: los datos de `Usuario` más `estado` e `invitacion_vence`.
 
 ## Cálculo
 

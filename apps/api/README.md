@@ -33,6 +33,32 @@ Con todo el stack (nginx, API y Postgres con PostGIS) ver [infra/README.md](../.
 La clave de los tres es `CLAVE_DEMO` (por defecto `cauce-demo`). Son cuentas de demostración: nunca una clave real.
 Las cuentas viven en el proceso, así que los cambios de perfil y de clave se pierden al reiniciar.
 
+## Superadministrador y gestores
+
+El superadministrador entra a todas las rutas y es el único que crea las cuentas de los gestores. Sale de
+`SUPERADMIN_CORREO` y `SUPERADMIN_CLAVE` (van las dos o ninguna; ingresa con ese correo o con el usuario `superadmin`).
+Sin ellas, en desarrollo hay uno de prueba (`superadmin`, `superadmin@cauce.example`, clave `CLAVE_DEMO`) y en
+producción no hay ninguno: una cuenta que crea cuentas no puede tener una clave conocida.
+
+- `POST /usuarios` con `nombre`, `correo` y `rol` (`planeacion`, `campo` o `admin_datos`) crea la cuenta sin clave y
+  manda al correo, por Brevo, un enlace `URL_WEB/#/invitacion/<token>`. Si el correo no sale, la cuenta no queda creada.
+- El token son 32 bytes al azar; se guarda solo su huella (SHA-256), vence a las 48 horas y sirve una sola vez. Va
+  después del `#`, así que no llega al servidor web ni a sus registros.
+- `POST /auth/invitacion` (sin sesión) dice de quién es la invitación; `POST /auth/invitacion/aceptar` recibe el token
+  y la clave nueva, activa la cuenta y abre la sesión. Las dos tienen límite de intentos por dirección IP.
+- Mientras no elija su clave, la cuenta no ingresa ni puede pedir un código de recuperación.
+- `POST /usuarios/:id/invitacion` manda un enlace nuevo (no antes de un minuto) y anula el anterior.
+- `GET /usuarios` lista las cuentas con su `estado` (`invitado` o `activo`) y hasta cuándo sirve el enlace.
+- Invitar, reenviar y activar quedan en la auditoría (acción `cuenta`), sin el token.
+- Sin Brevo, en desarrollo el enlace sale en el log de la API (para probar en local); en producción `POST /usuarios`
+  responde 503 y no crea nada.
+- Las cuentas creadas y las invitaciones viven en el proceso, como las de prueba: se pierden al reiniciar la API.
+
+```bash
+TOKEN=$(curl -s -X POST http://127.0.0.1:8787/api/v1/auth/login -H "Content-Type: application/json" -d '{"usuario":"superadmin","clave":"cauce-demo"}' | node -pe "JSON.parse(require('fs').readFileSync(0)).token")
+curl -X POST http://127.0.0.1:8787/api/v1/usuarios -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"nombre":"Ana Ruiz","correo":"ana@ejemplo.test","rol":"campo"}'
+```
+
 Cómo se cuidan las claves:
 
 - Nunca se guarda una clave ni un código en claro: solo su huella con scrypt y una sal aleatoria propia de cada cuenta.
@@ -59,6 +85,7 @@ El token va en `Authorization: Bearer <token>` y dura 8 horas.
 | Grupo | Rutas |
 | --- | --- |
 | Sesión | `POST /auth/login`, `GET` y `PATCH /auth/yo`, `PUT` y `DELETE /auth/yo/foto`, `POST /auth/yo/clave`, `POST /auth/recuperar` y `POST /auth/recuperar/confirmar` (sin sesión) |
+| Gestores | `GET /usuarios`, `POST /usuarios`, `POST /usuarios/:id/invitacion` (superadministrador); `POST /auth/invitacion` y `POST /auth/invitacion/aceptar` (sin sesión) |
 | Cargas | `POST /cargas` (multipart: `archivo`, `conjunto`, `modo`), `GET /cargas`, `GET /cargas/:id`, `GET /cargas/diferencia`, `POST /cargas/:id/usar` |
 | Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` |
 | Modelo | `GET` y `PUT /modelo/parametros`, `GET /resultados`, `GET /resultados.csv`, `GET /indicadores` |
@@ -188,6 +215,8 @@ Secretos solo por variables de entorno (`.env`, nunca en el repo). `.env.example
 
 - `SECRETO_SESION`: firma de los tokens. Sin él se genera uno al arrancar y las sesiones se pierden al reiniciar.
 - `CLAVE_DEMO`: clave de los usuarios de prueba.
+- `SUPERADMIN_CORREO` y `SUPERADMIN_CLAVE`: la cuenta del superadministrador. `URL_WEB`: dirección de la web para los
+  enlaces de invitación (por defecto `http://localhost:5173`).
 - `ALMACEN` y `DATABASE_URL`: dónde se guardan los datos.
 - `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`; `BREVO_API_KEY`, `CORREO_REMITENTE` y `CORREO_DESTINO`: avisos reales
   (opcionales; sin ellos esos canales quedan simulados).

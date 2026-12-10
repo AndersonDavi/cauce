@@ -4,7 +4,11 @@ import type { TipoAmenaza } from "./dominio.js";
 import type { NivelRiesgo } from "./modelo.js";
 import type { Medida } from "./plan.js";
 
-export type Rol = "publico" | "planeacion" | "campo" | "admin_datos";
+/** El superadministrador entra a todo lo que pide sesión y es el único que crea las cuentas de los gestores. */
+export type Rol = "publico" | "planeacion" | "campo" | "admin_datos" | "superadmin";
+
+/** Roles que el superadministrador puede dar a un gestor. Otro superadministrador no se crea desde la app. */
+export type RolGestor = "planeacion" | "campo" | "admin_datos";
 
 export interface Usuario {
   id_usuario: string;
@@ -43,6 +47,39 @@ export interface ConfirmacionRecuperacion {
 export interface Sesion {
   token: string;
   usuario: Usuario;
+}
+
+/** Datos con los que el superadministrador crea la cuenta de un gestor. La clave la elige el propio gestor. */
+export interface NuevoGestor {
+  nombre: string;
+  /** A este correo llega el enlace para elegir la clave; después sirve para ingresar. */
+  correo: string;
+  rol: RolGestor;
+}
+
+/** Una cuenta como la ve el superadministrador. */
+export interface Gestor extends Usuario {
+  /** `invitado`: tiene el enlace pero aún no elige su clave y no puede ingresar. `activo`: ya ingresa. */
+  estado: "invitado" | "activo";
+  /** Hasta cuándo sirve el enlace enviado (ISO 8601). null si la cuenta ya está activa. */
+  invitacion_vence: string | null;
+}
+
+/** Lo que muestra la página del enlace antes de pedir la clave. */
+export interface Invitacion {
+  nombre: string;
+  correo: string;
+  rol: RolGestor;
+  vence: string;
+}
+
+/**
+ * El gestor elige su clave con el token del enlace del correo (`<web>/#/invitacion/<token>`). El token vence a las
+ * 48 horas y sirve una sola vez. La clave sigue las reglas de `CambioClave`.
+ */
+export interface AceptacionInvitacion {
+  token: string;
+  nueva: string;
 }
 
 /** Vista pública: solo agregados por zona, sin inmuebles ni hogares. */
@@ -167,6 +204,6 @@ export interface Visita {
 export interface EntradaAuditoria {
   fecha: string;
   usuario: string;
-  accion: "carga" | "uso_carga" | "cambio_pesos" | "plan_guardado" | "plan_aprobado" | "notificacion" | "visita";
+  accion: "carga" | "uso_carga" | "cambio_pesos" | "plan_guardado" | "plan_aprobado" | "notificacion" | "visita" | "cuenta";
   detalle: string;
 }

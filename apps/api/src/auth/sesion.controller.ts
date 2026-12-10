@@ -2,9 +2,10 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Ip, Patch, Post, Put, 
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { z } from "zod";
-import type { Sesion, Usuario } from "@cauce/contrato";
+import type { Invitacion, Sesion, Usuario } from "@cauce/contrato";
 import { ErrorApi } from "../common/errores.filter.js";
 import { CONFIG, type Config } from "../config.js";
+import { GestoresService } from "./gestores.service.js";
 import { Limitador } from "./limitador.js";
 import { UsuarioActual } from "./sesion.guard.js";
 import { SesionService } from "./sesion.service.js";
@@ -24,6 +25,12 @@ const REGLA_CLAVE = "La clave nueva debe tener al menos 8 caracteres, con letras
 const Correo = z.object({ correo: z.string().trim().max(120).email() });
 const Confirmacion = z.object({ correo: z.string().trim().max(120).email(), codigo: z.string().trim().regex(/^\d{6}$/), nueva: ClaveNueva });
 
+/** El token del enlace de invitación: 32 bytes en base64url. */
+const Token = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+const ConsultaInvitacion = z.object({ token: Token });
+const Aceptacion = z.object({ token: Token, nueva: ClaveNueva });
+const ENLACE_INCOMPLETO = "El enlace está incompleto: ábrelo de nuevo desde el correo";
+
 const MINUTO = 60_000;
 const DIEZ_MINUTOS = 10 * MINUTO;
 const DEMASIADOS = "Demasiados intentos desde esta conexión: espera un momento y vuelve a intentar";
@@ -38,14 +45,17 @@ export class SesionController {
   private readonly ingresos: Limitador;
   private readonly pedidosDeCodigo: Limitador;
   private readonly confirmaciones: Limitador;
+  private readonly invitaciones: Limitador;
 
   constructor(
     @Inject(SesionService) private readonly sesion: SesionService,
+    @Inject(GestoresService) private readonly gestores: GestoresService,
     @Inject(CONFIG) config: Config,
   ) {
     this.ingresos = new Limitador(config.limiteIngresos, MINUTO);
     this.pedidosDeCodigo = new Limitador(config.limiteRecuperacion, DIEZ_MINUTOS);
     this.confirmaciones = new Limitador(config.limiteRecuperacion * 4, DIEZ_MINUTOS);
+    this.invitaciones = new Limitador(config.limiteRecuperacion * 4, DIEZ_MINUTOS);
   }
 
   @Post("login")
@@ -131,5 +141,27 @@ export class SesionController {
     const datos = Confirmacion.safeParse(cuerpo);
     if (!datos.success) throw new ErrorApi(400, `Faltan el correo y el código de 6 dígitos, o la clave no cumple: ${REGLA_CLAVE.toLowerCase()}`);
     return this.sesion.confirmarRecuperacion(datos.data.correo, datos.data.codigo, datos.data.nueva);
+  }
+
+  @Post("invitacion")
+  @HttpCode(200)
+  @ApiOperation({ summary: "De quién es la invitación de un enlace (nombre, correo, rol y vencimiento), para mostrarlo antes de pedir la clave" })
+  @ApiBody({ schema: { type: "object", required: ["token"], properties: { token: { type: "string" } } } })
+  invitacion(@Body() cuerpo: unknown, @Ip() ip: string): Invitacion {
+    if (!this.invitaciones.permitir(ip)) throw new ErrorApi(429, DEMASIADOS);
+    const datos = ConsultaInvitacion.safeParse(cuerpo);
+    if (!datos.success) throw new ErrorApi(400, ENLACE_INCOMPLETO);
+    return this.gestores.consultar(datos.data.token);
+  }
+
+  @Post("invitacion/aceptar")
+  @HttpCode(200)
+  @ApiOperation({ summary: "El gestor invitado elige su clave con el token del enlace (48 horas, un solo uso) y queda con la sesión abierta" })
+  @ApiBody({ schema: { type: "object", required: ["token", "nueva"], properties: { token: { type: "string" }, nueva: { type: "string", minLength: 8 } } } })
+  aceptarInvitacion(@Body() cuerpo: unknown, @Ip() ip: string): Promise<Sesion> {
+    if (!this.invitaciones.permitir(ip)) throw new ErrorApi(429, DEMASIADOS);
+    const datos = Aceptacion.safeParse(cuerpo);
+    if (!datos.success) throw new ErrorApi(400, ConsultaInvitacion.safeParse(cuerpo).success ? REGLA_CLAVE : ENLACE_INCOMPLETO);
+    return this.gestores.aceptar(datos.data.token, datos.data.nueva);
   }
 }

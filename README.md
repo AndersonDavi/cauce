@@ -174,8 +174,10 @@ Ningún `.env` se sube al repo: copia el `.env.example` que corresponda y pon tu
 | `QVAC_MODELO` | vacío | Id del modelo, como lo lista `/v1/models` |
 | `SECRETO_SESION` | vacío | Cadena larga al azar para firmar los tokens. Vacío = uno nuevo en cada arranque (las sesiones se pierden al reiniciar) |
 | `CLAVE_DEMO` | `cauce-demo` | Clave de las cuentas de demostración |
+| `SUPERADMIN_CORREO` · `SUPERADMIN_CLAVE` | vacío | Superadministrador: la cuenta que crea las de los gestores. Van las dos o ninguna; sin ellas solo hay uno de prueba en desarrollo |
+| `URL_WEB` | `http://localhost:5173` (Docker: `http://127.0.0.1:8080`) | Dirección de la web, para los enlaces de invitación que van por correo |
 | `TELEGRAM_BOT_TOKEN` · `TELEGRAM_CHAT_ID` | vacío | Avisos a toda la zona por un grupo de Telegram. Sin ellos, el canal queda simulado |
-| `BREVO_API_KEY` · `CORREO_REMITENTE` | vacío | Correo por Brevo: códigos para recuperar la clave y avisos por correo |
+| `BREVO_API_KEY` · `CORREO_REMITENTE` | vacío | Correo por Brevo: códigos para recuperar la clave, enlaces de invitación y avisos por correo |
 | `CORREO_DESTINO` | vacío | Buzón de prueba que recibe los avisos a la zona |
 | `LIMITE_INGRESOS_POR_MINUTO` · `LIMITE_RECUPERACION` | `10` · `5` | Intentos por dirección IP: ingresos por minuto y pedidos de código cada 10 minutos |
 
