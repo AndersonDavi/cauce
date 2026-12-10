@@ -10,18 +10,20 @@ import { bloqueMatematico, conMatematicas, Latex, prepararMatematicas } from "./
 import { BarraPesos, EscalaCortes } from "./graficas-chat";
 import { EntradaMensaje, PensandoIA, TextoEnVivo, useSeguirFinal } from "./animaciones-chat";
 
-/** Panel "IA local · QVAC": qué modelo responde y qué tan rápido (quien usa el chat arma las filas). */
+/** Panel "IA · QVAC": qué modelo responde, dónde corre y qué tan rápido (quien usa el chat arma las filas). */
 export interface InfoIA {
   cargando: boolean;
+  /** «IA local · QVAC» o «IA por API · QVAC», según dónde corra el servidor. */
+  titulo?: string;
   filas: { etiqueta: string; valor: string }[];
   nota: string;
 }
 
 function TarjetaIA({ info, onCerrar }: { info: InfoIA; onCerrar: () => void }) {
   return (
-    <section className="ui-ia-estado ui-aparecer" aria-label="IA local · QVAC">
+    <section className="ui-ia-estado ui-aparecer" aria-label={info.titulo ?? "IA · QVAC"}>
       <div className="ui-ia-estado__cab">
-        <strong>IA local · QVAC</strong>
+        <strong>{info.titulo ?? "IA · QVAC"}</strong>
         <BotonCerrar onClick={onCerrar} etiqueta="Cerrar el estado de la IA" />
       </div>
       {info.cargando ? (
@@ -57,13 +59,15 @@ export interface MensajeChat {
   ms?: number;
 }
 
-/** Un tiempo de respuesta legible: «850 ms», «12,35 s» o «1 min 04,2 s». */
-export function duracion(ms: number): string {
+/** Un tiempo legible: «850 ms», «12,35 s», «1 min 12 s» o «1 h 05 min». */
+export function duracion(ms: number, decimales = 2): string {
   if (ms < 1000) return `${Math.round(ms)} ms`;
   const s = ms / 1000;
-  if (s < 60) return `${s.toFixed(2).replace(".", ",")} s`;
-  const min = Math.floor(s / 60);
-  return `${min} min ${(s - min * 60).toFixed(1).replace(".", ",").padStart(4, "0")} s`;
+  if (s < 60) return `${s.toFixed(decimales).replace(".", ",")} s`;
+  const total = Math.round(s);
+  if (total < 3600) return `${Math.floor(total / 60)} min ${String(total % 60).padStart(2, "0")} s`;
+  const min = Math.round(total / 60);
+  return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`;
 }
 
 /** Cronómetro en vivo mientras Tino piensa: se refresca cada décima. */
@@ -75,7 +79,7 @@ function Cronometro({ desde }: { desde: number }) {
   }, []);
   const ms = Math.max(0, ahora - desde);
   const s = ms / 1000;
-  const texto = s < 60 ? `${s.toFixed(1).replace(".", ",")} s` : duracion(ms).replace(/,\d+ s$/, " s");
+  const texto = duracion(Math.max(ms, 1000), 1);
   return (
     <span className="ui-chat__cronometro" aria-hidden>
       {texto}

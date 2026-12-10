@@ -2,7 +2,7 @@
 // cargas) y abre las acciones dentro de la app. Solo para funcionarios.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BotonAsistente, numero, PanelAsistente, type InfoIA, type MensajeChat } from "../ui";
+import { BotonAsistente, duracion, numero, PanelAsistente, type InfoIA, type MensajeChat } from "../ui";
 import { accionesDeTexto, estadoIA, preguntar, sugerenciasSiguientes, ultimaMedida } from "../api/asistente";
 import type { EstadoIA } from "@cauce/contrato";
 import { MODO } from "../api/cliente";
@@ -175,16 +175,24 @@ export function Asistente() {
   );
 }
 
-const segundos = (ms: number) => `${(ms / 1000).toLocaleString("es-CO", { maximumFractionDigits: 1 })} s`;
+const segundos = (ms: number) => duracion(ms, 1);
+
+/** Dónde corre QVAC, dicho para quien mira la demo. */
+const DONDE: Record<NonNullable<EstadoIA["ubicacion"]>, string> = {
+  local: "Local: en este mismo equipo",
+  red: "Local: en un equipo de la red",
+  remoto: "Por API: servidor remoto",
+};
 
 /** Filas del panel "IA local · QVAC" con lo que diga la API y lo que midió el navegador. */
 function armarInfoIA(e: EstadoIA | null): InfoIA {
   const nota = "Las cifras salen del motor de Cauce; la IA solo redacta. Ningún dato de un hogar viaja al modelo.";
-  if (MODO !== "real") return { cargando: false, nota, filas: [{ etiqueta: "Modelo", valor: "Sin modelo: datos de ejemplo con respuestas de plantilla" }] };
+  if (MODO !== "real") return { cargando: false, titulo: "IA · QVAC", nota, filas: [{ etiqueta: "Modelo", valor: "Sin modelo: datos de ejemplo con respuestas de plantilla" }] };
   // Solo lo que se sabe: sin GET /ia/estado (issue #41) no hay modelo ni velocidad, y esas filas no se muestran.
   const filas: InfoIA["filas"] = [];
   if (e) filas.push({ etiqueta: "Modelo", valor: e.modelo });
   filas.push({ etiqueta: "Servidor", valor: e?.servidor ?? "QVAC (servidor de inferencia, sin nubes de pago)" });
+  if (e?.ubicacion) filas.push({ etiqueta: "Dónde corre", valor: DONDE[e.ubicacion] });
   if (e) filas.push({ etiqueta: "Estado", valor: e.disponible ? "Respondiendo" : "No responde: se usan plantillas" });
   if (e?.ultima) {
     const u = e.ultima;
@@ -196,5 +204,6 @@ function armarInfoIA(e: EstadoIA | null): InfoIA {
     etiqueta: "Medido en este navegador",
     valor: m ? `${segundos(m.ms)} la última respuesta completa${m.fuente === "plantilla" ? " (plantilla)" : ""}` : "Todavía no hay preguntas en esta sesión",
   });
-  return { cargando: false, nota, filas };
+  const titulo = e?.ubicacion === "remoto" ? "IA por API · QVAC" : e?.ubicacion ? "IA local · QVAC" : "IA · QVAC";
+  return { cargando: false, titulo, nota, filas };
 }

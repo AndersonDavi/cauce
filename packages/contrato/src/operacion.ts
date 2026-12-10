@@ -232,6 +232,11 @@ export interface RespuestaAsistente {
 export interface EstadoIA {
   modelo: string; // "qwen4-mtp"
   servidor: string; // "QVAC (llama.cpp)"
+  /**
+   * Dónde corre el servidor de QVAC, según su dirección: en el mismo equipo de la API, en la red local o remoto (por
+   * API, como el que presta la organización del reto). null sin servidor configurado.
+   */
+  ubicacion: "local" | "red" | "remoto" | null;
   disponible: boolean;
   ultima: {
     fecha: string;
