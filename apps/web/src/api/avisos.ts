@@ -63,7 +63,8 @@ export async function avisosLocales(): Promise<boolean> {
 // ---------- Mock ----------
 
 const CLAVE = "cauce.avisos";
-const CANALES_ALERTA_MOCK: CanalNotificacion[] = ["sms", "whatsapp"];
+/** Como en el servidor: cada alerta deja solo el borrador de WhatsApp. */
+const CANALES_ALERTA_MOCK: CanalNotificacion[] = ["whatsapp"];
 
 interface BandejaMock {
   /** Notificaciones vigentes (borradores y ya aprobadas). */
@@ -210,7 +211,7 @@ export async function crearBorrador(ctx: ContextoAvisos, borrador: BorradorAviso
 
 /**
  * Aprueba un aviso (todas sus notificaciones). Puede llevar el texto corregido. En real el servidor decide el resultado
- * (enviada por Telegram o correo, simulada por SMS, WhatsApp o llamada); en mock todo queda como simulada.
+ * (por WhatsApp: enviada si es a toda la zona, simulada si es a hogares); en mock todo queda como simulada.
  */
 export async function aprobarAviso(ctx: ContextoAvisos, ids: string[], mensaje: string): Promise<Notificacion[]> {
   if (await usarApi()) return Promise.all(ids.map((id) => llamar<Notificacion>("POST", `/notificaciones/${encodeURIComponent(id)}/aprobar`, { id, mensaje })));

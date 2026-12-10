@@ -32,7 +32,7 @@ import { avisosLocales, conEnvioSinRevision, contextoDeZona, type BorradorAviso 
 import { useAvisos } from "../estado/avisos";
 import { useCauce } from "../estado/cauce";
 import { desglosePorCanal, destinatariosHogares, type EstadoAviso, type GrupoAviso } from "../avisos/grupos";
-import { CANALES_HOGAR, ETIQUETA_CANAL, mensajePara, TODOS_LOS_CANALES, type ContextoAviso } from "../avisos/plantillas";
+import { ETIQUETA_CANAL, mensajePara, type ContextoAviso } from "../avisos/plantillas";
 import "./avisos.css";
 
 type Pestana = "por_aprobar" | "enviados";
@@ -58,6 +58,9 @@ const ESTADO: Record<EstadoAviso, { texto: string; color: string; ayuda: string 
  *  Meta) sale de verdad solo en el aviso a toda la zona: a los hogares sigue simulado, sus teléfonos vienen enmascarados. */
 const CANALES_REALES: CanalNotificacion[] = ["telegram", "correo"];
 const esReal = (g: GrupoAviso, c: CanalNotificacion) => CANALES_REALES.includes(c) || (c === "whatsapp" && g.tipo === "alerta_zona");
+
+/** Los avisos se mandan solo por WhatsApp, el canal que prefiere más de la mitad de los hogares (como en el servidor). */
+const CANALES_AVISO: CanalNotificacion[] = ["whatsapp"];
 
 const listaDeCanales = (canales: CanalNotificacion[]) => new Intl.ListFormat("es", { style: "long", type: "conjunction" }).format(canales.map((c) => ETIQUETA_CANAL[c]));
 
@@ -345,7 +348,7 @@ function FormularioAviso({ datos, zonas, onCrear, onCancelar }: {
 }) {
   const [tipo, setTipo] = useState<BorradorAviso["tipo"]>("alerta_zona");
   const [idZona, setIdZona] = useState("");
-  const [canales, setCanales] = useState<CanalNotificacion[]>(["sms", "whatsapp"]);
+  const [canales, setCanales] = useState<CanalNotificacion[]>(CANALES_AVISO);
   const [mensaje, setMensaje] = useState("");
   const [editado, setEditado] = useState(false);
   // Tras el primer intento de crear, los errores se recalculan en vivo: desaparecen en cuanto el campo queda bien.
@@ -354,7 +357,7 @@ function FormularioAviso({ datos, zonas, onCrear, onCancelar }: {
   const [fallo, setFallo] = useState<string | undefined>();
   const formulario = useRef<HTMLFormElement>(null);
 
-  const permitidos = tipo === "hogar" ? CANALES_HOGAR : TODOS_LOS_CANALES;
+  const permitidos = CANALES_AVISO;
   const elegidos = canales.filter((c) => permitidos.includes(c));
   const zona = zonas.find((z) => z.id_zona === idZona);
   const ctx = useMemo(() => (idZona ? contextoDeZona(datos, idZona, tipo === "hogar" ? "hogar" : "zona") : null), [datos, idZona, tipo]);
@@ -436,7 +439,7 @@ function FormularioAviso({ datos, zonas, onCrear, onCancelar }: {
       />
 
       <CampoCasillas<CanalNotificacion>
-        etiqueta={tipo === "hogar" ? "Canales (cada hogar por el que prefiere)" : "Canales"}
+        etiqueta={tipo === "hogar" ? "Canal (hogares que prefieren WhatsApp)" : "Canal"}
         obligatorio
         opciones={permitidos.map((c) => ({ valor: c, etiqueta: ETIQUETA_CANAL[c] }))}
         valor={elegidos}

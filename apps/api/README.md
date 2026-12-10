@@ -177,9 +177,10 @@ test/                    tests con Vitest y supertest (test/ayudas.ts arma una A
 
 - `GET /alertas` reproduce la lluvia horaria del sample y deja una alerta por zona cuya estación pasó su umbral, con
   la lectura más alta. Con el sample son 10 zonas. La vista pública marca esas zonas con `alerta_activa`.
-- Los avisos son semiautomáticos: cada alerta deja borradores (SMS y WhatsApp, y Telegram y correo si están
-  configurados) con el texto de la plantilla, y nada sale hasta que planeación lo aprueba. Al aprobar se puede corregir
-  el texto; queda quién y cuándo. Un borrador descartado sale de la bandeja pero no se borra.
+- Los avisos son semiautomáticos: cada alerta deja un borrador por WhatsApp, el canal que prefiere más de la mitad de
+  los hogares, con el texto largo de la plantilla (estación, lluvia medida y umbral), y nada sale hasta que planeación
+  lo aprueba. Al aprobar se puede corregir el texto; queda quién y cuándo. Un borrador descartado sale de la bandeja
+  pero no se borra.
 - Un aviso a hogares lo crea planeación para una zona y un canal; el servidor elige los hogares que aceptaron avisos
   (`acepta_notificaciones`) y prefieren ese canal. El navegador nunca recibe la lista de hogares.
 - Envío: Telegram, WhatsApp (Cloud API de Meta) y correo (Brevo) salen de verdad si están configurados, y solo los

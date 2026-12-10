@@ -27,7 +27,7 @@ describe("simulacro y envío sin revisión a los 10 minutos", () => {
     expect((await prueba.publico().get("/api/v1/alertas").expect(200)).body[0]).toEqual(a);
 
     const borradores = delSimulacro(await bandeja(), a);
-    expect(borradores.map((n) => n.canal).sort()).toEqual(["sms", "whatsapp"]);
+    expect(borradores.map((n) => n.canal)).toEqual(["whatsapp"]);
     for (const n of borradores) {
       expect(n.estado).toBe("borrador");
       const sale = Date.parse(n.sale_solo!);
@@ -36,13 +36,12 @@ describe("simulacro y envío sin revisión a los 10 minutos", () => {
     }
   });
 
-  it("si una persona aprueba o descarta un borrador, los otros de la misma alerta ya no salen solos", async () => {
+  it("si una persona aprueba el borrador antes del plazo, sale a su nombre y no «sin revisión»", async () => {
     const a: AlertaLluvia = (await planeacion().post("/api/v1/alertas/simular").send({ id_zona: "ZI-04" }).expect(201)).body;
     const [uno] = delSimulacro(await bandeja(), a);
-    await planeacion().post(`/api/v1/notificaciones/${uno!.id_notificacion}/aprobar`).send({}).expect(200);
-    const resto = delSimulacro(await bandeja(), a).filter((n) => n.id_notificacion !== uno!.id_notificacion);
-    expect(resto.length).toBeGreaterThan(0);
-    expect(resto.every((n) => n.estado === "borrador" && n.sale_solo === null)).toBe(true);
+    const r: Notificacion = (await planeacion().post(`/api/v1/notificaciones/${uno!.id_notificacion}/aprobar`).send({}).expect(200)).body;
+    expect(r).toMatchObject({ estado: "simulada", aprobada_por: "Planeación (demo)" });
+    expect(r.sin_revision).toBeFalsy();
   });
 
   it("solo planeación simula; una zona que no existe da 404", async () => {
@@ -67,14 +66,14 @@ describe("cuando vence el plazo", () => {
   it("los avisos a la zona salen solos, marcados «sin revisión» y en la auditoría", async () => {
     const a: AlertaLluvia = (await planeacion().post("/api/v1/alertas/simular").send({ id_zona: "ZI-01" }).expect(201)).body;
     enviados = delSimulacro(await bandeja(), a);
-    expect(enviados).toHaveLength(2);
+    expect(enviados).toHaveLength(1);
     for (const n of enviados) {
-      // Sin Telegram ni correo configurados, SMS y WhatsApp quedan simulados.
+      // Sin WhatsApp configurado, el aviso queda simulado.
       expect(n).toMatchObject({ estado: "simulada", sin_revision: true, aprobada_por: SIN_REVISION, tipo: "alerta_zona" });
       expect(n.fecha_aprobacion).toBeTruthy();
     }
     const auditoria: EntradaAuditoria[] = (await planeacion().get("/api/v1/auditoria").expect(200)).body;
-    expect(auditoria.filter((e) => e.detalle.includes("salió sin revisión"))).toHaveLength(2);
+    expect(auditoria.filter((e) => e.detalle.includes("salió sin revisión"))).toHaveLength(1);
     expect(auditoria.some((e) => e.detalle.startsWith("simulacro de lluvia en ZI-01"))).toBe(true);
   });
 
@@ -87,7 +86,8 @@ describe("cuando vence el plazo", () => {
     expect(lista.find((n) => n.id_notificacion === original.id_notificacion)?.aclarado_por).toBe(aclaracion.id_notificacion);
     // Una sola aclaración por aviso; con texto propio también se puede.
     await planeacion().post(`/api/v1/notificaciones/${original.id_notificacion}/aclarar`).send({}).expect(409);
-    const otro = enviados.find((n) => n.canal === "sms")!;
+    const b: AlertaLluvia = (await planeacion().post("/api/v1/alertas/simular").send({ id_zona: "ZI-04" }).expect(201)).body;
+    const otro = delSimulacro(await bandeja(), b)[0]!;
     const propia: Notificacion = (await planeacion().post(`/api/v1/notificaciones/${otro.id_notificacion}/aclarar`).send({ mensaje: "Falsa alarma en San Isidro." }).expect(200)).body;
     expect(propia.mensaje).toBe("Falsa alarma en San Isidro.");
   });
@@ -111,7 +111,7 @@ describe("apagado (ENVIO_SIN_REVISION_MIN=no)", () => {
     const a: AlertaLluvia = (await prueba.como("planeacion").post("/api/v1/alertas/simular").send({ id_zona: "ZI-01" }).expect(201)).body;
     const lista: Notificacion[] = (await prueba.como("planeacion").get("/api/v1/notificaciones").expect(200)).body;
     const suyos = delSimulacro(lista, a);
-    expect(suyos).toHaveLength(2);
+    expect(suyos).toHaveLength(1);
     expect(suyos.every((n) => n.estado === "borrador" && n.sale_solo === null)).toBe(true);
   });
 });
