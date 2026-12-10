@@ -5,7 +5,7 @@ import { PARAMETROS_POR_DEFECTO, type ConjuntoDatos, type Inmueble, type NivelRi
 import { calcularIndicadores, EFECTOS_POR_DEFECTO, generarPlan, PARAMETROS_PLAN_POR_DEFECTO, reponderar, type ResultadoPlan } from "@cauce/motor";
 import { cargarPerfil } from "../api/perfil";
 import { cargarPublico, type DatosPublicos } from "../api/publico";
-import { cargarDatos, hogaresVigentesMock, MODO, puntuarMock, usarHogaresMock, vigilarSesion, type DatosApp, type VersionCarga } from "../api/cliente";
+import { activarCarga, cargarDatos, hogaresVigentesMock, MODO, puntuarMock, usarHogaresMock, vigilarSesion, type DatosApp, type VersionCarga } from "../api/cliente";
 
 export interface Filtros {
   localidad: string;
@@ -38,7 +38,9 @@ interface EstadoCauce {
   vigentes: Record<ConjuntoDatos, string>;
   agregarVersion: (v: VersionCarga) => void;
   /** Pasa a trabajar con otra versión: el mapa, la lista y el plan se recalculan con ella. */
-  usarVersion: (v: VersionCarga) => void;
+  usarVersion: (v: VersionCarga) => Promise<void>;
+  /** Con la API, una carga lista queda en uso apenas se sube: se toma como vigente y se recargan los datos. */
+  tomarSubida: (v: VersionCarga) => void;
   /** Solo mock: quita del historial una versión que no está vigente (en real las versiones son el rastro de auditoría). */
   descartarVersion: (v: VersionCarga) => void;
   parametros: ParametrosModelo;
@@ -210,15 +212,23 @@ export function CauceProvider({ children }: { children: ReactNode }) {
   const mismaVersion = (a: VersionCarga, b: VersionCarga) => a.conjunto === b.conjunto && a.carga.id_carga === b.carga.id_carga;
   const agregarVersion = useCallback((v: VersionCarga) => setHistorial((h) => [v, ...h.filter((o) => !mismaVersion(o, v))]), []);
   const descartarVersion = useCallback((v: VersionCarga) => setHistorial((h) => h.filter((o) => !mismaVersion(o, v))), []);
-  const usarVersion = useCallback((v: VersionCarga) => {
+  // Con la API la versión vigente la decide el servidor: se marca y se vuelven a pedir los datos.
+  const tomarSubida = useCallback((v: VersionCarga) => {
     setSeleccion(null);
     setFiltros(FILTROS_VACIOS);
     setVigentes((x) => ({ ...x, [v.conjunto]: v.carga.id_carga }));
+    cargarDatos().then(setDatos, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  }, []);
+  const usarVersion = useCallback(async (v: VersionCarga) => {
     if (v.datos === null) {
-      // En real la versión vigente la decide el servidor: se vuelven a pedir los datos.
-      cargarDatos().then(setDatos, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+      // Primero la API; si no puede, la versión vigente no cambia (ni la etiqueta ni los datos).
+      await activarCarga(v.carga.id_carga);
+      tomarSubida(v);
       return;
     }
+    setSeleccion(null);
+    setFiltros(FILTROS_VACIOS);
+    setVigentes((x) => ({ ...x, [v.conjunto]: v.carga.id_carga }));
     // Mock: el navegador hace de servidor y vuelve a puntuar con los datos de la versión.
     setDatos((d) => {
       if (!d) return d;
@@ -243,7 +253,7 @@ export function CauceProvider({ children }: { children: ReactNode }) {
           return { ...d, costos: v.datos! };
       }
     });
-  }, []);
+  }, [tomarSubida]);
 
   useEffect(() => {
     document.documentElement.dataset.tema = tema;
@@ -285,6 +295,7 @@ export function CauceProvider({ children }: { children: ReactNode }) {
     historial,
     vigentes,
     agregarVersion,
+    tomarSubida,
     usarVersion,
     descartarVersion,
     parametros,

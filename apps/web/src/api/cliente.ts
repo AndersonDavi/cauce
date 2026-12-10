@@ -197,6 +197,20 @@ export function registrosDe(v: VersionCarga): number {
 }
 
 /**
+ * Vuelve a una versión anterior de un conjunto (POST /cargas/:id/usar, issue #54). Mientras la API no tenga la ruta
+ * (404) se dice claro, en vez de cambiar solo la etiqueta de la versión.
+ */
+export async function activarCarga(id_carga: string): Promise<void> {
+  const token = localStorage.getItem("cauce.token");
+  const r = await fetch(`${PREFIJO_API}/cargas/${encodeURIComponent(id_carga)}/usar`, { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (r.status === 404) throw new Error("Volver a una versión anterior todavía no está disponible con la API: la vigente es siempre la última que se subió.");
+  if (!r.ok) {
+    const cuerpo = (await r.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(cuerpo?.error ?? `${r.status} al usar ${id_carga}`);
+  }
+}
+
+/**
  * Sube un archivo de un conjunto. En real va a POST /cargas (con `conjunto` y `modo`) y el servidor limpia y puntúa.
  * En mock la limpieza corre en el navegador con el mismo código que generó los datos de ejemplo.
  */
