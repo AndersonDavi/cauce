@@ -1,9 +1,10 @@
-import { Body, Controller, HttpCode, Inject, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Inject, Post } from "@nestjs/common";
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { ChatService } from "./chat.service.js";
 import { LARGO_PREGUNTA, MAXIMO_HISTORIAL } from "./chat.tipos.js";
 import { IaService } from "./ia.service.js";
 import { CANALES } from "./ia.tipos.js";
+import { QvacCliente } from "./qvac.cliente.js";
 
 // Quién puede usarlas lo decide el contrato: redactar, planeación y campo; preguntar, todos los funcionarios.
 @ApiTags("IA")
@@ -13,7 +14,14 @@ export class IaController {
   constructor(
     @Inject(IaService) private readonly ia: IaService,
     @Inject(ChatService) private readonly asistente: ChatService,
+    @Inject(QvacCliente) private readonly qvac: QvacCliente,
   ) {}
+
+  @Get("ia/estado")
+  @ApiOperation({ summary: "Dónde corre la IA: modelo del servidor de QVAC y tokens y tiempos de la última respuesta (sin el texto ni el token)" })
+  estado() {
+    return this.qvac.estado();
+  }
 
   @Post("ia/redactar")
   @HttpCode(200)
