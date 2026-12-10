@@ -221,3 +221,71 @@ export function Marca({ tamano = 28, animada = false }: { tamano?: number; anima
     </svg>
   );
 }
+
+// ---------- Visitas de campo (motivos, estados y agendar). Aceptan tamaño para ir dentro de chips y botones. ----------
+
+type PropsIcono = { tamano?: number };
+const t = (tamano = 22) => ({ width: tamano, height: tamano });
+
+/** Construcción nueva: una casa con un «+». */
+export const IconoObraNueva = ({ tamano }: PropsIcono) => (
+  <Icono {...t(tamano)}>
+    <path d="M3.5 11 11 4.5l7.5 6.5" />
+    <path d="M5.5 9.5V20H12M9 20v-5h4" />
+    <path d="M18 14v6M15 17h6" />
+  </Icono>
+);
+/** Dato que falta: un círculo con signo de pregunta. */
+export const IconoSinDato = ({ tamano }: PropsIcono) => (
+  <Icono {...t(tamano)}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.4" />
+    <path d="M12 17h.01" />
+  </Icono>
+);
+/** Nunca visitado: un ojo tachado. */
+export const IconoSinVisita = ({ tamano }: PropsIcono) => (
+  <Icono {...t(tamano)}>
+    <path d="M10.7 5.1A9.6 9.6 0 0 1 12 5c6.5 0 9.5 7 9.5 7a14 14 0 0 1-1.8 2.8" />
+    <path d="M14.1 14.2a3 3 0 0 1-4.3-4.3" />
+    <path d="M17.4 17.4A9.6 9.6 0 0 1 12 19c-6.5 0-9.5-7-9.5-7a14 14 0 0 1 4.1-5.4" />
+    <path d="m3 3 18 18" />
+  </Icono>
+);
+/** Agendar: un calendario con un «+». */
+export const IconoAgendar = ({ tamano }: PropsIcono) => (
+  <Icono {...t(tamano)}>
+    <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+    <path d="M8 3v4M16 3v4M3.5 10h17" />
+    <path d="M12 12.8v5M9.5 15.3h5" />
+  </Icono>
+);
+/** Ya en la agenda: un calendario con una marca. */
+export const IconoAgendado = ({ tamano }: PropsIcono) => (
+  <Icono {...t(tamano)}>
+    <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+    <path d="M8 3v4M16 3v4M3.5 10h17" />
+    <path d="m9.2 15.2 2 2 3.8-3.8" />
+  </Icono>
+);
+/** Pendiente: un reloj. */
+export const IconoReloj = ({ tamano }: PropsIcono) => (
+  <Icono {...t(tamano)}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5V12l3 2" />
+  </Icono>
+);
+/** Atrasada: un triángulo de alerta. */
+export const IconoAlerta = ({ tamano }: PropsIcono) => (
+  <Icono {...t(tamano)}>
+    <path d="M10.3 4.2 2.8 17.5A2 2 0 0 0 4.5 20.5h15a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z" />
+    <path d="M12 9.5v4M12 17h.01" />
+  </Icono>
+);
+/** Hecha: una marca dentro de un círculo. */
+export const IconoHecha = ({ tamano }: PropsIcono) => (
+  <Icono {...t(tamano)}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="m8.5 12.2 2.4 2.4 4.6-4.8" />
+  </Icono>
+);

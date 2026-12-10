@@ -162,3 +162,75 @@
   font-size: var(--texto-xs);
   color: var(--apagado);
 }
+
+/* Agenda como calendario: el mes arriba y las visitas del día elegido debajo. */
+.visitas__agenda > .ui-segmentado {
+  align-self: flex-start;
+}
+.visitas__agenda-calendario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+/* Barra de la agenda: lista o calendario y, al lado, los filtros rápidos por estado. */
+.visitas__agenda-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+.visitas__agenda-barra > .ui-segmentado--lleno {
+  flex: 1 1 260px;
+}
+.visitas__cuenta {
+  margin-left: 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+/* Cada cita de la agenda lleva una franja del color de su estado a la izquierda; la atrasada, además, un tinte rojo. */
+.visitas__cita {
+  border-left: 3px solid var(--borde);
+}
+.visitas__cita--pendiente {
+  border-left-color: var(--tinta);
+}
+.visitas__cita--atrasada {
+  border-left-color: var(--senal-alerta);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--senal-alerta) 9%, transparent), transparent 50%), var(--elevada);
+}
+.visitas__cita--hecha {
+  border-left-color: #f2c94c;
+}
+.visitas__quien {
+  margin-left: auto;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--apagado);
+}
+
+/* Contenido de la tarjeta de «por visitar»: cabecera, dirección, motivos. */
+.visitas__cuerpo {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+/* Planeación: la acción (Agendar / En la agenda) en una columna propia a la derecha, centrada; así la tarjeta no gasta
+   una fila solo para el botón. En una tarjeta angosta vuelve abajo. */
+.visitas__tarjeta--lado {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--esp-3);
+}
+.visitas__tarjeta--lado > .visitas__acciones {
+  margin-top: 0;
+}
+@container pagina (max-width: 480px) {
+  .visitas__tarjeta--lado {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .visitas__tarjeta--lado > .visitas__acciones {
+    margin-top: var(--esp-2);
+  }
+}

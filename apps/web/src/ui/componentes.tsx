@@ -92,15 +92,9 @@ export function Segmentado<T extends string>({ opciones, valor, onCambio, lleno,
   useLayoutEffect(() => {
     const medir = () => {
       const activo = contenedor.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
-      if (activo) setIndicador({ width: activo.offsetWidth, transform: `translateX(${activo.offsetLeft - 3}px)`, left: 3, opacity: 1 });
-      // Si las opciones se desplazan de lado (celular), la elegida queda a la vista.
-      const c = contenedor.current;
-      if (activo && c && c.scrollWidth > c.clientWidth) {
-        const izq = activo.offsetLeft - 3;
-        const der = activo.offsetLeft + activo.offsetWidth + 3 - c.clientWidth;
-        if (c.scrollLeft > izq) c.scrollTo({ left: izq, behavior: "smooth" });
-        else if (c.scrollLeft < der) c.scrollTo({ left: der, behavior: "smooth" });
-      }
+      // Si no caben en una fila, las opciones bajan a otra (nunca hay scroll de lado): el indicador sigue a la elegida.
+      if (activo)
+        setIndicador({ width: activo.offsetWidth, height: activo.offsetHeight, transform: `translate(${activo.offsetLeft - 3}px, ${activo.offsetTop - 3}px)`, left: 3, top: 3, opacity: 1 });
     };
     medir();
     const ro = new ResizeObserver(medir);
@@ -132,6 +126,23 @@ const ALTO_MINIMO_LISTA = 120;
  * de la ventana, y hacia arriba cuando abajo no hay espacio. Escribe los estilos directo en el nodo para no
  * re-renderizar al hacer scroll.
  */
+/** ¿Se ve el campo? Dentro de la ventana y de cada contenedor con scroll o recorte que lo contiene. */
+function campoVisible(campo: HTMLElement): boolean {
+  const r = campo.getBoundingClientRect();
+  let arriba = 0;
+  let abajo = document.documentElement.clientHeight;
+  for (let p = campo.parentElement; p && p !== document.body; p = p.parentElement) {
+    const s = getComputedStyle(p);
+    if (s.overflowY === "visible" && s.overflowX === "visible") continue;
+    const c = p.getBoundingClientRect();
+    arriba = Math.max(arriba, c.top);
+    abajo = Math.min(abajo, c.bottom);
+  }
+  // Basta con que asome la mitad del campo.
+  const medio = r.top + r.height / 2;
+  return medio >= arriba && medio <= abajo;
+}
+
 function ubicarLista(campo: HTMLElement, lista: HTMLElement) {
   // Hay pantallas con tema propio: la lista, al salir a <body>, conserva el de la zona donde está el campo.
   const tema = campo.closest<HTMLElement>("[data-tema]")?.dataset.tema;
@@ -172,8 +183,10 @@ function ubicarLista(campo: HTMLElement, lista: HTMLElement) {
 export interface OpcionSelector {
   valor: string;
   etiqueta: string;
-  /** Ícono opcional a la izquierda (p. ej. la insignia de una amenaza). */
+  /** Ícono opcional a la izquierda (p. ej. la insignia de una amenaza o la foto de una persona). */
   icono?: ReactNode;
+  /** Una línea más pequeña bajo la etiqueta, solo en la lista (p. ej. cuántas visitas tiene ese día). */
+  detalle?: string;
 }
 
 /**
@@ -234,8 +247,15 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
   // reubica al hacer scroll en cualquier contenedor o al cambiar el tamaño de la ventana.
   useLayoutEffect(() => {
     if (!abierto) return;
-    const colocar = () => {
-      if (campoRef.current && cajaRef.current) ubicarLista(campoRef.current, cajaRef.current);
+    const colocar = (e?: Event) => {
+      // El scroll de la propia lista no mueve el campo.
+      if (e && cajaRef.current?.contains(e.target as Node)) return;
+      const campo = campoRef.current;
+      if (!campo || !cajaRef.current) return;
+      // Si el campo salió de la parte visible de su panel (lo tapó el scroll), la lista se cierra: si no, quedaría
+      // flotando sola encima de lo demás.
+      if (!campoVisible(campo)) return setAbierto(false);
+      ubicarLista(campo, cajaRef.current);
     };
     colocar();
     window.addEventListener("scroll", colocar, true);
@@ -383,7 +403,10 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
                 onClick={() => elegir(i)}
               >
                 {o.icono}
-                <span className="ui-lista__texto">{o.etiqueta}</span>
+                <span className="ui-lista__texto">
+                  {o.etiqueta}
+                  {o.detalle && <span className="ui-lista__detalle">{o.detalle}</span>}
+                </span>
                 {o.valor === valor && (
                   <svg className="ui-lista__marca" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                     <path d="M5 12.5 10 17 19 7" />
@@ -550,7 +573,15 @@ export function NumeroAnimado({ valor, formato = String }: { valor: number; form
 
 // ---------- Chip de color genérico (medidas, amenazas) ----------
 
-export function Chip({ color, children }: { color: string; children: ReactNode }) {
+/** Etiqueta corta con un punto de color, o con un ícono (`icono`): entonces el ícono y un fondo suave toman ese color. */
+export function Chip({ color, icono, children }: { color: string; icono?: ReactNode; children: ReactNode }) {
+  if (icono)
+    return (
+      <span className="ui-chip ui-chip--icono" style={{ "--chip": color } as CSSProperties}>
+        <span className="ui-chip__icono">{icono}</span>
+        {children}
+      </span>
+    );
   return (
     <span className="ui-chip">
       <Punto color={color} />

@@ -1,7 +1,7 @@
 // Avatar (foto o iniciales) y menú de usuario de la barra superior.
 
-import { useEffect, useRef, useState, type ReactNode, useId } from "react";
-import { Boton, Esqueleto } from "./componentes";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Boton, Esqueleto, Selector } from "./componentes";
 import { IconoSalir } from "./iconos";
 
 /** "María Pérez" → "MP". Solo cuentan las palabras que empiezan con letra: "Planeación (demo)" → "P". */
@@ -151,10 +151,11 @@ export interface Persona {
 }
 
 /**
- * Elegir una persona de una lista: tarjetas con la foto (o las iniciales), el nombre y un detalle. Se maneja como un
- * grupo de opciones (flechas, Tab y Espacio). Con `error`, borde rojo y el mensaje abajo, como los demás campos.
+ * Elegir una persona: un desplegable (el mismo `Selector` de los filtros) cuyo campo muestra la foto (o las iniciales)
+ * y el nombre de la elegida; al tocarlo se abre la lista con cada persona y su detalle. Sin elegir, dice «Elige…».
+ * Con `error`, borde rojo y el mensaje abajo, como los demás campos. `id` va en el contenedor, para llevar el foco.
  */
-export function ElegirPersona({ etiqueta, personas, valor, onCambio, obligatorio, error, vacio = "No hay personas para elegir.", id }: {
+export function ElegirPersona({ etiqueta, personas, valor, onCambio, obligatorio, error, vacio = "No hay personas para elegir.", id, sinElegir = "Elige a alguien" }: {
   etiqueta: string;
   personas: Persona[];
   valor: string;
@@ -163,31 +164,31 @@ export function ElegirPersona({ etiqueta, personas, valor, onCambio, obligatorio
   error?: string;
   vacio?: string;
   id?: string;
+  /** Lo que dice el campo mientras no hay nadie elegido. */
+  sinElegir?: string;
 }) {
-  const nombre = useId();
-  return (
-    <fieldset id={id} className={error ? "ui-personas ui-personas--error" : "ui-personas"} aria-invalid={!!error}>
-      <legend className="ui-campo__etiqueta">
-        {etiqueta}
-        {obligatorio && <span className="ui-campo__obligatorio"> *</span>}
-      </legend>
-      {personas.length === 0 ? (
+  if (personas.length === 0)
+    return (
+      <div id={id} className="ui-campo">
+        <span className="ui-campo__etiqueta">
+          {etiqueta}
+          {obligatorio && <span className="ui-campo__obligatorio"> *</span>}
+        </span>
         <p className="ui-personas__vacio">{vacio}</p>
-      ) : (
-        <div className="ui-personas__lista">
-          {personas.map((p) => (
-            <label key={p.id} className={p.id === valor ? "ui-persona ui-persona--elegida" : "ui-persona"}>
-              <input type="radio" name={nombre} value={p.id} checked={p.id === valor} onChange={() => onCambio(p.id)} />
-              <Avatar nombre={p.nombre} foto={p.foto} tamano={36} />
-              <span className="ui-persona__texto">
-                <strong>{p.nombre}</strong>
-                {p.detalle && <span>{p.detalle}</span>}
-              </span>
-            </label>
-          ))}
-        </div>
-      )}
-      {error && <span className="ui-campo__error">{error}</span>}
-    </fieldset>
+      </div>
+    );
+  return (
+    <div id={id}>
+      <Selector
+        etiqueta={etiqueta}
+        obligatorio={obligatorio}
+        error={error}
+        valor={valor}
+        onCambio={onCambio}
+        // Mientras nadie esté elegido, el campo lo dice; ya con alguien, la lista solo trae personas.
+        todas={valor ? null : sinElegir}
+        opciones={personas.map((p) => ({ valor: p.id, etiqueta: p.nombre, detalle: p.detalle, icono: <Avatar nombre={p.nombre} foto={p.foto} tamano={22} /> }))}
+      />
+    </div>
   );
 }

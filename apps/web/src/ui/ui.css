@@ -110,14 +110,11 @@
   display: flex;
   max-width: 100%;
 }
-/* Lleno: las opciones se reparten el ancho; si no caben, se desplazan de lado (nunca se corta el texto). */
+/* Lleno: las opciones se reparten el ancho; si no caben, bajan a otra fila (nunca scroll de lado ni texto cortado). El
+   radio de media fila deja una píldora con una fila y un rectángulo redondeado con dos. */
 .ui-segmentado--lleno {
-  overflow-x: auto;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-}
-.ui-segmentado--lleno::-webkit-scrollbar {
-  display: none;
+  flex-wrap: wrap;
+  border-radius: 18px;
 }
 .ui-segmentado--lleno .ui-segmentado__opcion {
   flex: 1 0 auto;
@@ -128,11 +125,10 @@
 .ui-segmentado__indicador {
   position: absolute;
   top: 3px;
-  bottom: 3px;
   border-radius: var(--radio-pill);
   background: var(--elevada);
   box-shadow: var(--sombra-suave);
-  transition: transform var(--medio) var(--curva), width var(--medio) var(--curva);
+  transition: transform var(--medio) var(--curva), width var(--medio) var(--curva), height var(--medio) var(--curva);
 }
 .ui-segmentado__opcion {
   position: relative;
@@ -300,6 +296,11 @@
   flex: 1;
   min-width: 0;
 }
+.ui-lista__detalle {
+  display: block;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
 .ui-lista__marca {
   flex: none;
   color: var(--texto);
@@ -386,6 +387,24 @@
   font-size: var(--texto-xs);
   font-weight: 600;
   white-space: nowrap;
+}
+/* Con ícono: el ícono va en el color del chip y el fondo lleva un tinte suave de ese color. */
+.ui-chip--icono {
+  padding-left: 6px;
+  background: color-mix(in srgb, var(--chip) 16%, var(--relleno));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chip) 30%, transparent);
+}
+.ui-chip__icono {
+  display: inline-flex;
+  color: var(--chip);
+}
+.ui-chip__icono svg {
+  stroke-width: 2;
+}
+/* Ícono dentro de un botón: a la izquierda del texto. */
+.ui-boton > svg {
+  flex: none;
+  margin-left: -2px;
 }
 
 /* Barra de aporte */
@@ -1596,14 +1615,15 @@ button.ui-insignia-ia:hover {
   font-family: ui-monospace, monospace;
   font-size: 11px;
 }
-/* Código en las respuestas: bloque entre ``` (se desplaza de lado si es ancho) y `en línea`. */
+/* Código en las respuestas: bloque entre ``` (las líneas largas se parten, nunca scroll de lado) y `en línea`. */
 .ui-chat__codigo {
   margin: 0;
   padding: var(--esp-2) var(--esp-3);
   border-radius: var(--radio-m);
   background: var(--fondo);
   border: 1px solid var(--borde);
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font-family: ui-monospace, monospace;
   font-size: 12.5px;
   line-height: 1.5;
@@ -1680,10 +1700,10 @@ button.ui-insignia-ia:hover {
     animation: none;
   }
 }
-/* Una fórmula más ancha que la burbuja se desplaza de lado en vez de cortarse. */
+/* Una fórmula más ancha que la burbuja se achica hasta caber (Latex), sin scroll de lado. */
 .ui-chat__burbuja .ui-formula {
   max-width: 100%;
-  overflow-x: auto;
+  overflow: hidden;
   font-size: 0.92em;
 }
 /* Botón que es un enlace */
@@ -2064,70 +2084,11 @@ a.ui-boton--primario {
   color: var(--apagado);
 }
 
-/* Elegir una persona (ElegirPersona): tarjetas con avatar; la elegida, con borde de tinta. */
-.ui-personas {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-.ui-personas legend {
-  padding: 0;
-  margin-bottom: 6px;
-}
-.ui-personas__lista {
-  display: grid;
-  gap: var(--esp-2);
-  max-height: 220px;
-  overflow-y: auto;
-}
+/* Elegir una persona (ElegirPersona): es un Selector con la foto como ícono; solo falta el aviso de lista vacía. */
 .ui-personas__vacio {
   margin: 0;
   font-size: var(--texto-s);
   color: var(--apagado);
-}
-.ui-persona {
-  display: flex;
-  align-items: center;
-  gap: var(--esp-3);
-  padding: 8px 12px;
-  border: 1px solid var(--borde);
-  border-radius: var(--radio-s);
-  background: var(--elevada);
-  cursor: pointer;
-  transition: border-color var(--rapido), background var(--rapido);
-}
-.ui-persona:hover {
-  background: var(--superficie);
-}
-.ui-persona input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-.ui-persona:has(input:focus-visible) {
-  outline: 2px solid var(--tinta);
-  outline-offset: 2px;
-}
-.ui-persona--elegida {
-  border-color: var(--tinta);
-  box-shadow: inset 0 0 0 1px var(--tinta);
-}
-.ui-persona__texto {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  font-size: var(--texto-s);
-}
-.ui-persona__texto span {
-  font-size: var(--texto-xs);
-  color: var(--apagado);
-}
-.ui-personas--error .ui-persona {
-  border-color: var(--senal-alerta);
 }
 
 /* Calendario (Calendario): mes en rejilla de 7; hoy con borde, el elegido en tinta y los días con marca con su número. */
