@@ -2,7 +2,7 @@
 // ubicación del teléfono o se toca el mapa; el punto queda en el mapa y aquí se dice en qué zona cae y cómo recibir sus
 // alertas. La dirección se ubica en el navegador y no se manda a ningún lado (Ley 1581).
 
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Boton, BotonEnlace, CampoTexto, ChipNivel, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, numero } from "../ui";
 import type { NivelRiesgo } from "@cauce/contrato";
 import { useCauce } from "../estado/cauce";
@@ -29,11 +29,17 @@ const cargarBarrios = () =>
 
 const NO_ENCONTRADA = "No encontramos esa dirección. Escríbela como «Calle 72 # 41C-64», prueba con el nombre de tu barrio o toca el mapa donde vives.";
 
-export function MiZona() {
+/** Lo que el texto de privacidad dice en toda la consulta pública, sin palabras técnicas. */
+export const PRIVACIDAD_DIRECCION = "Tu dirección no se guarda en ningún lado: la buscamos aquí mismo, en tu teléfono, y no se la mandamos a nadie.";
+
+/**
+ * Buscar «mi casa»: por dirección o barrio, o con la ubicación del teléfono. Lo usan la tarjeta del panel y la bienvenida;
+ * `alEncontrar` corre cuando el punto ya quedó en el mapa.
+ */
+export function useBuscador(alEncontrar?: () => void) {
   const { datos, publico } = useCauce();
   const zonasGeo = datos?.zonas ?? publico?.zonas ?? null;
   const resumen = useResumenPublico();
-  const lugar = useLugarPublico();
   const [texto, setTexto] = useState("");
   const [error, setError] = useState("");
   const [buscando, setBuscando] = useState<"" | "texto" | "gps">("");
@@ -53,7 +59,10 @@ export function MiZona() {
     setBuscando("texto");
     try {
       const encontrado = await ubicar(q);
-      if (encontrado) ponerLugar({ ...encontrado, volar: true });
+      if (encontrado) {
+        ponerLugar({ ...encontrado, volar: true });
+        alEncontrar?.();
+      }
       else {
         setError(NO_ENCONTRADA);
         enfocarCampo();
@@ -88,6 +97,7 @@ export function MiZona() {
       (p) => {
         setBuscando("");
         ponerLugar({ lon: p.coords.longitude, lat: p.coords.latitude, descripcion: "tu ubicación", exacto: p.coords.accuracy < 60, volar: true });
+        alEncontrar?.();
       },
       () => {
         setBuscando("");
@@ -97,6 +107,19 @@ export function MiZona() {
     );
   }
 
+  const cambiar = (v: string) => {
+    setTexto(v);
+    if (error) setError("");
+  };
+  return { texto, cambiar, error, buscando, campo, buscar, miUbicacion };
+}
+
+export function MiZona() {
+  const { datos, publico } = useCauce();
+  const zonasGeo = datos?.zonas ?? publico?.zonas ?? null;
+  const lugar = useLugarPublico();
+  const { texto, cambiar, error, buscando, campo, buscar, miUbicacion } = useBuscador();
+
   return (
     <section className="mi-zona" aria-label="¿Tu casa está en una zona de riesgo?">
       <h3 className="mi-zona__titulo">¿Tu casa está en una zona de riesgo?</h3>
@@ -105,10 +128,7 @@ export function MiZona() {
           <CampoTexto
             etiqueta="Tu dirección o tu barrio"
             valor={texto}
-            onCambio={(v) => {
-              setTexto(v);
-              if (error) setError("");
-            }}
+            onCambio={cambiar}
             placeholder="Calle 72 # 41C-64 o Rebolo"
             autoComplete="street-address"
             obligatorio
@@ -123,12 +143,12 @@ export function MiZona() {
           <Boton tamano="s" onClick={miUbicacion} disabled={!!buscando}>
             {buscando === "gps" ? "Ubicando…" : "Usar mi ubicación"}
           </Boton>
-          <Boton tamano="s" variante="fantasma" onClick={() => dispatchEvent(new Event(EVENTO_PIN_CENTRO))}>
+          <Boton tamano="s" variante="fantasma" className="mi-zona__marcar" onClick={() => dispatchEvent(new Event(EVENTO_PIN_CENTRO))}>
             Marcar en el mapa
           </Boton>
         </div>
       </form>
-      <p className="publico__sub">Tu dirección no sale de este teléfono: se ubica aquí mismo y no se guarda.</p>
+      <p className="publico__sub">{PRIVACIDAD_DIRECCION}</p>
       {lugar && zonasGeo && <Resultado lugar={lugar} zonas={zonasDelPunto(zonasGeo, lugar.lon, lugar.lat)} />}
     </section>
   );
@@ -149,9 +169,14 @@ function Resultado({ lugar, zonas }: { lugar: Lugar; zonas: ZonaDelPunto[] }) {
   const resumen = useResumenPublico();
   const alerta = useMemo(() => new Set(resumen.filter((z) => z.alerta_activa).map((z) => z.id_zona)), [resumen]);
   const principal = zonas[0] ?? null;
+  // Al llegar a un punto nuevo, el panel baja hasta la respuesta: en el celular quedaba debajo del formulario.
+  const caja = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    caja.current?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [lugar]);
 
   return (
-    <div className="mi-zona__resultado ui-aparecer" role="status" style={{ borderLeftColor: principal ? COLOR_NIVEL[NIVEL_RELACION[principal.relacion]] : COLOR_NIVEL.bajo }}>
+    <div ref={caja} className="mi-zona__resultado ui-aparecer" role="status" style={{ borderLeftColor: principal ? COLOR_NIVEL[NIVEL_RELACION[principal.relacion]] : COLOR_NIVEL.bajo }}>
       <p className="publico__sub">
         Tu punto: {lugar.descripcion}
         {!lugar.exacto && " (aproximado)"}.{" "}

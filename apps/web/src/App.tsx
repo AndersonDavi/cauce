@@ -273,7 +273,7 @@ function Territorio({ publico }: { publico: boolean }) {
               ]}
             />
           ) : (
-            <span className="panel__titulo">Riesgo por zona</span>
+            <span className="panel__titulo">Zonas de riesgo en Barranquilla</span>
           )}
           <Boton variante="fantasma" tamano="s" onClick={() => plegar(false)} aria-label="Ocultar el panel" title="Ocultar el panel">
             <IconoPanel />

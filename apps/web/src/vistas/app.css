@@ -1996,6 +1996,84 @@
   background: #fff;
 }
 
+/* Bienvenida de la consulta pública: la pregunta, la dirección y que no se guarda. */
+.bienvenida {
+  display: grid;
+  gap: var(--esp-3);
+}
+.bienvenida p {
+  margin: 0;
+}
+.bienvenida__amenazas {
+  display: flex;
+  gap: var(--esp-2);
+}
+.bienvenida__texto {
+  color: var(--apagado);
+}
+.bienvenida__buscar {
+  display: grid;
+  gap: var(--esp-2);
+}
+.bienvenida__privacidad {
+  padding: 10px 12px;
+  border-radius: var(--radio-s);
+  background: var(--relleno);
+  border-left: 3px solid var(--senal-ok);
+  font-size: var(--texto-s);
+}
+.bienvenida__saltar {
+  justify-self: center;
+}
+
+/* Celular, consulta pública: todo más compacto para que el mapa y la respuesta quepan sin que la pantalla se sature.
+   Menos relleno, el título de la barra en una línea y sin «Marcar en el mapa» (tocar el mapa hace lo mismo). */
+@media (max-width: 900px) {
+  .app--publico .barra__marca strong {
+    font-size: var(--texto-m);
+    white-space: nowrap;
+  }
+  .app--publico .barra__marca {
+    gap: var(--esp-2);
+    min-width: 0;
+  }
+  .app--publico .barra__marca svg {
+    width: 28px;
+    height: 28px;
+  }
+  .app--publico .panel__pestanas {
+    padding: var(--esp-2) var(--esp-3) 0;
+  }
+  .app--publico .panel__titulo {
+    font-size: var(--texto-s);
+  }
+  .app--publico .panel__contenido {
+    padding: var(--esp-2) var(--esp-3) var(--esp-5);
+  }
+  .publico {
+    gap: var(--esp-2);
+  }
+  .publico__nota {
+    font-size: var(--texto-xs);
+  }
+  .mi-zona {
+    gap: 6px;
+    padding: var(--esp-2) var(--esp-3);
+  }
+  .mi-zona__titulo {
+    font-size: var(--texto-s);
+  }
+  .mi-zona__buscar {
+    gap: 6px;
+  }
+  .mi-zona__marcar {
+    display: none;
+  }
+  .publico__zona {
+    padding: var(--esp-2) var(--esp-3);
+  }
+}
+
 /* Consulta pública: «Qué hacer si vives aquí», bajo la zona elegida. */
 .publico__hacer {
   display: grid;
