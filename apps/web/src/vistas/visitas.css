@@ -162,3 +162,13 @@
   font-size: var(--texto-xs);
   color: var(--apagado);
 }
+
+/* Agenda como calendario: el mes arriba y las visitas del día elegido debajo. */
+.visitas__agenda > .ui-segmentado {
+  align-self: flex-start;
+}
+.visitas__agenda-calendario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}

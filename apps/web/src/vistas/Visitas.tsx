@@ -500,7 +500,12 @@ function DialogoAgendar({ prioridad, zona, funcionarios, agenda, onCerrar, onAge
   );
 }
 
-/** La agenda por día: atrasadas, hoy, mañana y después; lo hecho queda marcado. */
+type ModoAgenda = "lista" | "calendario";
+
+/**
+ * La agenda por día: atrasadas, hoy, mañana y después; lo hecho queda marcado. Se ve como lista (todos los días seguidos)
+ * o como calendario: cada día con visitas lleva su número y, al tocarlo, salen debajo las de ese día.
+ */
 function Agenda({ agenda, inmueblePorId, conFuncionario, onQuitar, onRegistrar, onIrAPorVisitar }: {
   agenda: VisitaProgramada[] | null;
   inmueblePorId: Map<string, InmuebleMapa>;
@@ -509,6 +514,8 @@ function Agenda({ agenda, inmueblePorId, conFuncionario, onQuitar, onRegistrar, 
   onRegistrar?: (id_inmueble: string) => void;
   onIrAPorVisitar?: () => void;
 }) {
+  const [modo, setModo] = useState<ModoAgenda>("lista");
+  const [diaElegido, setDiaElegido] = useState<string | null>(null);
   if (!agenda) return <Esqueleto alto={120} />;
   // De lo hecho solo se ve lo de hoy en adelante: lo anterior está en las visitas registradas.
   const visibles = agenda.filter((p) => !p.id_visita || p.fecha >= hoyLocal());
@@ -528,57 +535,83 @@ function Agenda({ agenda, inmueblePorId, conFuncionario, onQuitar, onRegistrar, 
       />
     );
   const dias = [...new Set(visibles.map((p) => p.fecha))].sort();
+  // En el calendario, sin elegir: hoy si tiene visitas; si no, el próximo día con visitas (o el último, si todo quedó atrás).
+  const dia = diaElegido ?? dias.find((d) => d >= hoyLocal()) ?? dias[dias.length - 1]!;
+  const marcas = visibles.reduce<Record<string, number>>((m, p) => ({ ...m, [p.fecha]: (m[p.fecha] ?? 0) + 1 }), {});
+
+  const delDia = (d: string) => {
+    const del = visibles.filter((p) => p.fecha === d);
+    const hechas = del.filter((p) => p.id_visita).length;
+    return (
+      <section key={d} className="visitas__dia">
+        <h4 className={d < hoyLocal() && hechas < del.length ? "visitas__dia-titulo visitas__dia-titulo--atrasada" : "visitas__dia-titulo"}>
+          {nombreDia(d)} {del.length > 0 && <span className="visitas__nota">· {numero(hechas)} de {numero(del.length)} hechas</span>}
+        </h4>
+        {del.length === 0 ? (
+          <p className="visitas__nota">No hay visitas agendadas este día.</p>
+        ) : (
+          <ul className="visitas__lista">
+            {del.map((p) => {
+              const inm = inmueblePorId.get(p.id_inmueble);
+              return (
+                <li key={p.id_programada}>
+                  <Tarjeta className={p.id_visita ? "visitas__tarjeta visitas__tarjeta--hecha" : "visitas__tarjeta"}>
+                    <div className="visitas__cabecera">
+                      <strong>{inm?.direccion_aprox ?? p.id_inmueble}</strong>
+                      {p.id_visita ? <Chip color={COLOR_NIVEL.bajo}>Hecha</Chip> : <Chip color="var(--tinta)">Pendiente</Chip>}
+                    </div>
+                    <span className="visitas__sub">
+                      {inm ? `${inm.barrio} · ` : ""}
+                      {p.id_inmueble}
+                      {conFuncionario ? ` · ${p.funcionario}` : ""}
+                      {p.programada_por !== p.funcionario ? ` · la agendó ${p.programada_por}` : ""}
+                    </span>
+                    {!p.id_visita && (
+                      <div className={onRegistrar ? "visitas__acciones visitas__acciones--tres" : "visitas__acciones visitas__acciones--una"}>
+                        {onRegistrar && inm && (
+                          <BotonEnlace tamano="s" href={comoLlegar(inm.latitud, inm.longitud)} target="_blank" rel="noopener noreferrer">
+                            Cómo llegar
+                          </BotonEnlace>
+                        )}
+                        <Boton tamano="s" variante="fantasma" onClick={() => onQuitar(p)}>
+                          Quitar
+                        </Boton>
+                        {onRegistrar && (
+                          <Boton tamano="s" variante="primario" onClick={() => onRegistrar(p.id_inmueble)}>
+                            Registrar visita
+                          </Boton>
+                        )}
+                      </div>
+                    )}
+                  </Tarjeta>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    );
+  };
+
   return (
     <div className="visitas__agenda">
-      {dias.map((dia) => {
-        const del = visibles.filter((p) => p.fecha === dia);
-        const hechas = del.filter((p) => p.id_visita).length;
-        return (
-          <section key={dia} className="visitas__dia">
-            <h4 className={dia < hoyLocal() ? "visitas__dia-titulo visitas__dia-titulo--atrasada" : "visitas__dia-titulo"}>
-              {nombreDia(dia)} <span className="visitas__nota">· {numero(hechas)} de {numero(del.length)} hechas</span>
-            </h4>
-            <ul className="visitas__lista">
-              {del.map((p) => {
-                const inm = inmueblePorId.get(p.id_inmueble);
-                return (
-                  <li key={p.id_programada}>
-                    <Tarjeta className={p.id_visita ? "visitas__tarjeta visitas__tarjeta--hecha" : "visitas__tarjeta"}>
-                      <div className="visitas__cabecera">
-                        <strong>{inm?.direccion_aprox ?? p.id_inmueble}</strong>
-                        {p.id_visita ? <Chip color={COLOR_NIVEL.bajo}>Hecha</Chip> : <Chip color="var(--tinta)">Pendiente</Chip>}
-                      </div>
-                      <span className="visitas__sub">
-                        {inm ? `${inm.barrio} · ` : ""}
-                        {p.id_inmueble}
-                        {conFuncionario ? ` · ${p.funcionario}` : ""}
-                        {p.programada_por !== p.funcionario ? ` · la agendó ${p.programada_por}` : ""}
-                      </span>
-                      {!p.id_visita && (
-                        <div className={onRegistrar ? "visitas__acciones visitas__acciones--tres" : "visitas__acciones visitas__acciones--una"}>
-                          {onRegistrar && inm && (
-                            <BotonEnlace tamano="s" href={comoLlegar(inm.latitud, inm.longitud)} target="_blank" rel="noopener noreferrer">
-                              Cómo llegar
-                            </BotonEnlace>
-                          )}
-                          <Boton tamano="s" variante="fantasma" onClick={() => onQuitar(p)}>
-                            Quitar
-                          </Boton>
-                          {onRegistrar && (
-                            <Boton tamano="s" variante="primario" onClick={() => onRegistrar(p.id_inmueble)}>
-                              Registrar visita
-                            </Boton>
-                          )}
-                        </div>
-                      )}
-                    </Tarjeta>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
+      <Segmentado<ModoAgenda>
+        etiqueta="Ver la agenda como"
+        valor={modo}
+        onCambio={setModo}
+        opciones={[
+          { valor: "lista", etiqueta: "Lista" },
+          { valor: "calendario", etiqueta: "Calendario" },
+        ]}
+      />
+      {modo === "lista" ? (
+        dias.map(delDia)
+      ) : (
+        <div className="visitas__agenda-calendario ui-aparecer">
+          <Calendario etiqueta="Días con visitas agendadas" valor={dia} onCambio={setDiaElegido} marcas={marcas} />
+          {delDia(dia)}
+        </div>
+      )}
     </div>
   );
 }
