@@ -1,7 +1,7 @@
 // Tipos y límites del asistente: la petición, los mensajes que van al servidor de inferencia y las herramientas.
 
 import { z } from "zod";
-import type { Carga, CostoReferencia, EventoHistorico, ParametrosModelo, RespuestaAsistente } from "@cauce/contrato";
+import type { Carga, CostoReferencia, EventoHistorico, ParametrosModelo, RespuestaAsistente, Usuario, VisitaProgramada } from "@cauce/contrato";
 import type { Calculo } from "../model/modelo.tipos.js";
 
 /** Largo de la pregunta y de cada mensaje del historial (las respuestas del asistente son más largas). */
@@ -63,6 +63,10 @@ export interface ContextoChat {
   parametros: ParametrosModelo;
   /** La carga vigente de cada conjunto de datos. */
   cargas: Carga[];
+  /** Quién pregunta: el funcionario de campo consulta su agenda; planeación, la de todos. */
+  usuario: Usuario | null;
+  /** Agenda de visitas (ya dice cuáles se hicieron). */
+  agenda: VisitaProgramada[];
 }
 
 /** Lo que devuelve una consulta cuando no puede responder: vuelve al modelo como dato para que corrija. */

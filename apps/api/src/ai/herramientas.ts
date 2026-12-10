@@ -4,7 +4,8 @@
 
 import { z } from "zod";
 import { NIVELES, type Contribucion, type Factor, type Inmueble, type ResultadoInmueble } from "@cauce/contrato";
-import { ETIQUETA_MEDIDA, PARAMETROS_PLAN_POR_DEFECTO, asignarMedida, calcularIndicadores, generarPlan } from "@cauce/motor";
+import { ETIQUETA_MEDIDA, ETIQUETA_MOTIVO, PARAMETROS_PLAN_POR_DEFECTO, asignarMedida, calcularIndicadores, generarPlan, motivosDeVisita } from "@cauce/motor";
+import { hoyColombia } from "../visits/visitas.tipos.js";
 import { pasaFiltros } from "../model/filtros.js";
 import { TIPOS_AMENAZA } from "../model/modelo.tipos.js";
 import type { Accion, ContextoChat, Fallo, Herramienta, HerramientaUsada } from "./chat.tipos.js";
@@ -26,6 +27,7 @@ const IR = {
   plan: { etiqueta: "Ver el plan", ruta: "#/territorio?pestana=plan" },
   modelo: { etiqueta: "Ver los datos del modelo", ruta: "#/territorio?pestana=datos" },
   cargas: { etiqueta: "Ir a Cargar datos", ruta: "#/cargas" },
+  agenda: { etiqueta: "Ver la ruta en el mapa", ruta: "#/territorio" },
 } as const satisfies Record<string, Accion>;
 const dosDecimales = (n: number) => Math.round(n * 100) / 100;
 const idsDeZona = (c: ContextoChat) => [...new Set(c.calculo.zonas.features.map((f) => f.properties.id_zona))];
@@ -86,7 +88,24 @@ const FACTORES = [
 const herramienta = <A, R>(h: Herramienta<A, R>): Herramienta => h as unknown as Herramienta;
 const fallo = (error: string, mas: Record<string, unknown> = {}): Fallo => ({ error, ...mas });
 
+const MAXIMO_AGENDA = 15;
+const DIAS = { hoy: 0, manana: 1 } as const;
+/** "jueves, 10 de diciembre" para una fecha AAAA-MM-DD. */
+const diaLargo = (fecha: string) => new Date(`${fecha}T12:00:00-05:00`).toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Bogota" });
+
+/** Lo que devuelve mi_agenda (también lo usa la plantilla sin modelo). */
+export interface AgendaConsulta {
+  de: "tu agenda" | "agenda de todos los funcionarios";
+  hoy: string;
+  pendientes: number;
+  pendientes_hoy: number;
+  atrasadas: number;
+  hechas_hoy: number;
+  visitas: { dia: string; fecha: string; id_inmueble: string; barrio: string; zona: string; nivel: string; posicion: number | null; por_que: string[]; funcionario?: string }[];
+}
+
 export const HERRAMIENTAS: Herramienta[] = [
+
   herramienta({
     nombre: "zonas_por_prioridad",
     descripcion:
@@ -310,6 +329,48 @@ export const HERRAMIENTAS: Herramienta[] = [
     }),
     resumir: (r) => `${num(r.conjuntos.length)} conjuntos`,
     accion: IR.cargas,
+  }),
+  herramienta({
+    nombre: "mi_agenda",
+    descripcion:
+      "La agenda de visitas de campo: qué viviendas hay que visitar y qué día, cuántas quedan pendientes, cuántas para hoy y cuántas están atrasadas. Al funcionario de campo le da su propia agenda; a planeación, la de todos. Úsala cuando pregunten por la agenda, las visitas pendientes o la ruta del día.",
+    argumentos: z.object({ dia: z.enum(["hoy", "manana", "pendientes"]).default("pendientes") }),
+    esquema: { type: "object", properties: { dia: { type: "string", enum: ["hoy", "manana", "pendientes"], description: "hoy, manana o todas las pendientes (por defecto)" } } },
+    ejecutar: ({ dia }, c): AgendaConsulta | Fallo => {
+      if (!c.usuario) return fallo("No se sabe quién pregunta: la agenda necesita la sesión");
+      const propia = c.usuario.rol === "campo";
+      const hoy = hoyColombia();
+      const manana = hoyColombia(new Date(Date.now() + 86_400_000));
+      const pendientes = c.agenda.filter((p) => !p.id_visita);
+      const elegidas = pendientes.filter((p) => (dia === "pendientes" ? true : p.fecha === (dia === "hoy" ? hoy : manana) || (dia === "hoy" && p.fecha < hoy)));
+      const inmueble = new Map(c.calculo.inmuebles.map((i) => [i.id_inmueble, i]));
+      return {
+        de: propia ? "tu agenda" : "agenda de todos los funcionarios",
+        hoy: diaLargo(hoy),
+        pendientes: pendientes.length,
+        pendientes_hoy: pendientes.filter((p) => p.fecha === hoy).length,
+        atrasadas: pendientes.filter((p) => p.fecha < hoy).length,
+        hechas_hoy: c.agenda.filter((p) => p.id_visita && p.fecha === hoy).length,
+        visitas: elegidas.slice(0, MAXIMO_AGENDA).map((p) => {
+          const inm = inmueble.get(p.id_inmueble);
+          const r = c.calculo.porId.get(p.id_inmueble);
+          const motivos = inm && r ? (motivosDeVisita(inm, r.nivel) ?? []) : [];
+          return {
+            dia: p.fecha < hoy ? "atrasada" : p.fecha === hoy ? "hoy" : p.fecha === manana ? "mañana" : "",
+            fecha: diaLargo(p.fecha),
+            id_inmueble: p.id_inmueble,
+            barrio: inm?.barrio ?? "sin dato",
+            zona: inm ? nombreDeZona(c, inm.id_zona) : "sin dato",
+            nivel: r?.nivel ?? "sin dato",
+            posicion: r?.posicion ?? null,
+            por_que: motivos.map((m) => ETIQUETA_MOTIVO[m]),
+            ...(propia ? {} : { funcionario: p.funcionario }),
+          };
+        }),
+      };
+    },
+    resumir: (r) => ("error" in r ? "sin agenda" : `${num(r.pendientes)} pendientes`),
+    accion: IR.agenda,
   }),
 ];
 

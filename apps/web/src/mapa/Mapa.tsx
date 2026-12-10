@@ -5,6 +5,7 @@
 // Mapas base de OpenFreeMap (OSM, sin clave), relieve de Terrain Tiles (AWS Open Data) e imágenes de Esri.
 
 import { useEffect, useMemo, useRef } from "react";
+import type { PuntoAgenda } from "./agenda";
 import maplibregl, { type ExpressionSpecification, type FilterSpecification, type GeoJSONSource, type LngLatBoundsLike, type Map as MapaML } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection, Inmueble, NivelRiesgo, Punto as PuntoGeo, ResultadoInmueble, ZonasGeoJSON } from "@cauce/contrato";
@@ -58,6 +59,8 @@ export interface MapaProps {
   animar: boolean;
   /** Qué capas se ven; los inmuebles siempre. */
   capas: CapasMapa;
+  /** Visitas agendadas pendientes: las de hoy con su número en la ruta, unidas por una línea; las de otro día, sin número. */
+  agenda?: PuntoAgenda[];
 }
 
 /** Capas que se pueden ocultar. Relieve: color según la altura del terreno y sombras marcadas, para ver laderas. */
@@ -69,8 +72,10 @@ export interface CapasMapa {
   relieve: boolean;
   /** Edificios del mapa base (en 3D, con volumen). */
   edificios: boolean;
+  /** Visitas agendadas y la ruta de hoy. */
+  agenda: boolean;
 }
-export const TODAS_LAS_CAPAS: CapasMapa = { zonas: true, calor: true, cauces: true, nombres: true, relieve: true, edificios: true };
+export const TODAS_LAS_CAPAS: CapasMapa = { zonas: true, calor: true, cauces: true, nombres: true, relieve: true, edificios: true, agenda: true };
 /** Al entrar: todo menos el relieve y los edificios, que tapan los inmuebles (se prenden desde "Capas"). */
 export const CAPAS_POR_DEFECTO: CapasMapa = { ...TODAS_LAS_CAPAS, relieve: false };
 
@@ -86,6 +91,22 @@ export const ALTURAS: { m: number; color: string }[] = [
 
 const colorPorTipo = (): ExpressionSpecification => ["match", ["get", "tipo_amenaza"], "inundacion", COLOR_AMENAZA.inundacion, "deslizamiento", COLOR_AMENAZA.deslizamiento, COLOR_AMENAZA.incendio_forestal];
 const colorPorNivel = (): ExpressionSpecification => ["match", ["get", "nivel"], "critico", COLOR_NIVEL.critico, "alto", COLOR_NIVEL.alto, "medio", COLOR_NIVEL.medio, COLOR_NIVEL.bajo];
+
+/** La agenda como GeoJSON: un punto por visita y, si hay dos o más hoy, la línea de la ruta en orden. */
+function agendaGeo(agenda: PuntoAgenda[] = []) {
+  const ruta = agenda.filter((p) => p.orden !== null).sort((a, b) => a.orden! - b.orden!);
+  return {
+    type: "FeatureCollection",
+    features: [
+      ...(ruta.length > 1 ? [{ type: "Feature", geometry: { type: "LineString", coordinates: ruta.map((p) => [p.lon, p.lat]) }, properties: { tipo: "ruta" } }] : []),
+      ...agenda.map((p) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [p.lon, p.lat] },
+        properties: { tipo: "visita", id: p.id_inmueble, numero: p.orden ? String(p.orden) : "", hoy: p.orden !== null ? 1 : 0, atrasada: p.atrasada ? 1 : 0 },
+      })),
+    ],
+  };
+}
 
 function puntos(inmuebles: Inmueble[], resultados: Map<string, ResultadoInmueble>, visibles: Set<string>): FeatureCollection<PuntoGeo, PropsPunto> {
   return {
@@ -302,6 +323,31 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
   });
 
   // Etiqueta de cada zona: su nombre en el color de la amenaza.
+  // Agenda de visitas: la ruta de hoy (línea punteada) y cada visita, encima de los inmuebles. Las de hoy llevan su
+  // número en la ruta; las atrasadas, borde rojo; las de otro día, un punto más chico sin número.
+  m.addSource("agenda", { type: "geojson", data: agendaGeo(p.agenda) as never });
+  m.addLayer({ id: "agenda-ruta", type: "line", source: "agenda", filter: ["==", ["get", "tipo"], "ruta"], layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": oscuro ? "#ffffff" : "#09090b", "line-width": 2.5, "line-dasharray": [1.5, 1.5], "line-opacity": 0.85 } });
+  m.addLayer({
+    id: "agenda-punto",
+    type: "circle",
+    source: "agenda",
+    filter: ["==", ["get", "tipo"], "visita"],
+    paint: {
+      // El zoom solo puede ir en el nivel superior: el tamaño de hoy u otro día va dentro de cada parada.
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, ["case", ["==", ["get", "hoy"], 1], 9, 5], 16, ["case", ["==", ["get", "hoy"], 1], 13, 8]],
+      "circle-color": ["case", ["==", ["get", "hoy"], 1], oscuro ? "#ffffff" : "#09090b", "#a1a1aa"],
+      "circle-stroke-color": ["case", ["==", ["get", "atrasada"], 1], "#e5484d", oscuro ? "#09090b" : "#ffffff"],
+      "circle-stroke-width": ["case", ["==", ["get", "atrasada"], 1], 3, 2],
+    },
+  });
+  m.addLayer({
+    id: "agenda-numero",
+    type: "symbol",
+    source: "agenda",
+    filter: ["all", ["==", ["get", "tipo"], "visita"], ["==", ["get", "hoy"], 1]],
+    layout: { "text-field": ["get", "numero"], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 11, 11, 16, 14], "text-allow-overlap": true, "text-ignore-placement": true },
+    paint: { "text-color": oscuro ? "#09090b" : "#ffffff" },
+  });
   agregarEtiquetas(m, fondo);
 }
 
@@ -374,6 +420,7 @@ function aplicarModo(m: MapaML, p: MapaProps, base: Map<string, string>, animar:
   ver("inmuebles", !tres && !p.soloZonas);
   ver("inmuebles-3d", tres && !p.soloZonas);
   ver("inmueble-foco", !p.soloZonas);
+  for (const id of ["agenda-ruta", "agenda-punto", "agenda-numero"]) ver(id, !p.soloZonas && p.capas.agenda);
   for (const id of CAPAS_AMENAZAS_3D) ver(id, tres && p.animar);
 
   // El relieve se activa después del primer cuadro dibujado con el estilo nuevo: activarlo durante "style.load"
@@ -466,6 +513,13 @@ export function Mapa(props: MapaProps) {
       if (id && ultimas.current.visibles.has(id)) ultimas.current.onSeleccion(id);
     };
     m.on("click", "inmuebles", elegir);
+    // Tocar una visita agendada abre la ficha de su inmueble.
+    m.on("click", "agenda-punto", (e) => {
+      const id = e.features?.[0]?.properties?.id as string | undefined;
+      if (id) ultimas.current.onSeleccion(id);
+    });
+    m.on("mouseenter", "agenda-punto", () => (m.getCanvas().style.cursor = "pointer"));
+    m.on("mouseleave", "agenda-punto", () => (m.getCanvas().style.cursor = ""));
     m.on("click", "inmuebles-3d", elegir);
     for (const capa of ["inmuebles", "inmuebles-3d"]) {
       m.on("mouseenter", capa, () => (m.getCanvas().style.cursor = "pointer"));
@@ -505,6 +559,12 @@ export function Mapa(props: MapaProps) {
     if (m) aplicarModo(m, props, capasBase.current, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.modo, props.soloZonas, props.animar, props.capas]);
+
+  // Agenda: los puntos y la ruta cambian sin volver a montar las capas.
+  useEffect(() => {
+    const fuente = mapa.current?.getSource("agenda") as maplibregl.GeoJSONSource | undefined;
+    fuente?.setData(agendaGeo(props.agenda) as never);
+  }, [props.agenda]);
 
   // Vista pública: color de cada zona según su riesgo agregado.
   useEffect(() => {

@@ -6,6 +6,7 @@
 import { PREFIJO_API, type EstadoIA, type Inmueble, type MensajeAsistente, type ParametrosModelo, type RespuestaAsistente, type ResultadoInmueble, type ZonasGeoJSON } from "@cauce/contrato";
 import { pesos, type ResultadoPlan } from "@cauce/motor";
 import { MODO, type VersionCarga } from "./cliente";
+import { hoyLocal, listarAgenda } from "./visitas";
 import { NOMBRE_ASISTENTE } from "../ui/nombre-asistente";
 
 /** Lo que el asistente puede consultar (en mock): lo mismo que ya muestra la app. */
@@ -20,6 +21,8 @@ export interface ContextoAsistente {
   zonas: ZonasGeoJSON;
   historial: VersionCarga[];
   vigentes: Record<string, string>;
+  /** Quién pregunta: el funcionario de campo consulta su agenda; planeación, la de todos. */
+  usuario?: { nombre: string; rol: string };
 }
 
 export const SUGERENCIAS = [
@@ -50,6 +53,7 @@ export function accionesDeTexto(texto: string, acciones: { etiqueta: string; rut
 }
 
 const ZONAS = "¿Qué zonas atiendo primero, con qué medida y por qué?";
+export const AGENDA = "¿Qué visitas tengo pendientes?";
 const BAJAN = "¿Cuántos inmuebles críticos bajarían de nivel con el plan?";
 const CALCULO = "¿Cómo se calcula el riesgo?";
 const PEOR_ZONA = "¿Qué zona tiene más riesgo?";
@@ -69,14 +73,16 @@ const SIGUE_DE: Record<string, string[]> = {
   emergencias: [PEOR_ZONA, ZONAS],
   parametros_modelo: [ZONAS, PEOR_ZONA],
   ultima_carga: ["¿Cómo cargo datos nuevos?", ZONAS],
+  mi_agenda: ["¿Cómo se calcula el riesgo?", ZONAS],
 };
 
 /**
  * Sugerencias del chat. En la bienvenida, las de siempre. Después de cada respuesta, máximo dos y solo las que siguen de
  * esa respuesta (por la herramienta que usó), sin repetir lo ya preguntado: si no hay una buena continuación, ninguna.
  */
-export function sugerenciasSiguientes(preguntadas: string[], ultimaHerramienta?: string): string[] {
-  if (preguntadas.length === 0) return SUGERENCIAS.slice(0, 4);
+export function sugerenciasSiguientes(preguntadas: string[], ultimaHerramienta?: string, rol?: string): string[] {
+  // Al funcionario de campo, lo primero que le sirve es su agenda.
+  if (preguntadas.length === 0) return rol === "campo" ? [AGENDA, ...SUGERENCIAS.slice(0, 3)] : SUGERENCIAS.slice(0, 4);
   const hechas = new Set(preguntadas.map((t) => sinTildes(t).trim()));
   return (ultimaHerramienta ? (SIGUE_DE[ultimaHerramienta] ?? []) : []).filter((q) => !hechas.has(sinTildes(q).trim())).slice(0, 2);
 }
@@ -328,5 +334,28 @@ export async function preguntar(pregunta: string, historial: MensajeAsistente[],
   }
   // Una pausa corta para que se note que "piensa" (la respuesta local es instantánea).
   await new Promise((ok) => setTimeout(ok, 650));
+  if (/agenda|pendiente|visitas tengo|ruta de hoy|que visito/.test(sinTildes(pregunta))) return responderAgenda(c);
   return responderLocal(pregunta, c);
+}
+
+/** Con los datos de ejemplo: la agenda guardada en el navegador, como la responde la API sin modelo. */
+async function responderAgenda(c: ContextoAsistente): Promise<RespuestaAsistente> {
+  const propia = c.usuario?.rol === "campo";
+  const agenda = (await listarAgenda(propia ? c.usuario!.nombre : undefined)).filter((p) => !p.id_visita);
+  const hoy = hoyLocal();
+  const deHoy = agenda.filter((p) => p.fecha === hoy).length;
+  const dia = (f: string) => (f < hoy ? "atrasada, " : f === hoy ? "hoy, " : f === hoyLocal(1) ? "mañana, " : "");
+  const lineas = agenda.slice(0, 15).map((p) => {
+    const inm = c.inmueblePorId.get(p.id_inmueble);
+    const r = c.resultados.find((x) => x.id_inmueble === p.id_inmueble);
+    return `- ${dia(p.fecha)}${new Date(`${p.fecha}T12:00:00`).toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" })}: ${p.id_inmueble}${inm ? ` en ${inm.barrio} (${nombreZona(c.zonas, inm.id_zona)})` : ""}${r ? `, riesgo ${r.nivel === "critico" ? "crítico" : r.nivel}` : ""}${propia ? "" : `, ${p.funcionario}`}`;
+  });
+  return {
+    texto: agenda.length
+      ? `${propia ? "Tienes" : "Hay"} ${n(agenda.length)} visita${agenda.length === 1 ? "" : "s"} pendiente${agenda.length === 1 ? "" : "s"}${deHoy ? `, ${n(deHoy)} para hoy` : ""}:\n${lineas.join("\n")}`
+      : "No hay visitas pendientes en la agenda. En Visitas, «Por visitar» dice a qué vivienda ir primero.",
+    fuente: "plantilla",
+    herramientas: [{ nombre: "mi_agenda", resumen: `${n(agenda.length)} pendientes` }],
+    acciones: [{ etiqueta: "Ver la ruta en el mapa", ruta: "#/territorio" }],
+  };
 }

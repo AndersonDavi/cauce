@@ -1,3 +1,5 @@
+import type { Usuario } from "@cauce/contrato";
+import { UsuarioActual } from "../auth/sesion.guard.js";
 import { Body, Controller, Get, HttpCode, Inject, Post } from "@nestjs/common";
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { ChatService } from "./chat.service.js";
@@ -61,7 +63,7 @@ export class IaController {
       example: { pregunta: "¿Qué zonas atiendo primero, con qué medida y por qué?", historial: [], vista: "territorio" },
     },
   })
-  preguntar(@Body() cuerpo: unknown) {
-    return this.asistente.responder(cuerpo);
+  preguntar(@Body() cuerpo: unknown, @UsuarioActual() usuario: Usuario) {
+    return this.asistente.responder(cuerpo, usuario);
   }
 }

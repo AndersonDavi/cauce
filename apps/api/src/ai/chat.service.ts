@@ -1,3 +1,4 @@
+import type { Usuario } from "@cauce/contrato";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { NOMBRE_ASISTENTE, type Carga, type ConjuntoDatos, type RespuestaAsistente } from "@cauce/contrato";
 import { ErrorApi } from "../common/errores.filter.js";
@@ -18,7 +19,8 @@ import {
   type HerramientaUsada,
   type MensajeQvac,
 } from "./chat.tipos.js";
-import { DEFINICIONES, ejecutarHerramienta } from "./herramientas.js";
+import { DEFINICIONES, ejecutarHerramienta, type AgendaConsulta } from "./herramientas.js";
+import { VisitasService } from "../visits/visitas.service.js";
 import { QvacCliente } from "./qvac.cliente.js";
 import { cifrasAjenas, esSaludo, fueraDeTema, limpiarChat, revelaPersonas } from "./revision.js";
 
@@ -58,6 +60,9 @@ const INSTRUCCIONES = [
 const NEGATIVA_DATOS_DE_PERSONAS =
   "No puedo dar datos de las personas de un inmueble o de una vivienda (Ley 1581 de 2012). Sí puedo explicarte qué factores suben su puntaje, o darte las cifras agregadas por zona o por plan.";
 
+/** El nivel como se escribe en una respuesta. */
+const NIVEL_TEXTO: Record<string, string> = { critico: "crítico", alto: "alto", medio: "medio", bajo: "bajo" };
+
 const AVISO_SIN_VERIFICAR ="Aviso: alguna cifra de esta respuesta no se pudo comprobar con los datos. Confírmala en la lista priorizada o en el plan.";
 
 /** Para reconocer la pregunta cuando no hay modelo: sin tildes ni mayúsculas. */
@@ -81,15 +86,16 @@ export class ChatService {
     @Inject(DatosService) private readonly datos: DatosService,
     @Inject(ALMACEN) private readonly almacen: Almacen,
     @Inject(QvacCliente) private readonly qvac: QvacCliente,
+    @Inject(VisitasService) private readonly visitas: VisitasService,
   ) {}
 
-  async responder(cuerpo: unknown): Promise<RespuestaAsistente> {
+  async responder(cuerpo: unknown, usuario: Usuario | null = null): Promise<RespuestaAsistente> {
     const leida = EsquemaPregunta.safeParse(cuerpo);
     if (!leida.success) {
       throw new ErrorApi(400, `Hay que enviar pregunta (hasta ${LARGO_PREGUNTA} caracteres) y, si hay conversación previa, historial: hasta ${MAXIMO_HISTORIAL} mensajes con de (usuario o asistente) y texto`);
     }
     const { pregunta, historial, vista } = leida.data;
-    const contexto = await this.contexto();
+    const contexto = await this.contexto(usuario);
     if (!this.qvac.configurado) return this.conPlantilla(pregunta, contexto);
 
     const previos = historial.filter((m) => m.texto.trim()).slice(-HISTORIAL_AL_MODELO);
@@ -198,6 +204,20 @@ export class ChatService {
     };
     const n = (x: number) => x.toLocaleString("es-CO");
 
+    if (tiene("agenda", "pendiente", "visitas tengo", "que visito", "visitar hoy", "visito hoy", "ruta de hoy")) {
+      const { r, herramientas, acciones } = consultar<AgendaConsulta>("mi_agenda", {});
+      if ("error" in r) return { texto: String((r as { error: string }).error), fuente: "plantilla", herramientas, acciones };
+      const lineas = r.visitas.map((v) => `- ${v.dia ? `${v.dia}, ` : ""}${v.fecha}: ${v.id_inmueble} en ${v.barrio} (${v.zona}), riesgo ${NIVEL_TEXTO[v.nivel] ?? v.nivel}${v.funcionario ? `, ${v.funcionario}` : ""}`);
+      return {
+        texto: r.pendientes
+          ? `${r.de === "tu agenda" ? "Tienes" : "Hay"} ${n(r.pendientes)} visita${r.pendientes === 1 ? "" : "s"} pendiente${r.pendientes === 1 ? "" : "s"}${r.pendientes_hoy ? `, ${n(r.pendientes_hoy)} para hoy` : ""}:\n${lineas.join("\n")}`
+          : "No hay visitas pendientes en la agenda. En Visitas, «Por visitar» dice a qué vivienda ir primero.",
+        fuente: "plantilla",
+        herramientas,
+        acciones,
+      };
+    }
+
     if (DE_PRESUPUESTO.test(p)) {
       const { r, herramientas, acciones } = consultar<Record<string, number>>("simular_plan", {});
       return {
@@ -245,14 +265,24 @@ export class ChatService {
   }
 
   /** Los datos vigentes sobre los que consultan las herramientas. */
-  private async contexto(): Promise<ContextoChat> {
-    const [calculo, eventos, costos, parametros, vigentes] = await Promise.all([
+  private async contexto(usuario: Usuario | null): Promise<ContextoChat> {
+    const [calculo, eventos, costos, parametros, vigentes, agenda] = await Promise.all([
       this.modelo.calculo(),
       this.datos.eventos(),
       this.datos.costos(),
       this.modelo.parametros(),
       Promise.all(CONJUNTOS.map((conjunto) => this.almacen.vigente(conjunto))),
+      // El funcionario de campo solo ve su agenda; planeación y el superadministrador, la de todos.
+      usuario ? this.visitas.agenda(usuario.rol === "campo" ? { funcionario: usuario.nombre } : {}) : Promise.resolve([]),
     ]);
-    return { calculo, eventos, costos, parametros, cargas: vigentes.flatMap((v): Carga[] => (v ? [{ ...v.carga, conjunto: v.carga.conjunto ?? "inmuebles" }] : [])) };
+    return {
+      calculo,
+      eventos,
+      costos,
+      parametros,
+      cargas: vigentes.flatMap((v): Carga[] => (v ? [{ ...v.carga, conjunto: v.carga.conjunto ?? "inmuebles" }] : [])),
+      usuario,
+      agenda,
+    };
   }
 }

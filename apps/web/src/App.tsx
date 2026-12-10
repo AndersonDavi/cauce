@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import {
   Boton,
   BotonRiel,
@@ -27,14 +27,14 @@ import {
   MenuUsuario,
   numero,
   RielNavegacion,
-  Segmentado,
-} from "./ui";
+  Segmentado, BotonEnlace } from "./ui";
 import { useCauce } from "./estado/cauce";
 import { useRuta, type Ruta } from "./estado/ruta";
 import { MODO } from "./api/cliente";
 import { GUIAS } from "./guias";
 import { mostrarGuia, repetirGuia } from "./ui";
 import { ALTURAS, CAPAS_POR_DEFECTO, Mapa, TODAS_LAS_CAPAS, type CapasMapa, type ModoMapa } from "./mapa/Mapa";
+import { enlaceRuta, MAXIMO_PARADAS, useAgendaMapa } from "./mapa/agenda";
 import { Prioridad } from "./vistas/Prioridad";
 import { Detalle } from "./vistas/Detalle";
 import { Perfil } from "./vistas/Perfil";
@@ -114,6 +114,11 @@ function Territorio({ publico }: { publico: boolean }) {
     setCapasEstado(c);
   };
   const conPlan = !publico && c.vistaMapa === "despues";
+  // Agenda de visitas en el mapa: el funcionario de campo, la suya; planeación y superadministrador, la de todos.
+  const rol = c.sesion?.rol;
+  const conAgenda = !publico && (rol === "campo" || rol === "planeacion" || rol === "superadmin");
+  const puesto = useCallback((id: string) => c.resultadoPorId.get(id)?.posicion ?? Infinity, [c.resultadoPorId]);
+  const agendaMapa = useAgendaMapa(conAgenda, rol === "campo" ? (c.perfil?.nombre ?? c.sesion?.usuario ?? null) : null, c.inmueblePorId, puesto);
   const { localidad, barrio, id_zona } = c.filtros;
   // Con una intervención del plan abierta, el contorno marca su zona: los puntos se leen dentro de ella.
   const zonaIntervencion = publico ? "" : (c.intervencion?.id_zona ?? "");
@@ -191,6 +196,7 @@ function Territorio({ publico }: { publico: boolean }) {
             encuadre={c.filtros.id_zona || null}
             soloZonas={publico}
             riesgoZona={publico ? riesgoZona : null}
+            agenda={conAgenda ? agendaMapa.todos : []}
           />
         ) : (
           <Esqueleto ancho="100%" alto="100%" style={{ borderRadius: 0 }} />
@@ -222,11 +228,12 @@ function Territorio({ publico }: { publico: boolean }) {
               { id: "zonas", etiqueta: "Zonas de amenaza", activa: capas.zonas },
               { id: "cauces", etiqueta: "Cauces", activa: capas.cauces },
               { id: "nombres", etiqueta: "Nombres de las zonas", activa: capas.nombres },
+              ...(conAgenda ? [{ id: "agenda", etiqueta: "Visitas agendadas y ruta de hoy", activa: capas.agenda }] : []),
             ]}
             onCambio={(id, activa) => setCapas({ ...capas, [id]: activa })}
             atajos={[
               ...(!publico
-                ? [{ etiqueta: "Solo inmuebles", onClick: () => setCapas({ zonas: false, calor: false, cauces: false, nombres: false, relieve: false, edificios: false }) }]
+                ? [{ etiqueta: "Solo inmuebles", onClick: () => setCapas({ zonas: false, calor: false, cauces: false, nombres: false, relieve: false, edificios: false, agenda: capas.agenda }) }]
                 : []),
               { etiqueta: "Mostrar todo", onClick: () => setCapas(TODAS_LAS_CAPAS) },
             ]}
@@ -253,6 +260,16 @@ function Territorio({ publico }: { publico: boolean }) {
           {capas.relieve && (
             <Leyenda titulo="Altura" filas={ALTURAS.slice(0, 5).map((a, i) => ({ color: a.color, etiqueta: i === 4 ? `${a.m} m o más` : `${a.m} m`, forma: "area" as const }))} />
           )}
+          {conAgenda && capas.agenda && agendaMapa.todos.length > 0 && (
+            <Leyenda
+              titulo="Agenda"
+              filas={[
+                { color: "var(--tinta)", etiqueta: "Visita de hoy (en orden)" },
+                ...(agendaMapa.otros.length ? [{ color: "#a1a1aa", etiqueta: "Agendada otro día" }] : []),
+                ...(agendaMapa.todos.some((p) => p.atrasada) ? [{ color: "#e5484d", etiqueta: "Atrasada" }] : []),
+              ]}
+            />
+          )}
           {!publico && <Leyenda titulo="Riesgo" filas={(["critico", "alto", "medio", "bajo"] as const).map((n) => ({ color: COLOR_NIVEL[n], etiqueta: ETIQUETA_NIVEL[n] }))} />}
           {publico && capas.zonas && <Leyenda titulo="Riesgo de la zona" filas={TRAMOS_ZONA.map((t) => ({ color: COLOR_NIVEL[t.nivel], etiqueta: t.etiqueta }))} />}
           {(capas.zonas || capas.cauces) && (
@@ -267,6 +284,26 @@ function Territorio({ publico }: { publico: boolean }) {
             />
           )}
         </div>
+        {conAgenda && capas.agenda && agendaMapa.ruta.length > 0 && (
+          <div className={conPlan ? "mapa__ruta mapa__ruta--alta" : "mapa__ruta"} role="region" aria-label="Ruta de hoy">
+            <span className="mapa__ruta-titulo">
+              Ruta de hoy · {agendaMapa.ruta.length} visita{agendaMapa.ruta.length === 1 ? "" : "s"}
+              {agendaMapa.ruta.some((p) => p.atrasada) && <span className="mapa__ruta-nota"> · incluye atrasadas</span>}
+            </span>
+            <span className="mapa__ruta-nota">
+              {rol === "campo" ? "En orden: la más urgente primero y luego la más cercana." : "De todos los funcionarios, en orden: la más urgente y luego la más cercana."}
+              {agendaMapa.ruta.length > MAXIMO_PARADAS ? ` Google Maps abre las primeras ${MAXIMO_PARADAS}.` : ""}
+            </span>
+            <div className="mapa__ruta-acciones">
+              <BotonEnlace tamano="s" variante="primario" href={enlaceRuta(agendaMapa.ruta)} target="_blank" rel="noopener noreferrer">
+                Abrir ruta en Google Maps
+              </BotonEnlace>
+              <BotonEnlace tamano="s" href="#/visitas">
+                Ver agenda
+              </BotonEnlace>
+            </div>
+          </div>
+        )}
         {conPlan && (
           <button className="mapa__aviso" onClick={() => c.setVistaMapa("antes")}>
             Mapa con el plan ejecutado · ver hoy
