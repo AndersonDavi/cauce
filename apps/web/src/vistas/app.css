@@ -1580,3 +1580,43 @@
     margin-left: 0;
   }
 }
+
+/* Consulta pública: «Qué hacer si vives aquí», bajo la zona elegida. */
+.publico__hacer {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  padding: var(--esp-3);
+  border-radius: var(--radio-s);
+  background: var(--relleno);
+  font-size: var(--texto-s);
+}
+.publico__hacer h3 {
+  margin: 0;
+  font-size: var(--texto-m);
+}
+.publico__hacer h4 {
+  margin: 4px 0 0;
+  font-size: var(--texto-s);
+}
+.publico__hacer ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+}
+.publico__urgente {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--tinta);
+  border-radius: var(--radio-s);
+  background: var(--elevada);
+}
+.publico__urgente--alerta {
+  border-left-color: var(--senal-alerta);
+}
+.publico__llamar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
