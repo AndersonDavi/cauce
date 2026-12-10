@@ -113,3 +113,44 @@ describe("archivos reales: nombres, separador y valores ilegibles", () => {
     expect(mezcla.find((i) => i.id_inmueble === "INM-1")!.num_personas).toBe(9);
   });
 });
+
+describe("valores absurdos, vacíos que pesan y encabezados en español", () => {
+  const cab = "ID Inmueble;Latitud;Longitud;ID Zona;Barrio;Localidad;Número de personas;Año de construcción;Número de pisos;Estrato";
+  const filas = [
+    cab,
+    "A-1;11,01;-74,80;ZI-01;La Playa;Riomar;4;2001;2;2",
+    "A-2;11,01;-74,80;ZI-01;La Playa;Riomar;4;2003;2;2",
+    "A-3;11,01;-74,80;ZI-01;La Playa;Riomar;1e6;3025;500;9",
+    "A-4;11,01;-74,80;ZI-01;La Playa;Riomar;;2026;Infinity;2",
+  ].join(String.fromCharCode(10));
+  const r = limpiarInmuebles(leerCsv(filas), zonas);
+  const por = (id: string) => r.inmuebles.find((i) => i.id_inmueble === id)!;
+
+  it("reconoce «Año de construcción» y «Número de pisos»", () => {
+    expect(por("A-1").anio_construccion_aprox).toBe(2001);
+    expect(por("A-1").num_pisos).toBe(2);
+    expect(por("A-1").num_personas).toBe(4);
+  });
+
+  it("lo que está fuera de rango o no es una cifra se imputa con la zona y se marca", () => {
+    const a3 = por("A-3");
+    expect(a3.num_personas).toBe(4);
+    expect(a3.num_pisos).toBe(2);
+    expect(a3.estrato).toBe(2);
+    expect(a3.anio_construccion_aprox).toBeLessThanOrEqual(new Date().getFullYear());
+    expect(a3.marcas).toContain("valor_corregido");
+    expect(por("A-4").num_pisos).toBe(2);
+  });
+
+  it("personas vacío no queda en 0: se imputa", () => {
+    expect(por("A-4").num_personas).toBe(4);
+    expect(por("A-4").marcas).toContain("valor_corregido");
+  });
+
+  it("avisa las columnas que pesan y no vinieron", () => {
+    const h = r.hallazgos.find((x) => x.tipo === "columna_ausente");
+    expect(h?.ids).toContain("material_predominante");
+    expect(h?.ids).not.toContain("num_personas");
+  });
+});
+

@@ -120,6 +120,7 @@ const TITULO_HALLAZGO: Record<TipoHallazgo, string> = {
   vacio_estado: "Sin estado estructural",
   construccion_nueva: "Construcciones nuevas",
   sin_visita_tecnica: "Sin visita técnica",
+  columna_ausente: "Columnas que no vinieron",
 };
 
 /** Corregido = el dato cambió o se descartó; marcado = se conserva y se señala para vigilar. */
