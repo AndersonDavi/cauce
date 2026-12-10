@@ -12,6 +12,7 @@ import {
   type Inmueble,
   type InmueblesGeoJSON,
   type LecturaLluvia,
+  type ParametrosModelo,
   type ResultadoInmueble,
   type ZonasGeoJSON,
   PARAMETROS_POR_DEFECTO,
@@ -32,8 +33,10 @@ export interface DatosApp {
   carga: Carga;
   /** Con la API: todas las cargas (cada una de un conjunto). Con los datos de ejemplo no viene. */
   cargas?: Carga[];
-  /** Resultados oficiales de la carga (con los pesos por defecto). El front solo los repondera o simula. */
+  /** Resultados oficiales de la carga. El front solo los repondera o simula. */
   resultadosBase: ResultadoInmueble[];
+  /** Con la API: los pesos y cortes guardados por planeación (con ellos salen /resultados, las fichas y los planes). */
+  parametros?: ParametrosModelo;
 }
 
 async function json<T>(url: string): Promise<T> {
@@ -106,7 +109,7 @@ async function cargarMock(): Promise<DatosApp> {
 
 async function cargarReal(): Promise<DatosApp> {
   const api = (ruta: string) => `${PREFIJO_API}${ruta}`;
-  const [zonas, inmueblesGeo, eventos, costos, estaciones, lluvia, cargas, resultadosBase] = await Promise.all([
+  const [zonas, inmueblesGeo, eventos, costos, estaciones, lluvia, cargas, resultadosBase, parametros] = await Promise.all([
     json<ZonasGeoJSON>(api("/zonas")),
     json<InmueblesGeoJSON>(api("/inmuebles")),
     json<EventoHistorico[]>(api("/eventos")),
@@ -115,12 +118,13 @@ async function cargarReal(): Promise<DatosApp> {
     json<LecturaLluvia[]>(api("/lluvia")),
     json<Carga[]>(api("/cargas")),
     json<ResultadoInmueble[]>(api("/resultados")),
+    json<ParametrosModelo>(api("/modelo/parametros")),
   ]);
   // Cada carga es de un conjunto: la de la cabecera es la de inmuebles (no la última, que puede ser de costos).
   const listas = cargas.filter((c) => c.estado === "lista");
   const carga = listas.filter((c) => c.conjunto === "inmuebles").at(-1) ?? listas.at(-1);
   if (!carga) throw new Error("Todavía no hay una carga de datos lista");
-  return { zonas, inmuebles: inmueblesGeo.features.map((f) => f.properties), eventos, costos, estaciones, lluvia, carga, cargas, resultadosBase };
+  return { zonas, inmuebles: inmueblesGeo.features.map((f) => f.properties), eventos, costos, estaciones, lluvia, carga, cargas, resultadosBase, parametros };
 }
 
 export const cargarDatos = (): Promise<DatosApp> => (MODO === "real" ? cargarReal() : cargarMock());

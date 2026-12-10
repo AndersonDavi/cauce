@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { PARAMETROS_POR_DEFECTO, type ConjuntoDatos, type Inmueble, type NivelRiesgo, type ParametrosModelo, type ParametrosPlan, type ResultadoInmueble, type TipoAmenaza, type Usuario } from "@cauce/contrato";
 import { calcularIndicadores, EFECTOS_POR_DEFECTO, generarPlan, PARAMETROS_PLAN_POR_DEFECTO, reponderar, type ResultadoPlan } from "@cauce/motor";
 import { cargarPerfil } from "../api/perfil";
+import { cargarPublico, type DatosPublicos } from "../api/publico";
 import { cargarDatos, hogaresVigentesMock, MODO, puntuarMock, usarHogaresMock, vigilarSesion, type DatosApp, type VersionCarga } from "../api/cliente";
 
 export interface Filtros {
@@ -28,6 +29,8 @@ export type Tema = "claro" | "oscuro";
 
 interface EstadoCauce {
   datos: DatosApp | null;
+  /** Consulta pública con la API: agregados por zona y polígonos (sin inmuebles ni hogares). */
+  publico: DatosPublicos | null;
   error: string | null;
   /** Versiones de los datos, la más reciente primero. En mock viven en la sesión del navegador. */
   historial: VersionCarga[];
@@ -133,6 +136,14 @@ export function CauceProvider({ children }: { children: ReactNode }) {
     [cerrarSesion],
   );
 
+  // Consulta pública con la API: los datos de funcionario piden sesión, así que se cargan las rutas públicas (#48).
+  const [publico, setPublico] = useState<DatosPublicos | null>(null);
+  useEffect(() => {
+    if (MODO !== "real" || sesion?.rol !== "publico") return setPublico(null);
+    setError(null);
+    cargarPublico().then(setPublico, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  }, [sesion]);
+
   const [historial, setHistorial] = useState<VersionCarga[]>([]);
   const [vigentes, setVigentes] = useState<Record<ConjuntoDatos, string>>({ inmuebles: "", hogares: "", zonas: "", eventos: "", costos: "" });
 
@@ -144,6 +155,8 @@ export function CauceProvider({ children }: { children: ReactNode }) {
     cargarDatos().then(
       (d) => {
         setDatos(d);
+        // Con la API se parte de los pesos guardados (#38): así la lista, el plan y la API dan las mismas cifras.
+        if (d.parametros) setParametros(d.parametros);
         // La carga inicial es la primera versión de cada conjunto.
         const id = d.carga.id_carga;
         const mock = MODO === "mock";
@@ -267,6 +280,7 @@ export function CauceProvider({ children }: { children: ReactNode }) {
 
   const valor: EstadoCauce = {
     datos,
+    publico,
     error,
     historial,
     vigentes,
