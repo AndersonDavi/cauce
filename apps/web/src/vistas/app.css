@@ -744,6 +744,14 @@
   font-size: var(--texto-xs);
   color: var(--apagado);
 }
+.publico__nivel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+  color: var(--tinta);
+  white-space: nowrap;
+}
 .publico__barra {
   display: flex;
   height: 8px;

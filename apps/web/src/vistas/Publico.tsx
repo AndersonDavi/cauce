@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { NIVELES } from "@cauce/contrato";
-import { Chip, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, numero } from "../ui";
+import { Chip, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, numero, Punto } from "../ui";
 import { useCauce } from "../estado/cauce";
 import { resumenPublico, tramoZona } from "../api/publico";
 import { inmueblesVigentesMock, MODO } from "../api/cliente";
@@ -56,7 +56,11 @@ export function Publico() {
                 </span>
                 <span className="publico__sub">
                   {ETIQUETA_AMENAZA[z.tipo_amenaza]} · {z.localidad.replace("Localidad ", "")} · Riesgo de la zona:{" "}
-                  <strong style={{ color: COLOR_NIVEL[tramoZona(z).nivel] }}>{tramoZona(z).etiqueta.toLowerCase()}</strong>
+                  {/* El nivel va en el punto, no en el texto: el carmesí de «muy alto» casi no se lee sobre el fondo oscuro. */}
+                  <span className="publico__nivel">
+                    <Punto color={COLOR_NIVEL[tramoZona(z).nivel]} />
+                    <strong>{tramoZona(z).etiqueta.toLowerCase()}</strong>
+                  </span>
                 </span>
               </span>
               <span className="publico__barra" aria-label={`${niveles.critico} críticos, ${niveles.alto} altos, ${niveles.medio} medios, ${niveles.bajo} bajos`}>
