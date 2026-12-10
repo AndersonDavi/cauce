@@ -99,7 +99,13 @@ function Territorio({ publico }: { publico: boolean }) {
     return () => removeEventListener("cauce:pestana", abrir);
   }, []);
   const [modo, setModo] = useState<ModoMapa>(() => (localStorage.getItem("cauce.modoMapa") as ModoMapa | null) ?? "plano");
-  const [abierto, setAbierto] = useState(() => localStorage.getItem("cauce.panel") !== "cerrado");
+  // El panel recuerda si se plegó. La primera vez, al funcionario de campo en el celular se le abre plegado: en terreno
+  // lo que usa es el mapa (su ruta), y con la lista abierta el mapa queda muy bajo.
+  const [abierto, setAbierto] = useState(() => {
+    const guardado = localStorage.getItem("cauce.panel");
+    if (guardado) return guardado !== "cerrado";
+    return !(c.sesion?.rol === "campo" && matchMedia("(max-width: 900px)").matches);
+  });
   const [animar, setAnimar] = useState(() => localStorage.getItem("cauce.animar") !== "no");
   // Capas visibles: al entrar, todo menos relieve y edificios; lo que se cambie se recuerda entre visitas.
   const [capas, setCapasEstado] = useState<CapasMapa>(() => {
@@ -246,8 +252,8 @@ function Territorio({ publico }: { publico: boolean }) {
             ]}
           />
           {verSoloAgenda && (
-            <Boton variante="primario" tamano="s" aria-pressed onClick={() => setSoloAgenda(false)} title="Volver a ver todos los inmuebles">
-              {nombreSoloAgenda} · Ver todo
+            <Boton variante="primario" tamano="s" aria-pressed className="mapa__solo-pill" onClick={() => setSoloAgenda(false)} title="Volver a ver todos los inmuebles">
+              <span className="mapa__solo-nombre">{nombreSoloAgenda} · </span>Ver todo
             </Boton>
           )}
           {modo === "3d" && (
@@ -276,7 +282,7 @@ function Territorio({ publico }: { publico: boolean }) {
                 Ruta de hoy · {agendaMapa.ruta.length} visita{agendaMapa.ruta.length === 1 ? "" : "s"}
                 {agendaMapa.ruta.some((p) => p.atrasada) && <span className="mapa__ruta-nota"> · incluye atrasadas</span>}
               </span>
-              <span className="mapa__ruta-nota">
+              <span className="mapa__ruta-nota mapa__ruta-explica">
                 {rol === "campo" ? "En orden: la más urgente primero y luego la más cercana." : "De todos los funcionarios, en orden: la más urgente y luego la más cercana."}
                 {agendaMapa.ruta.length > MAXIMO_PARADAS ? ` Google Maps abre las primeras ${MAXIMO_PARADAS}.` : ""}
               </span>
@@ -287,7 +293,7 @@ function Territorio({ publico }: { publico: boolean }) {
                 <Boton tamano="s" aria-pressed={verSoloAgenda} onClick={() => { setCapas({ ...capas, agenda: true }); setSoloAgenda(!verSoloAgenda); }}>
                   {verSoloAgenda ? "Ver todo" : nombreSoloAgenda}
                 </Boton>
-                <BotonEnlace tamano="s" variante="fantasma" href="#/visitas">
+                <BotonEnlace tamano="s" variante="fantasma" href="#/visitas" className="mapa__ruta-ver">
                   Ver agenda
                 </BotonEnlace>
               </div>
