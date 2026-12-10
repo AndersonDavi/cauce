@@ -206,7 +206,7 @@ export const HERRAMIENTAS: Herramienta[] = [
   herramienta({
     nombre: "simular_plan",
     descripcion:
-      "Simula el plan de prevención con un presupuesto: cuántos inmuebles críticos hay antes y después, cuántos inmuebles y personas bajan de nivel, cuánto cuesta y qué zonas se atienden primero con qué medida. Sirve para responder cuántos inmuebles críticos bajarían de nivel si se ejecuta el plan.",
+      "Simula el plan de prevención con un presupuesto: cuántos inmuebles críticos hay antes y después, cuántos inmuebles y personas bajan de nivel, cuánto se invierte, cuánto costaría atender todo y qué zonas se atienden primero con qué medida. Sirve para responder cuántos inmuebles críticos bajarían de nivel si se ejecuta el plan y las preguntas de presupuesto o costos.",
     argumentos: z.object({ presupuesto_millones_cop: z.number().positive().max(10_000_000).optional() }),
     esquema: { type: "object", properties: { presupuesto_millones_cop: { type: "number", description: `Presupuesto en millones de pesos (por defecto ${millones(PARAMETROS_PLAN_POR_DEFECTO.presupuesto_cop)})` } } },
     ejecutar: ({ presupuesto_millones_cop }, c) => {
@@ -218,6 +218,13 @@ export const HERRAMIENTAS: Herramienta[] = [
         c.calculo.resultados,
       );
       const dentro = plan.zonas.filter((z) => z.dentro_presupuesto);
+      // Lo mismo que el tope del deslizador de la pestaña Plan (estado/cauce.tsx): el plan sin límite de presupuesto.
+      const costoTodo = generarPlan(
+        { inmuebles: c.calculo.inmuebles, zonas: c.calculo.zonas, costos: c.costos },
+        { ...PARAMETROS_PLAN_POR_DEFECTO, modelo: c.parametros, presupuesto_cop: Number.MAX_SAFE_INTEGER },
+        { id_plan: "simulacion", id_carga: c.calculo.id_carga, autor: "asistente", fecha: "" },
+        c.calculo.resultados,
+      ).plan.meta.costo_total_cop;
       return {
         presupuesto_millones_cop: millones(presupuesto_cop),
         inmuebles_criticos_antes: plan.meta.criticos_antes,
@@ -226,6 +233,7 @@ export const HERRAMIENTAS: Herramienta[] = [
         personas_en_esos_inmuebles: plan.meta.personas_bajan,
         ...plan.meta.vulnerables_bajan,
         costo_total_millones_cop: millones(plan.meta.costo_total_cop),
+        costo_de_atender_todo_millones_cop: millones(costoTodo),
         zonas_atendidas: plan.meta.zonas_atendidas,
         intervenciones_dentro_del_presupuesto: dentro.length,
         intervenciones_que_no_caben: plan.zonas.length - dentro.length,

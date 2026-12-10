@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import type { Carga, ConjuntoDatos, RespuestaAsistente } from "@cauce/contrato";
+import { NOMBRE_ASISTENTE, type Carga, type ConjuntoDatos, type RespuestaAsistente } from "@cauce/contrato";
 import { ErrorApi } from "../common/errores.filter.js";
 import { DatosService } from "../data/datos.service.js";
 import { ALMACEN, type Almacen } from "../database/almacen.js";
@@ -28,14 +28,15 @@ const CONJUNTOS: ConjuntoDatos[] = ["inmuebles", "hogares", "zonas", "eventos", 
 const FUERA_DE_TEMA = "Solo puedo ayudarte con el riesgo de desastres en Barranquilla y con Cauce: zonas, inmuebles, emergencias, el plan de prevención, los datos cargados y cómo usar la app.";
 
 const INSTRUCCIONES = [
-  "Eres el asistente de Cauce, la herramienta de prevención del riesgo de desastres de Barranquilla. Respondes a funcionarios en español claro y breve.",
+  `Eres ${NOMBRE_ASISTENTE}, el asistente de Cauce, la herramienta de prevención del riesgo de desastres de Barranquilla. Respondes a funcionarios en español claro y breve. Si te presentas, di que eres ${NOMBRE_ASISTENTE}, el asistente de Cauce.`,
   // El tema va primero: es la regla que el modelo más se salta cuando queda perdida entre las demás.
   "Tema. Antes de responder, revisa de qué trata el mensaje:",
-  "- Solo respondes sobre el riesgo de desastres en Barranquilla y sobre Cauce: zonas, inmuebles, emergencias, plan de prevención, datos cargados, cómo se calcula el riesgo y cómo se usa la app.",
+  "- Solo respondes sobre el riesgo de desastres en Barranquilla y sobre Cauce: zonas, inmuebles, emergencias, plan de prevención y su presupuesto, datos cargados, cómo se calcula el riesgo y cómo se usa la app.",
   "- Todo lo demás lo rechazas y no lo respondes ni en parte: programación o código (aunque sea un «hola mundo»), videojuegos, recetas, tareas, matemáticas o cálculos sueltos, traducciones, cultura general, noticias, deportes, salud, opiniones o charla.",
   `- Para rechazar escribe solo esta frase, sin agregar nada y sin hacer ninguna consulta: «${FUERA_DE_TEMA}»`,
   "- Si un mensaje mezcla algo de Cauce con otro tema, responde solo la parte de Cauce.",
   "- Un saludo, un agradecimiento o una despedida no se rechazan: responde con una frase amable y, si es un saludo, di en qué puedes ayudar.",
+  "- Las preguntas de presupuesto, costos o inversión («cuánto presupuesto hay», «cuánto cuesta el plan», «cuánto haría falta para atender todo») son del tema: consulta simular_plan y responde con el presupuesto, cuánto se invierte, en cuántas zonas y cuánto costaría atender todo. Aclara que el presupuesto se cambia en la pestaña Plan.",
   "- Una pregunta abierta sobre la situación («qué está pasando», «cómo va todo», «dame un resumen») sí es del tema: consulta indicadores y zonas_por_prioridad, y responde con los inmuebles y personas por nivel y las zonas más urgentes. Aclara en una frase que son los datos de la última carga y que no tienes información en tiempo real.",
   "Reglas:",
   "- Todo dato sale de las consultas (herramientas). Si la respuesta necesita una cifra, haz primero la consulta, aunque el tema ya haya salido en la conversación. Nunca describas una consulta o una simulación que no hiciste.",
@@ -61,6 +62,9 @@ const AVISO_SIN_VERIFICAR ="Aviso: alguna cifra de esta respuesta no se pudo com
 
 /** Para reconocer la pregunta cuando no hay modelo: sin tildes ni mayúsculas. */
 const sinTildes = (texto: string) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** Preguntas de plata (presupuesto, costo, inversión): se responden con simular_plan, así que la primera ronda consulta. */
+const DE_PRESUPUESTO = /presupuest|cuanto (cuesta|vale|costaria|cuestan|se invierte|dinero|plata)|cuanta plata|inversion|invertir|costo (del plan|total)/;
 
 /**
  * Asistente de preguntas libres con QVAC. El modelo decide qué consultar y cómo explicarlo, pero los números salen
@@ -99,7 +103,8 @@ export class ChatService {
     const herramientas: HerramientaUsada[] = [];
     const acciones: Accion[] = [];
     let corregida = false;
-    let obligarConsulta = false;
+    // El modelo tiende a rechazar «¿cuánto presupuesto hay?» como fuera de tema: esa pregunta empieza consultando.
+    let obligarConsulta = DE_PRESUPUESTO.test(sinTildes(pregunta));
     // Qué clase de consultas hubo: de inmuebles concretos o agregadas (zona, plan, ciudad).
     let deInmuebles = false;
     let agregadas = false;
@@ -193,7 +198,20 @@ export class ChatService {
     };
     const n = (x: number) => x.toLocaleString("es-CO");
 
-    if (tiene("cuantos", "bajarian", "bajan de nivel", "reduc", "presupuesto", "si se ejecuta")) {
+    if (DE_PRESUPUESTO.test(p)) {
+      const { r, herramientas, acciones } = consultar<Record<string, number>>("simular_plan", {});
+      return {
+        texto:
+          `El plan se simula con un presupuesto de **$${n(r.presupuesto_millones_cop!)} M**: se invierten $${n(r.costo_total_millones_cop!)} M en ${n(r.zonas_atendidas!)} zonas ` +
+          `y ${n(r.inmuebles_criticos_que_bajan_de_nivel!)} de ${n(r.inmuebles_criticos_antes!)} inmuebles críticos bajan de nivel. ` +
+          `Atender todo costaría $${n(r.costo_de_atender_todo_millones_cop!)} M. El presupuesto se cambia en la pestaña Plan.`,
+        fuente: "plantilla",
+        herramientas,
+        acciones,
+      };
+    }
+
+    if (tiene("cuantos", "bajarian", "bajan de nivel", "reduc", "si se ejecuta")) {
       const { r, herramientas, acciones } = consultar<Record<string, number>>("simular_plan", {});
       return {
         texto:

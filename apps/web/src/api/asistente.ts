@@ -12,6 +12,8 @@ import { NOMBRE_ASISTENTE } from "../ui/nombre-asistente";
 export interface ContextoAsistente {
   simulacion: ResultadoPlan | null;
   presupuesto: number;
+  /** Lo que costaría atender todo: el tope del deslizador de presupuesto. */
+  costoTotal: number;
   parametros: ParametrosModelo;
   resultados: ResultadoInmueble[];
   inmueblePorId: Map<string, Inmueble>;
@@ -143,7 +145,22 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
     };
   }
 
-  // 2. ¿Cuántos críticos bajan?
+  // 2. ¿Cuánto presupuesto hay? (va antes que "cuántos críticos": "¿cuánto cuesta?" no es esa pregunta)
+  if (/presupuest|cuanto (cuesta|vale|costaria|cuestan|se invierte|dinero|plata)|cuanta plata|inversion|invertir|costo (del plan|total)/.test(p)) {
+    if (!plan) return sinDatos();
+    const m = plan.meta;
+    return {
+      texto:
+        `El plan se simula con un presupuesto de **${millones(c.presupuesto)}**: se invierten ${millones(m.costo_total_cop)} en ${n(m.zonas_atendidas)} zonas ` +
+        `y ${n(m.inmuebles_bajan)} de ${n(m.criticos_antes)} inmuebles críticos bajan de nivel. ` +
+        `Atender todo costaría ${millones(c.costoTotal)}. El presupuesto se cambia con el deslizador de la pestaña Plan.`,
+      fuente: "plantilla",
+      herramientas: [{ nombre: "simular_plan", resumen: `presupuesto ${millones(c.presupuesto)}` }],
+      acciones: [{ etiqueta: "Ver el plan", ruta: "#/territorio?pestana=plan" }],
+    };
+  }
+
+  // 3. ¿Cuántos críticos bajan?
   if (tiene("cuantos", "criticos", "bajarian", "bajan de nivel", "reduce", "reduccion")) {
     if (!plan) return sinDatos();
     const m = plan.meta;
@@ -160,7 +177,7 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
     };
   }
 
-  // 3. ¿Cuándo fue la última carga?
+  // 4. ¿Cuándo fue la última carga?
   if (tiene("ultima carga", "ultimo cargue", "ultimo carga", "cuando se cargo", "cuando fue", "version vigente", "actualizad")) {
     const lineas = Object.entries(c.vigentes)
       .map(([conjunto, id]) => {
@@ -176,7 +193,7 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
     };
   }
 
-  // 4. ¿Cómo cargo datos?
+  // 5. ¿Cómo cargo datos?
   if (tiene("cargo", "cargar", "subir", "subo", "plantilla", "formato", "csv", "excel", "xlsx")) {
     return {
       texto:
@@ -190,7 +207,7 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
     };
   }
 
-  // 5. ¿Cómo se calcula el riesgo?
+  // 6. ¿Cómo se calcula el riesgo?
   if (tiene("calcula", "formula", "puntaje", "modelo", "como se mide", "nivel de riesgo")) {
     const prm = c.parametros;
     return {
@@ -258,7 +275,8 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
 
   return {
     texto:
-      "Todavía no sé responder eso con los datos de ejemplo. Puedo decirte qué zonas atender primero, cuántos críticos bajan con el plan, cuándo fue la última carga, cómo cargar datos o cómo se calcula el riesgo.",
+      // Sin nombrar la pantalla «Cargar datos»: accionesDeTexto pondría su botón, que aquí no viene al caso.
+      "Todavía no sé responder eso con los datos de ejemplo. Puedo decirte qué zonas atender primero, cuántos críticos bajan con el plan, cuánto presupuesto usa, cuándo fue la última carga, cómo se suben archivos o cómo se calcula el riesgo.",
     fuente: "plantilla",
     herramientas: [],
     acciones: [],
