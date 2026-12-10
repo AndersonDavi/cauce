@@ -119,6 +119,12 @@ function Territorio({ publico }: { publico: boolean }) {
   const conAgenda = !publico && (rol === "campo" || rol === "planeacion" || rol === "superadmin");
   const puesto = useCallback((id: string) => c.resultadoPorId.get(id)?.posicion ?? Infinity, [c.resultadoPorId]);
   const agendaMapa = useAgendaMapa(conAgenda, rol === "campo" ? (c.perfil?.nombre ?? c.sesion?.usuario ?? null) : null, c.inmueblePorId, puesto);
+  // «Solo mi agenda»: el mapa se acerca a las visitas agendadas y atenúa los demás inmuebles (como una intervención del
+  // plan abierta). Sin visitas agendadas no hay nada que mostrar y vuelve a todo.
+  const [soloAgenda, setSoloAgenda] = useState(false);
+  const idsAgenda = useMemo(() => new Set(agendaMapa.todos.map((p) => p.id_inmueble)), [agendaMapa.todos]);
+  const verSoloAgenda = soloAgenda && conAgenda && idsAgenda.size > 0;
+  const nombreSoloAgenda = rol === "campo" ? "Solo mi agenda" : "Solo la agenda";
   const { localidad, barrio, id_zona } = c.filtros;
   // Con una intervención del plan abierta, el contorno marca su zona: los puntos se leen dentro de ella.
   const zonaIntervencion = publico ? "" : (c.intervencion?.id_zona ?? "");
@@ -183,8 +189,8 @@ function Territorio({ publico }: { publico: boolean }) {
             inmuebles={c.datos?.inmuebles ?? []}
             resultadoPorId={conPlan ? c.despuesPorId : c.resultadoPorId}
             // Con una intervención del plan abierta, solo sus inmuebles se ven con fuerza; el resto queda tenue.
-            visibles={!publico && c.intervencion ? c.intervencion.inmuebles : c.visibles}
-            enfoque={publico ? null : (c.intervencion?.inmuebles ?? null)}
+            visibles={!publico && c.intervencion ? c.intervencion.inmuebles : verSoloAgenda ? idsAgenda : c.visibles}
+            enfoque={publico ? null : (c.intervencion?.inmuebles ?? (verSoloAgenda ? idsAgenda : null))}
             zonasVisibles={publico ? null : c.zonasVisibles}
             seleccion={c.seleccion}
             onSeleccion={c.seleccionar}
@@ -235,9 +241,15 @@ function Territorio({ publico }: { publico: boolean }) {
               ...(!publico
                 ? [{ etiqueta: "Solo inmuebles", onClick: () => setCapas({ zonas: false, calor: false, cauces: false, nombres: false, relieve: false, edificios: false, agenda: capas.agenda }) }]
                 : []),
-              { etiqueta: "Mostrar todo", onClick: () => setCapas(TODAS_LAS_CAPAS) },
+              ...(conAgenda && idsAgenda.size > 0 ? [{ etiqueta: nombreSoloAgenda, onClick: () => { setCapas({ ...capas, agenda: true }); setSoloAgenda(true); } }] : []),
+              { etiqueta: "Mostrar todo", onClick: () => { setCapas(TODAS_LAS_CAPAS); setSoloAgenda(false); } },
             ]}
           />
+          {verSoloAgenda && (
+            <Boton variante="primario" tamano="s" aria-pressed onClick={() => setSoloAgenda(false)} title="Volver a ver todos los inmuebles">
+              {nombreSoloAgenda} · Ver todo
+            </Boton>
+          )}
           {modo === "3d" && (
             <Boton
               variante={animar ? "primario" : "secundario"}
@@ -270,9 +282,12 @@ function Territorio({ publico }: { publico: boolean }) {
               </span>
               <div className="mapa__ruta-acciones">
                 <BotonEnlace tamano="s" variante="primario" href={enlaceRuta(agendaMapa.ruta)} target="_blank" rel="noopener noreferrer">
-                  Abrir ruta en Google Maps
+                  Abrir en Google Maps
                 </BotonEnlace>
-                <BotonEnlace tamano="s" href="#/visitas">
+                <Boton tamano="s" aria-pressed={verSoloAgenda} onClick={() => { setCapas({ ...capas, agenda: true }); setSoloAgenda(!verSoloAgenda); }}>
+                  {verSoloAgenda ? "Ver todo" : nombreSoloAgenda}
+                </Boton>
+                <BotonEnlace tamano="s" variante="fantasma" href="#/visitas">
                   Ver agenda
                 </BotonEnlace>
               </div>

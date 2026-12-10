@@ -1302,7 +1302,7 @@
   pointer-events: auto;
   display: grid;
   gap: 4px;
-  width: min(360px, 100%);
+  width: min(420px, 100%);
   padding: 10px 12px;
   border: 1px solid var(--borde);
   border-radius: var(--radio-m);
