@@ -1,13 +1,14 @@
+import { randomUUID } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
-import type { CambioClave, CambiosPerfil, Sesion, Usuario } from "@cauce/contrato";
+import type { CambioClave, CambiosPerfil, NuevoGestor, Sesion, Usuario } from "@cauce/contrato";
 import { enviarCorreo } from "../common/correo.js";
 import { ErrorApi } from "../common/errores.filter.js";
 import { CONFIG, type Config } from "../config.js";
 import { codigoAlAzar, coincide, huellaDe } from "./claves.js";
 import type { CodigoRecuperacion, Cuenta, Foto, Huella } from "./sesion.tipos.js";
 
-/** Usuarios de prueba, uno por rol. No hay registro: en una entidad saldrían de su directorio institucional. */
+/** Usuarios de prueba, uno por rol. Los demás gestores los crea el superadministrador (gestores.service.ts). */
 const USUARIOS_DEMO: Omit<Cuenta, "clave">[] = [
   { usuario: "planeacion", id_usuario: "u-planeacion", nombre: "Planeación (demo)", rol: "planeacion", correo: "planeacion@cauce.example", foto_url: null },
   { usuario: "campo", id_usuario: "u-campo", nombre: "Campo (demo)", rol: "campo", correo: "campo@cauce.example", foto_url: null },
@@ -31,7 +32,7 @@ function tipoDeImagen(b: Buffer): string | null {
 }
 
 /** Lo que sale de una cuenta: los datos del contrato, sin el nombre de ingreso ni la huella de la clave. */
-function publico({ usuario: _usuario, clave: _clave, ...datos }: Cuenta): Usuario {
+export function publico({ usuario: _usuario, clave: _clave, ...datos }: Cuenta): Usuario {
   return { ...datos };
 }
 
@@ -50,6 +51,11 @@ export class SesionService {
     this.jwt = new JwtService({ secret: config.secretoSesion, signOptions: { expiresIn: DURACION, algorithm: "HS256" }, verifyOptions: { algorithms: ["HS256"] } });
     // Misma clave de demostración, pero cada cuenta con su propia sal: las huellas no se repiten.
     this.cuentas = USUARIOS_DEMO.map((u) => ({ ...u, clave: huellaDe(config.claveDemo) }));
+    if (config.superadmin) {
+      this.cuentas.push({ usuario: "superadmin", id_usuario: "u-superadmin", nombre: "Superadministrador", rol: "superadmin", correo: config.superadmin.correo, foto_url: null, clave: huellaDe(config.superadmin.clave) });
+    } else {
+      this.log.warn("Sin SUPERADMIN_CORREO y SUPERADMIN_CLAVE no hay superadministrador: nadie puede crear cuentas de gestores");
+    }
     if (config.secretoGenerado) this.log.warn("Sin SECRETO_SESION: se generó uno temporal y las sesiones se pierden al reiniciar");
   }
 
@@ -60,7 +66,8 @@ export class SesionService {
     const cuenta = this.cuentas.find((u) => u.usuario === buscado || u.correo.toLowerCase() === buscado);
     // La clave se compara siempre, exista o no el usuario, para que la respuesta tarde lo mismo.
     const claveCorrecta = coincide(clave, cuenta?.clave ?? this.huellaDeRelleno);
-    if (!cuenta || !claveCorrecta) throw new ErrorApi(401, "Usuario o clave incorrectos");
+    // Una cuenta invitada que aún no elige su clave no entra con ninguna.
+    if (!cuenta?.clave || !claveCorrecta) throw new ErrorApi(401, "Usuario o clave incorrectos");
     return this.sesionDe(cuenta);
   }
 
@@ -80,7 +87,8 @@ export class SesionService {
     const cuenta = this.cuentaDe(id_usuario);
     if (cambios.correo !== undefined) {
       const correo = cambios.correo.trim().toLowerCase();
-      if (this.cuentas.some((u) => u !== cuenta && u.correo.toLowerCase() === correo)) throw new ErrorApi(409, "Ese correo ya lo usa otra cuenta");
+      // También contra el nombre de ingreso: el de un gestor invitado es el correo con el que se creó.
+      if (this.cuentas.some((u) => u !== cuenta && (u.correo.toLowerCase() === correo || u.usuario === correo))) throw new ErrorApi(409, "Ese correo ya lo usa otra cuenta");
       cuenta.correo = correo;
     }
     if (cambios.nombre !== undefined) cuenta.nombre = cambios.nombre.trim();
@@ -89,7 +97,7 @@ export class SesionService {
 
   cambiarClave(id_usuario: string, cambio: CambioClave): void {
     const cuenta = this.cuentaDe(id_usuario);
-    if (!coincide(cambio.actual, cuenta.clave)) throw new ErrorApi(400, "La clave actual no es correcta");
+    if (!cuenta.clave || !coincide(cambio.actual, cuenta.clave)) throw new ErrorApi(400, "La clave actual no es correcta");
     cuenta.clave = huellaDe(cambio.nueva);
   }
 
@@ -99,7 +107,8 @@ export class SesionService {
    */
   pedirRecuperacion(correo: string): void {
     const cuenta = this.cuentaPorCorreo(correo);
-    if (!cuenta) return;
+    // Una cuenta invitada elige su primera clave con el enlace de la invitación, no con un código.
+    if (!cuenta?.clave) return;
     const ahora = Date.now();
     const previa = this.recuperaciones.get(cuenta.id_usuario);
     if (previa && ahora - previa.pedido < ESPERA_ENTRE_CODIGOS_MS) return;
@@ -125,6 +134,36 @@ export class SesionService {
     if (!coincide(codigo, pendiente.codigo)) throw new ErrorApi(400, CODIGO_INVALIDO);
     this.recuperaciones.delete(cuenta.id_usuario);
     cuenta.clave = huellaDe(nueva);
+    return this.sesionDe(cuenta);
+  }
+
+  /** Todas las cuentas, en el orden en que se crearon. */
+  todas(): readonly Cuenta[] {
+    return this.cuentas;
+  }
+
+  cuenta(id_usuario: string): Cuenta | undefined {
+    return this.cuentas.find((u) => u.id_usuario === id_usuario);
+  }
+
+  /** Crea la cuenta de un gestor, sin clave: ingresa con su correo cuando la elija. */
+  crear(datos: NuevoGestor): Cuenta {
+    const correo = datos.correo.trim().toLowerCase();
+    if (this.cuentas.some((u) => u.correo.toLowerCase() === correo || u.usuario === correo)) throw new ErrorApi(409, "Ese correo ya lo usa otra cuenta");
+    const cuenta: Cuenta = { usuario: correo, id_usuario: `u-${randomUUID()}`, nombre: datos.nombre.trim(), rol: datos.rol, correo, foto_url: null, clave: null };
+    this.cuentas.push(cuenta);
+    return cuenta;
+  }
+
+  /** Solo para deshacer una cuenta recién creada cuya invitación no se pudo enviar. */
+  quitar(id_usuario: string): void {
+    const i = this.cuentas.findIndex((u) => u.id_usuario === id_usuario && u.clave === null);
+    if (i >= 0) this.cuentas.splice(i, 1);
+  }
+
+  /** El gestor invitado elige su clave: la cuenta queda activa y se abre la sesión, igual que el ingreso. */
+  activar(cuenta: Cuenta, clave: string): Sesion {
+    cuenta.clave = huellaDe(clave);
     return this.sesionDe(cuenta);
   }
 

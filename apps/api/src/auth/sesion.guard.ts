@@ -16,7 +16,7 @@ export const UsuarioActual = createParamDecorator((_dato: unknown, contexto: Exe
   return usuario;
 });
 
-const FUNCIONARIOS: Rol[] = ["planeacion", "campo", "admin_datos"];
+const FUNCIONARIOS: Rol[] = ["planeacion", "campo", "admin_datos", "superadmin"];
 
 /** Roles de cada ruta, tomados del contrato: "GET /cargas/:id" → roles. Una sola tabla para front y back. */
 const ROLES_POR_RUTA = new Map<string, readonly Rol[]>(Object.values(RUTAS).map((r) => [`${r.metodo} ${r.ruta}`, r.roles]));

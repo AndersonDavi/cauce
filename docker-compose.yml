@@ -23,6 +23,11 @@ services:
       DATABASE_URL: postgres://cauce:${POSTGRES_PASSWORD:-}@db:5432/cauce
       SECRETO_SESION: ${SECRETO_SESION:-}
       CLAVE_DEMO: ${CLAVE_DEMO:-cauce-demo}
+      # Superadministrador (crea las cuentas de los gestores). Sin las dos variables no hay ninguno.
+      SUPERADMIN_CORREO: ${SUPERADMIN_CORREO:-}
+      SUPERADMIN_CLAVE: ${SUPERADMIN_CLAVE:-}
+      # Dirección con la que la gente abre la web: va en los enlaces de invitación que salen por correo.
+      URL_WEB: ${URL_WEB:-http://127.0.0.1:8080}
       # Avisos reales por Telegram y correo (Brevo). Sin estas variables, esos canales quedan simulados.
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}

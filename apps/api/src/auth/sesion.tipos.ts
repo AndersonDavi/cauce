@@ -10,8 +10,20 @@ export interface Huella {
   valor: Buffer;
 }
 
-/** Una cuenta: los datos del contrato, el nombre con el que ingresa y la huella de su clave. */
-export type Cuenta = Usuario & { usuario: string; clave: Huella };
+/**
+ * Una cuenta: los datos del contrato, el nombre con el que ingresa y la huella de su clave. La clave es null mientras
+ * el gestor invitado no la elija: con esa cuenta todavía no se puede ingresar.
+ */
+export type Cuenta = Usuario & { usuario: string; clave: Huella | null };
+
+/** El enlace enviado a una cuenta invitada. Se guarda por la huella del token, nunca el token. */
+export interface InvitacionPendiente {
+  id_usuario: string;
+  /** Cuándo se envió (ms): no se manda otro antes de un minuto. */
+  enviada: number;
+  /** Cuándo vence (ms). */
+  vence: number;
+}
 
 /** Un código pedido para recuperar la clave de una cuenta. */
 export interface CodigoRecuperacion {

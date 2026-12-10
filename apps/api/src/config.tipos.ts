@@ -16,16 +16,26 @@ export interface Config {
   secretoGenerado: boolean;
   /** Clave de los usuarios de prueba (ver README). Es de demostración: nunca una clave real. */
   claveDemo: string;
+  /** Cuenta del superadministrador, el único que crea gestores. null = no hay y nadie puede crear cuentas. */
+  superadmin: ConfigSuperadmin | null;
+  /** Dirección pública de la web, sin barra final: con ella se arman los enlaces que van por correo. */
+  urlWeb: string;
   /** Bot de Telegram para los avisos a la zona. null = el canal queda simulado. */
   telegram: ConfigTelegram | null;
-  /** Correo por Brevo: avisos a la zona (si hay buzón de destino) y códigos para recuperar la clave. null = sin correo. */
+  /** Correo por Brevo: avisos a la zona (si hay buzón de destino), códigos para recuperar la clave e invitaciones. null = sin correo. */
   correo: ConfigCorreo | null;
   /** Ingresos por minuto desde una misma dirección antes de responder 429. */
   limiteIngresos: number;
   /** Pedidos de código para recuperar la clave cada 10 minutos desde una misma dirección. */
   limiteRecuperacion: number;
-  /** NODE_ENV=production. En desarrollo, sin Brevo, el código de recuperación sale en el log para poder probar. */
+  /** NODE_ENV=production. En desarrollo, sin Brevo, el código de recuperación y el enlace de invitación salen en el log para poder probar. */
   produccion: boolean;
+}
+
+export interface ConfigSuperadmin {
+  correo: string;
+  /** Clave inicial. Nunca se escribe en logs ni en respuestas. */
+  clave: string;
 }
 
 export interface ConfigTelegram {
