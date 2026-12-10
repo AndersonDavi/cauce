@@ -157,11 +157,16 @@
 .mapa:has(.detalle) .maplibregl-ctrl-top-right {
   transform: translateX(calc(-360px - var(--esp-3) - var(--chat, 0px)));
 }
-/* Con la ficha de un inmueble abierta, las leyendas sobran y se encimarían con ella. */
-.mapa:has(.detalle) .mapa__leyendas {
-  display: none;
+/* Con la ficha de un inmueble abierta (a la derecha), el pie no llega hasta ella: las leyendas que no quepan pasan a otra
+   fila en vez de esconderse. */
+.mapa:has(.detalle) .mapa__pie {
+  max-width: calc(100% - 2 * var(--margen-mapa) - 360px - var(--esp-3) - var(--chat, 0px));
 }
 @container mapa (max-width: 760px) {
+  /* Mapa angosto: la ficha va a lo ancho y taparía las leyendas; ahí sí se esconden. */
+  .mapa:has(.detalle) .mapa__leyendas {
+    display: none;
+  }
   .detalle {
     top: 64px;
     left: var(--esp-3);
@@ -225,10 +230,12 @@
   gap: var(--esp-2);
   pointer-events: none;
 }
+/* Todas las leyendas de una fila miden lo mismo (la más alta manda); si no caben, pasan a otra fila. */
 .mapa__leyendas {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--esp-2);
-  align-items: flex-end;
+  align-items: stretch;
   pointer-events: none;
 }
 
@@ -1348,7 +1355,7 @@
   }
 }
 
-/* Ruta de hoy (agenda de visitas): en el pie izquierdo del mapa, encima de las leyendas. */
+/* Ruta de hoy (agenda de visitas): en el pie izquierdo del mapa, debajo de las leyendas. */
 .mapa__ruta {
   pointer-events: auto;
   display: grid;

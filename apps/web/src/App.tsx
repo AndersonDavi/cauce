@@ -363,9 +363,8 @@ function Territorio({ publico }: { publico: boolean }) {
             {menuCapas}
           </div>
         )}
-        {/* Pie izquierdo del mapa: la ruta de hoy arriba y las leyendas abajo, en el espacio libre junto a los controles. */}
+        {/* Pie izquierdo del mapa: las leyendas arriba (todas de la misma altura) y la ruta de hoy abajo. */}
         <div className="mapa__pie">
-          {!celular && tarjetaRuta}
         <div className="mapa__leyendas">
           {capas.relieve && (
             <Leyenda titulo="Altura" filas={ALTURAS.slice(0, 5).map((a, i) => ({ color: a.color, etiqueta: i === 4 ? `${a.m} m o más` : `${a.m} m`, forma: "area" as const }))} />
@@ -394,6 +393,7 @@ function Territorio({ publico }: { publico: boolean }) {
             />
           )}
         </div>
+          {!celular && tarjetaRuta}
         </div>
         {conPlan && (
           <button className="mapa__aviso" onClick={() => c.setVistaMapa("antes")}>
