@@ -78,8 +78,10 @@ export interface CapasMapa {
   calles: boolean;
   /** Nombres de los barrios y lugares del mapa base (no los de la ciudad ni el departamento). */
   barrios: boolean;
+  /** Las tarjetas de leyenda del mapa (riesgo, amenaza, altura). En el celular tapan buena parte del mapa. */
+  leyendas: boolean;
 }
-export const TODAS_LAS_CAPAS: CapasMapa = { zonas: true, calor: true, cauces: true, nombres: true, relieve: true, edificios: true, agenda: true, calles: true, barrios: true };
+export const TODAS_LAS_CAPAS: CapasMapa = { zonas: true, calor: true, cauces: true, nombres: true, relieve: true, edificios: true, agenda: true, calles: true, barrios: true, leyendas: true };
 /** Al entrar: todo menos el relieve y los edificios, que tapan los inmuebles (se prenden desde "Capas"). */
 export const CAPAS_POR_DEFECTO: CapasMapa = { ...TODAS_LAS_CAPAS, relieve: false };
 

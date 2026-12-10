@@ -179,12 +179,13 @@ function Territorio({ publico }: { publico: boolean }) {
         { id: "nombres", etiqueta: "Nombres de las zonas", activa: capas.nombres },
         { id: "barrios", etiqueta: "Nombres de los barrios", activa: capas.barrios },
         { id: "calles", etiqueta: "Nombres de las calles", activa: capas.calles },
+        { id: "leyendas", etiqueta: "Leyendas del mapa", activa: capas.leyendas },
         ...(conAgenda ? [{ id: "agenda", etiqueta: "Visitas agendadas y ruta del día", activa: capas.agenda }] : []),
       ]}
       onCambio={(id, activa) => setCapas({ ...capas, [id]: activa })}
       atajos={[
         ...(!publico
-          ? [{ etiqueta: "Solo inmuebles", onClick: () => setCapas({ zonas: false, calor: false, cauces: false, nombres: false, relieve: false, edificios: false, calles: false, barrios: false, agenda: capas.agenda }) }]
+          ? [{ etiqueta: "Solo inmuebles", onClick: () => setCapas({ zonas: false, calor: false, cauces: false, nombres: false, relieve: false, edificios: false, calles: false, barrios: false, leyendas: capas.leyendas, agenda: capas.agenda }) }]
           : []),
         ...(conAgenda && idsAgenda.size > 0 ? [{ etiqueta: nombreSoloAgenda, onClick: () => { setCapas({ ...capas, agenda: true }); setSoloAgenda(true); } }] : []),
         { etiqueta: "Mostrar todo", onClick: () => { setCapas(TODAS_LAS_CAPAS); setSoloAgenda(false); } },
@@ -367,6 +368,7 @@ function Territorio({ publico }: { publico: boolean }) {
         )}
         {/* Pie izquierdo del mapa: las leyendas arriba (todas de la misma altura) y la ruta de hoy abajo. */}
         <div className="mapa__pie">
+        {capas.leyendas && (
         <div className="mapa__leyendas">
           {capas.relieve && (
             <Leyenda titulo="Altura" filas={ALTURAS.slice(0, 5).map((a, i) => ({ color: a.color, etiqueta: i === 4 ? `${a.m} m o más` : `${a.m} m`, forma: "area" as const }))} />
@@ -395,6 +397,7 @@ function Territorio({ publico }: { publico: boolean }) {
             />
           )}
         </div>
+        )}
           {!celular && tarjetaRuta}
         </div>
         {conPlan && (
