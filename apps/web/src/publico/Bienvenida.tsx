@@ -41,15 +41,13 @@ export function Bienvenida() {
           <Boton type="submit" variante="primario" bloque disabled={!!buscando}>
             {buscando === "texto" ? "Buscando…" : "Buscar mi casa"}
           </Boton>
-          <Boton variante="fantasma" bloque onClick={miUbicacion} disabled={!!buscando}>
+          <Boton bloque onClick={miUbicacion} disabled={!!buscando}>
             <IconoUbicacion tamano={18} /> {buscando === "gps" ? "Ubicando…" : "Usar mi ubicación"}
           </Boton>
         </form>
         <p className="bienvenida__privacidad">
-          <IconoCandado tamano={16} />
-          <span>
-            <strong>No guardamos tu dirección.</strong> Se busca aquí, en tu teléfono.
-          </span>
+          <IconoCandado tamano={14} />
+          No guardamos tu dirección: se busca en tu teléfono.
         </p>
         <button type="button" className="bienvenida__saltar" onClick={cerrar}>
           Prefiero ver el mapa
