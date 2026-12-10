@@ -111,7 +111,7 @@ export function Login() {
           ) : null}
         </div>
         {vencida && <Aviso>Tu sesión venció. Vuelve a entrar.</Aviso>}
-        <CampoTexto etiqueta="Usuario" valor={usuario} onCambio={setUsuario} autoComplete="username" placeholder="nombre.apellido" />
+        <CampoTexto etiqueta="Usuario o correo" valor={usuario} onCambio={setUsuario} autoComplete="username" placeholder="nombre.apellido" />
         <CampoTexto
           id="login-clave"
           etiqueta="Contraseña"
