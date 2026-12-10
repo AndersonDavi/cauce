@@ -72,7 +72,7 @@ Cómo se cuidan las claves:
 - El correo del código (`src/auth/correo-recuperacion.ts`) lleva HTML con los colores de la app y texto plano. El código
   va en el asunto y en la primera frase ("Tu código de verificación de Cauce es 123456") para que Gmail en el celular
   ofrezca copiarlo desde la notificación. El logo es `infra/correo/logo.png`, que nginx sirve en
-  `<URL_PUBLICA>/correo/logo.png`; sin `URL_PUBLICA` la marca va sin imagen (Gmail no puede pedir el logo a localhost).
+  `<URL_WEB>/correo/logo.png`. Si `URL_WEB` es localhost o una IP local, la marca va sin imagen (Gmail no puede pedirla).
 
 ```bash
 curl -X POST http://127.0.0.1:8787/api/v1/auth/login -H "Content-Type: application/json" -d '{"usuario":"planeacion","clave":"cauce-demo"}'
@@ -216,11 +216,10 @@ Secretos solo por variables de entorno (`.env`, nunca en el repo). `.env.example
 - `SECRETO_SESION`: firma de los tokens. Sin él se genera uno al arrancar y las sesiones se pierden al reiniciar.
 - `CLAVE_DEMO`: clave de los usuarios de prueba.
 - `SUPERADMIN_CORREO` y `SUPERADMIN_CLAVE`: la cuenta del superadministrador. `URL_WEB`: dirección de la web para los
-  enlaces de invitación (por defecto `http://localhost:5173`).
+  enlaces de invitación y, si es pública, el logo de los correos (por defecto `http://localhost:5173`).
 - `ALMACEN` y `DATABASE_URL`: dónde se guardan los datos.
 - `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`; `BREVO_API_KEY`, `CORREO_REMITENTE` y `CORREO_DESTINO`: avisos reales
   (opcionales; sin ellos esos canales quedan simulados).
-- `URL_PUBLICA`: dirección pública de la app, sin `/` al final. Los correos piden de ahí el logo.
 
 La redacción usa un servidor de inferencia de QVAC por HTTP (API compatible con OpenAI): el que presta la organización
 del reto o uno propio con `qvac serve --openai`. Variables: `QVAC_URL`, `QVAC_API_KEY` (token Bearer) y `QVAC_MODELO`.

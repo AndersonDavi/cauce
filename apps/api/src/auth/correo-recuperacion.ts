@@ -10,8 +10,8 @@ export interface DatosCorreoRecuperacion {
   codigo: string;
   minutos: number;
   intentos: number;
-  /** Dirección pública de la app; de ahí sale el logo (/correo/logo.png). null = la marca va sin imagen. */
-  urlPublica: string | null;
+  /** Dirección de la web (URL_WEB). Si es pública, el logo sale de ahí (/correo/logo.png); si no, la marca va sin imagen. */
+  urlWeb: string;
 }
 
 export interface CorreoArmado {
@@ -33,10 +33,29 @@ function escapar(texto: string): string {
   return texto.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-/** Logo en PNG desde la app publicada. Sin dirección pública, un cuadro en tinta con la inicial (no depende de imágenes). */
-function marca(urlPublica: string | null): string {
-  const logo = urlPublica
-    ? `<img src="${escapar(urlPublica)}/correo/logo.png" width="36" height="36" alt="Cauce" style="display:block;border:0;border-radius:8px;">`
+/**
+ * true si un cliente de correo puede pedir imágenes a esa dirección: no a localhost, ni a una IP del propio equipo o de
+ * la red local, ni a algo que no sea http(s).
+ */
+export function esDireccionPublica(url: string): boolean {
+  let host: string;
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return false;
+    host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  } catch {
+    return false;
+  }
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host === "::1" || host === "0.0.0.0") return false;
+  if (/^(127|10)\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || /^169\.254\./.test(host)) return false;
+  if (/^f[cd][0-9a-f]{2}:/.test(host) || /^fe80:/.test(host)) return false;
+  return true;
+}
+
+/** Logo en PNG desde la web publicada. Sin dirección pública, un cuadro en tinta con la inicial (no depende de imágenes). */
+function marca(urlWeb: string): string {
+  const logo = esDireccionPublica(urlWeb)
+    ? `<img src="${escapar(urlWeb)}/correo/logo.png" width="36" height="36" alt="Cauce" style="display:block;border:0;border-radius:8px;">`
     : `<div style="width:36px;height:36px;border-radius:8px;background:#09090b;color:#fafafa;font-family:${FUENTE};font-size:20px;line-height:36px;font-weight:700;text-align:center;">C</div>`;
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
 <td style="vertical-align:middle;">${logo}</td>
@@ -44,7 +63,7 @@ function marca(urlPublica: string | null): string {
 </tr></table>`;
 }
 
-export function correoDeRecuperacion({ nombre, codigo, minutos: m, intentos: i, urlPublica }: DatosCorreoRecuperacion): CorreoArmado {
+export function correoDeRecuperacion({ nombre, codigo, minutos: m, intentos: i, urlWeb }: DatosCorreoRecuperacion): CorreoArmado {
   const minutos = enLetras(m);
   const intentos = enLetras(i);
   const primera = `Tu código de verificación de Cauce es ${codigo}.`;
@@ -75,7 +94,7 @@ export function correoDeRecuperacion({ nombre, codigo, minutos: m, intentos: i, 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f5f3f1;">
 <tr><td align="center" style="padding:40px 16px;">
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;">
-<tr><td style="padding:0 8px 20px 8px;">${marca(urlPublica)}</td></tr>
+<tr><td style="padding:0 8px 20px 8px;">${marca(urlWeb)}</td></tr>
 <tr><td style="background:#ffffff;border:1px solid #ebe8e4;border-radius:18px;padding:36px 36px 32px 36px;font-family:${FUENTE};">
 <h1 style="margin:0 0 12px 0;font-size:24px;line-height:32px;font-weight:700;color:#09090b;letter-spacing:-0.3px;">Recupera tu clave</h1>
 <p style="margin:0 0 8px 0;font-size:15px;line-height:24px;color:#09090b;">Tu código de verificación de Cauce es <strong>${codigo}</strong>.</p>

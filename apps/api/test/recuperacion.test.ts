@@ -2,7 +2,7 @@ import { Logger } from "@nestjs/common";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Sesion } from "@cauce/contrato";
 import { coincide, huellaDe } from "../src/auth/claves.js";
-import { correoDeRecuperacion } from "../src/auth/correo-recuperacion.js";
+import { correoDeRecuperacion, esDireccionPublica } from "../src/auth/correo-recuperacion.js";
 import { CLAVE_DE_PRUEBA, crearPrueba, type Prueba } from "./ayudas.js";
 
 describe("huellas de las claves", () => {
@@ -153,11 +153,18 @@ describe("límite de intentos por conexión", () => {
 });
 
 describe("plantilla del correo de recuperación", () => {
-  const base = { nombre: "Campo", codigo: "482913", minutos: 10, intentos: 5, urlPublica: null };
+  const base = { nombre: "Campo", codigo: "482913", minutos: 10, intentos: 5, urlWeb: "http://127.0.0.1:8080" };
 
-  it("con dirección pública pide el logo a la app; sin ella, la marca va sin imagen", () => {
-    expect(correoDeRecuperacion({ ...base, urlPublica: "https://demo.ejemplo.test" }).html).toContain('src="https://demo.ejemplo.test/correo/logo.png"');
+  it("con URL_WEB pública pide el logo a la web; en local, la marca va sin imagen", () => {
+    expect(correoDeRecuperacion({ ...base, urlWeb: "https://demo.ejemplo.test" }).html).toContain('src="https://demo.ejemplo.test/correo/logo.png"');
     expect(correoDeRecuperacion(base).html).not.toContain("<img");
+  });
+
+  it("reconoce qué direcciones no puede pedir un cliente de correo", () => {
+    for (const local of ["http://localhost:5173", "http://127.0.0.1:8080", "http://[::1]:8080", "http://192.168.1.20", "http://10.0.0.5", "http://172.20.0.3", "http://cauce.localhost", "ftp://ejemplo.test", "no es url"]) {
+      expect(esDireccionPublica(local), local).toBe(false);
+    }
+    for (const publica of ["https://demo-cauce.andersonrueda.com", "https://cauce.ejemplo.test", "http://172.32.0.1"]) expect(esDireccionPublica(publica), publica).toBe(true);
   });
 
   it("escapa el nombre, que cada quien escribe en su perfil", () => {

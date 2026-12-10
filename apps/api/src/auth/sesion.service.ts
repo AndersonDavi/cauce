@@ -196,7 +196,7 @@ export class SesionService {
       codigo,
       minutos: VIGENCIA_CODIGO_MS / 60_000,
       intentos: INTENTOS_CODIGO,
-      urlPublica: this.config.urlPublica,
+      urlWeb: this.config.urlWeb,
     });
     try {
       const r = await enviarCorreo(brevo, cuenta.correo, asunto, texto, html);
