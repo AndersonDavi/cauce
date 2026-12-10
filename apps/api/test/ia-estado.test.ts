@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { EstadoIA } from "@cauce/contrato";
 import { crearPrueba, type Prueba } from "./ayudas.js";
+import { ubicacionQvac } from "../src/ai/qvac.cliente.js";
 
 const TOKEN = "token-secreto-de-prueba";
 const servidor: { http?: Server; modelos: number; autorizaciones: (string | undefined)[] } = { modelos: 0, autorizaciones: [] };
@@ -46,12 +47,12 @@ afterAll(async () => {
 
 describe("estado de la IA", () => {
   it("sin servidor configurado: no disponible y sin modelo", async () => {
-    expect((await sinQvac.como("planeacion").get("/api/v1/ia/estado").expect(200)).body).toEqual({ modelo: "Sin modelo: respuestas de plantilla", servidor: "Sin servidor de QVAC configurado", disponible: false, ultima: null });
+    expect((await sinQvac.como("planeacion").get("/api/v1/ia/estado").expect(200)).body).toEqual({ modelo: "Sin modelo: respuestas de plantilla", servidor: "Sin servidor de QVAC configurado", ubicacion: null, disponible: false, ultima: null });
   });
 
   it("con QVAC: el modelo y quién lo sirve, antes de cualquier respuesta", async () => {
     const estado: EstadoIA = (await conQvac.como("campo").get("/api/v1/ia/estado").expect(200)).body;
-    expect(estado).toEqual({ modelo: "qwen4-mtp", servidor: "QVAC (llama.cpp)", disponible: true, ultima: null });
+    expect(estado).toEqual({ modelo: "qwen4-mtp", servidor: "QVAC (llama.cpp)", ubicacion: "local", disponible: true, ultima: null });
     expect(servidor.autorizaciones.at(-1)).toBe(`Bearer ${TOKEN}`);
   });
 
@@ -74,5 +75,20 @@ describe("estado de la IA", () => {
 
   it("solo para funcionarios", async () => {
     await conQvac.publico().get("/api/v1/ia/estado").expect(401);
+  });
+});
+
+describe("dónde corre QVAC", () => {
+  it("local, en la red o remoto según la dirección", () => {
+    expect(ubicacionQvac("http://127.0.0.1:11435")).toBe("local");
+    expect(ubicacionQvac("http://localhost:11435")).toBe("local");
+    expect(ubicacionQvac("http://host.docker.internal:11435")).toBe("local");
+    expect(ubicacionQvac("http://[::1]:11435")).toBe("local");
+    expect(ubicacionQvac("http://192.168.1.20:11435")).toBe("red");
+    expect(ubicacionQvac("http://10.0.0.5:11435")).toBe("red");
+    expect(ubicacionQvac("http://172.20.0.3:11435")).toBe("red");
+    expect(ubicacionQvac("http://gunter.local:11435")).toBe("red");
+    expect(ubicacionQvac("https://qvac.ejemplo.org")).toBe("remoto");
+    expect(ubicacionQvac("no es una url")).toBe("remoto");
   });
 });
