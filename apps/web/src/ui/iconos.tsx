@@ -84,6 +84,14 @@ export const IconoAvisos = () => (
   </Icono>
 );
 
+/** Editar: un lápiz. */
+export const IconoEditar = () => (
+  <Icono>
+    <path d="M14.5 5.5l4 4" />
+    <path d="M4 20l1-4.5L15.8 4.7a1.4 1.4 0 0 1 2 0l1.5 1.5a1.4 1.4 0 0 1 0 2L8.5 19 4 20z" />
+  </Icono>
+);
+
 /** Gestores: dos personas. */
 export const IconoGestores = () => (
   <Icono>

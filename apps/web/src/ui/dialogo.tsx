@@ -3,7 +3,7 @@
 
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { BotonCerrar } from "./componentes";
+import { Boton, BotonCerrar } from "./componentes";
 
 const ENFOCABLES = 'a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
@@ -65,5 +65,42 @@ export function Dialogo({ abierto, onCerrar, titulo, children, imprimible, ancho
       </div>
     </div>,
     document.body,
+  );
+}
+
+/**
+ * Confirmación en una ventana modal, para acciones que no se deshacen solas (quitar un acceso, borrar…): la pregunta, el
+ * botón de confirmar y "Cancelar". Esc, tocar fuera o la X cancelan; el foco empieza en "Cancelar", lo seguro.
+ */
+export function DialogoConfirmar({ abierto, titulo, children, confirmar, cancelar = "Cancelar", ocupado, deshabilitado, onConfirmar, onCerrar }: {
+  abierto: boolean;
+  /** El botón de confirmar no responde (falta elegir algo, o no hay cambio). */
+  deshabilitado?: boolean;
+  titulo: string;
+  children: ReactNode;
+  confirmar: string;
+  cancelar?: string;
+  ocupado?: boolean;
+  onConfirmar: () => void;
+  onCerrar: () => void;
+}) {
+  const cancelarRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (abierto) requestAnimationFrame(() => cancelarRef.current?.focus());
+  }, [abierto]);
+  return (
+    <Dialogo abierto={abierto} onCerrar={ocupado ? () => {} : onCerrar} titulo={titulo} ancho={460}>
+      <div className="ui-confirmacion">
+        <div className="ui-confirmacion__texto">{children}</div>
+        <div className="ui-confirmacion__botones">
+          <Boton ref={cancelarRef} variante="fantasma" disabled={ocupado} onClick={onCerrar}>
+            {cancelar}
+          </Boton>
+          <Boton variante="primario" disabled={ocupado || deshabilitado} onClick={onConfirmar}>
+            {ocupado ? "Un momento…" : confirmar}
+          </Boton>
+        </div>
+      </div>
+    </Dialogo>
   );
 }
