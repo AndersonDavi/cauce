@@ -74,8 +74,12 @@ export interface CapasMapa {
   edificios: boolean;
   /** Visitas agendadas y la ruta de hoy. */
   agenda: boolean;
+  /** Nombres de las calles del mapa base. */
+  calles: boolean;
+  /** Nombres de los barrios y lugares del mapa base (no los de la ciudad ni el departamento). */
+  barrios: boolean;
 }
-export const TODAS_LAS_CAPAS: CapasMapa = { zonas: true, calor: true, cauces: true, nombres: true, relieve: true, edificios: true, agenda: true };
+export const TODAS_LAS_CAPAS: CapasMapa = { zonas: true, calor: true, cauces: true, nombres: true, relieve: true, edificios: true, agenda: true, calles: true, barrios: true };
 /** Al entrar: todo menos el relieve y los edificios, que tapan los inmuebles (se prenden desde "Capas"). */
 export const CAPAS_POR_DEFECTO: CapasMapa = { ...TODAS_LAS_CAPAS, relieve: false };
 
@@ -373,6 +377,15 @@ function agregarEtiquetas(m: MapaML, fondo: string) {
 /** Último modo pedido por mapa, para que un relieve diferido no se active si ya se salió del 3D. */
 const ultimoModoTres = new WeakMap<MapaML, boolean>();
 
+/** Capa de nombres del mapa base: de calles, de barrios o ninguna de las dos. */
+function nombreBase(l: { id: string; type: string; "source-layer"?: string; sourceLayer?: string }): "calles" | "barrios" | null {
+  if (l.type !== "symbol") return null;
+  const capa = l["source-layer"] ?? l.sourceLayer;
+  if (capa === "transportation_name") return "calles";
+  if (capa === "place" && !/city|state|country|continent|capital/.test(l.id)) return "barrios";
+  return null;
+}
+
 /**
  * El mapa base oscuro es casi negro y no deja ver calles ni manzanas: se aclara a un azul pizarra, con las vías y las
  * construcciones un paso más claras que el suelo.
@@ -386,7 +399,13 @@ function aclararBaseOscura(m: MapaML) {
     else if (l.type === "fill" && (capa === "landuse" || capa === "landcover" || capa === "park")) m.setPaintProperty(l.id, "fill-color", "#1f2a2e");
     else if (l.type === "line" && capa === "transportation") m.setPaintProperty(l.id, "line-color", /casing|rail|tunnel/.test(l.id) ? "#3a4254" : "#6b7690");
     else if (l.type === "line" && capa === "waterway") m.setPaintProperty(l.id, "line-color", "#1d4a78");
-    else if (l.type === "symbol" && l.paint && "text-color" in l.paint) m.setPaintProperty(l.id, "text-color", "#aab3c5");
+    else if (nombreBase(l) === "barrios") {
+      // Los barrios en blanco con un halo oscuro: se leen sobre el relieve y las vías sin competir con los inmuebles.
+      m.setPaintProperty(l.id, "text-color", "#f4f6fa");
+      m.setPaintProperty(l.id, "text-halo-color", "#0b0f18");
+      m.setPaintProperty(l.id, "text-halo-width", 1.4);
+      m.setPaintProperty(l.id, "text-halo-blur", 0.4);
+    } else if (l.type === "symbol" && l.paint && "text-color" in l.paint) m.setPaintProperty(l.id, "text-color", "#aab3c5");
   }
 }
 
@@ -401,6 +420,8 @@ function aplicarModo(m: MapaML, p: MapaProps, base: Map<string, string>, animar:
     let v = vis;
     if (sat && tipo !== "symbol") v = "none";
     if (id === "building" && (tres || !p.capas.edificios)) v = "none";
+    const nombre = nombreBase(m.getLayer(id) as unknown as Parameters<typeof nombreBase>[0]);
+    if (nombre && !p.capas[nombre]) v = "none";
     m.setLayoutProperty(id, "visibility", v);
   }
   ver("satelite", sat);
