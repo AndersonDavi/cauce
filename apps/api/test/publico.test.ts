@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { NIVELES, PARAMETROS_POR_DEFECTO, type Hogar, type Inmueble, type ResultadoInmueble, type ResumenZonaPublico, type ZonasGeoJSON } from "@cauce/contrato";
+import { MINIMO_PUBLICABLE, NIVELES, PARAMETROS_POR_DEFECTO, protegerResumenZona, type Hogar, type Inmueble, type ResultadoInmueble, type ResumenZonaPublico, type ZonasGeoJSON } from "@cauce/contrato";
 import { crearPrueba, datosInternos, type Prueba } from "./ayudas.js";
 import { ModeloService } from "../src/model/modelo.service.js";
 
@@ -40,21 +40,41 @@ describe("resumen público por zona", () => {
     expect(conAlerta).toEqual(["ZD-01", "ZD-03", "ZD-04", "ZI-01", "ZI-02", "ZI-03", "ZI-04", "ZI-05", "ZI-06", "ZI-07"]);
   });
 
-  it("cuenta los inmuebles por nivel y las personas de cada zona", () => {
+  it("cuenta los inmuebles por nivel y las personas de cada zona, protegidos: sin conteos de 1 a 4 y personas a la decena", () => {
     const nivelDe = new Map(resultados.map((r) => [r.id_inmueble, r.nivel]));
+    let ocultos = 0;
     for (const zona of resumen) {
       const deZona = inmuebles.filter((i) => i.id_zona === zona.id_zona);
-      expect(zona.inmuebles_por_nivel).toEqual(Object.fromEntries(NIVELES.map((n) => [n, deZona.filter((i) => nivelDe.get(i.id_inmueble) === n).length])));
-      expect(zona.personas_expuestas).toBe(deZona.reduce((s, i) => s + i.num_personas, 0));
+      for (const n of NIVELES) {
+        const exacto = deZona.filter((i) => nivelDe.get(i.id_inmueble) === n).length;
+        if (exacto > 0 && exacto < MINIMO_PUBLICABLE) {
+          expect(zona.inmuebles_por_nivel[n]).toBeNull();
+          ocultos++;
+        } else expect(zona.inmuebles_por_nivel[n]).toBe(exacto);
+      }
+      const personas = deZona.reduce((s, i) => s + i.num_personas, 0);
+      expect(zona.personas_expuestas % 10).toBe(0);
+      expect(Math.abs(zona.personas_expuestas - personas)).toBeLessThanOrEqual(5);
     }
-    const total = (nivel: (typeof NIVELES)[number]) => resumen.reduce((s, z) => s + z.inmuebles_por_nivel[nivel], 0);
-    expect({ critico: total("critico"), alto: total("alto"), medio: total("medio"), bajo: total("bajo") }).toEqual({ critico: 109, alto: 283, medio: 341, bajo: 177 });
+    // Los totales de la ciudad cuadran con lo que se publica más lo oculto (entre 1 y 4 cada uno).
+    const total = (nivel: (typeof NIVELES)[number]) => resumen.reduce((s, z) => s + (z.inmuebles_por_nivel[nivel] ?? 0), 0);
+    const publicado = total("critico") + total("alto") + total("medio") + total("bajo");
+    expect(publicado).toBeLessThanOrEqual(910);
+    expect(publicado + ocultos * 4).toBeGreaterThanOrEqual(910);
+  });
+
+  it("protegerResumenZona oculta de 1 a 4 y deja el 0 y desde 5", () => {
+    const base = { id_zona: "Z", nombre_zona: "Z", tipo_amenaza: "inundacion" as const, localidad: "", barrios: [], alerta_activa: false };
+    const r = protegerResumenZona({ ...base, inmuebles_por_nivel: { critico: 0, alto: 1, medio: 4, bajo: 5 }, personas_expuestas: 497 });
+    expect(r.inmuebles_por_nivel).toEqual({ critico: 0, alto: null, medio: null, bajo: 5 });
+    expect(r.personas_expuestas).toBe(500);
+    expect(protegerResumenZona({ ...base, inmuebles_por_nivel: { critico: 0, alto: 0, medio: 0, bajo: 0 }, personas_expuestas: 3 }).personas_expuestas).toBe(10);
   });
 
   it("sigue los parámetros que guarda planeación", async () => {
     await prueba.como("planeacion").put("/api/v1/modelo/parametros").send({ pesos: PARAMETROS_POR_DEFECTO.pesos, cortes: { medio: 10, alto: 20, critico: 30 } }).expect(200);
     const conOtrosCortes: ResumenZonaPublico[] = (await prueba.publico().get("/api/v1/publico/zonas").expect(200)).body;
-    expect(conOtrosCortes.reduce((s, z) => s + z.inmuebles_por_nivel.critico, 0)).toBeGreaterThan(109);
+    expect(conOtrosCortes.reduce((s, z) => s + (z.inmuebles_por_nivel.critico ?? 0), 0)).toBeGreaterThan(109);
     await prueba.como("planeacion").put("/api/v1/modelo/parametros").send(PARAMETROS_POR_DEFECTO).expect(200);
     expect((await prueba.publico().get("/api/v1/publico/zonas").expect(200)).body).toEqual(resumen);
   });

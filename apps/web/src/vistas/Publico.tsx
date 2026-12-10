@@ -4,7 +4,10 @@ import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { NIVELES } from "@cauce/contrato";
 import { Chip, COLOR_AMENAZA, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAlerta, IconoAmenaza, IconoReloj, Leyenda, numero, Punto } from "../ui";
 import { useCauce } from "../estado/cauce";
-import { resumenPublico, TRAMOS_ZONA, tramoZona } from "../api/publico";
+import { aproximado, resumenPublico, TRAMOS_ZONA, tramoZona } from "../api/publico";
+
+/** Un conteo publicado: null es «entre 1 y 4», que no se muestra para no señalar una vivienda. */
+const conteo = (n: number | null) => (n === null ? "menos de 5" : numero(n));
 import { inmueblesVigentesMock, MODO } from "../api/cliente";
 import { CONTACTOS, MENSAJE_SIN_PUNTO_ENCUENTRO, QUE_HACER, SI_PASA } from "../ficha/contenido";
 import { MiZona } from "../publico/MiZona";
@@ -19,7 +22,8 @@ export function useResumenPublico() {
   return useMemo(() => {
     const local = MODO === "mock" && datos ? resumenPublico(datos.zonas, inmueblesVigentesMock(), (id) => resultadoPorId.get(id)?.nivel) : [];
     const resumen = publico?.resumen ?? local;
-    return [...resumen].sort((a, b) => b.inmuebles_por_nivel.critico - a.inmuebles_por_nivel.critico || b.inmuebles_por_nivel.alto - a.inmuebles_por_nivel.alto);
+    const n = (z: (typeof resumen)[number], nivel: "critico" | "alto") => aproximado(z.inmuebles_por_nivel[nivel]);
+    return [...resumen].sort((a, b) => n(b, "critico") - n(a, "critico") || n(b, "alto") - n(a, "alto"));
   }, [datos, publico, resultadoPorId]);
 }
 
@@ -96,7 +100,10 @@ function ZonasPublicas() {
       <ul ref={lista} className="publico__zonas">
         {zonas.map((z) => {
           const niveles = z.inmuebles_por_nivel;
-          const total = NIVELES.reduce((s, n) => s + niveles[n], 0);
+          // Con algún conteo oculto (1 a 4), el total exacto lo dejaría deducir: va redondeado a la decena.
+          const oculto = NIVELES.some((n) => niveles[n] === null);
+          const suma = NIVELES.reduce((s, n) => s + aproximado(niveles[n]), 0);
+          const total = oculto ? `cerca de ${numero(Math.round(suma / 10) * 10)}` : numero(suma);
           const elegida = filtros.id_zona === z.id_zona;
           return (
             <li key={z.id_zona}>
@@ -127,11 +134,11 @@ function ZonasPublicas() {
                   </span>
                 </span>
               </span>
-              <span className="publico__barra" aria-label={`${niveles.critico} críticos, ${niveles.alto} altos, ${niveles.medio} medios, ${niveles.bajo} bajos`}>
-                {[...NIVELES].reverse().map((n) => (niveles[n] ? <span key={n} style={{ flex: niveles[n], background: COLOR_NIVEL[n] }} title={`${niveles[n]} ${n}`} /> : null))}
+              <span className="publico__barra" aria-label={`${conteo(niveles.critico)} críticos, ${conteo(niveles.alto)} altos, ${conteo(niveles.medio)} medios, ${conteo(niveles.bajo)} bajos`}>
+                {[...NIVELES].reverse().map((n) => (niveles[n] !== 0 ? <span key={n} style={{ flex: aproximado(niveles[n]), background: COLOR_NIVEL[n] }} title={`${conteo(niveles[n])} ${n}`} /> : null))}
               </span>
               <span className="publico__sub">
-                {numero(total)} inmuebles · {numero(z.personas_expuestas)} personas expuestas · {numero(niveles.critico)} en riesgo crítico
+                {total} inmuebles · cerca de {numero(z.personas_expuestas)} personas expuestas · {conteo(niveles.critico)} en riesgo crítico
               </span>
               </button>
               {/* Al elegir la zona: qué hacer si se vive en ella. Consejos generales por amenaza, nada de una vivienda. */}

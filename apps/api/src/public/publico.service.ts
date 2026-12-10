@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { CONFIG, type Config } from "../config.js";
-import type { ResumenZonaPublico, ZonasGeoJSON } from "@cauce/contrato";
+import { protegerResumenZona, type NivelRiesgo, type ResumenZonaPublico, type ZonasGeoJSON } from "@cauce/contrato";
 import { AlertasService } from "../alerts/alertas.service.js";
 import { DatosService } from "../data/datos.service.js";
 import { ModeloService } from "../model/modelo.service.js";
@@ -49,7 +49,8 @@ export class PublicoService {
 
   private async calcularZonas(): Promise<ResumenZonaPublico[]> {
     const [{ zonas, inmuebles, porId }, conAlerta] = await Promise.all([this.modelo.calculo(), this.alertas.zonasConAlerta()]);
-    const porZona = new Map<string, ResumenZonaPublico>();
+    // Cifras exactas mientras se cuenta; protegerResumenZona las deja como se publican.
+    const porZona = new Map<string, Omit<ResumenZonaPublico, "inmuebles_por_nivel"> & { inmuebles_por_nivel: Record<NivelRiesgo, number> }>();
     // Cada zona viene en varios elementos (polígono alta, polígono media y cauce): se toma una vez.
     for (const { properties: p } of zonas.features) {
       if (porZona.has(p.id_zona)) continue;
@@ -72,6 +73,7 @@ export class PublicoService {
       zona.inmuebles_por_nivel[resultado.nivel]++;
       zona.personas_expuestas += inmueble.num_personas;
     }
-    return [...porZona.values()];
+    // Antes de salir: sin conteos de 1 a 4 y con las personas redondeadas.
+    return [...porZona.values()].map(protegerResumenZona);
   }
 }

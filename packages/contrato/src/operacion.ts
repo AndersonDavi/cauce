@@ -116,16 +116,36 @@ export interface AceptacionInvitacion {
   nueva: string;
 }
 
-/** Vista pública: solo agregados por zona, sin inmuebles ni hogares. */
+/** Vista pública: solo agregados por zona, sin inmuebles ni hogares. Las cifras salen protegidas (protegerResumenZona). */
 export interface ResumenZonaPublico {
   id_zona: string;
   nombre_zona: string;
   tipo_amenaza: TipoAmenaza;
   localidad: string;
   barrios: string[];
-  inmuebles_por_nivel: Record<NivelRiesgo, number>;
+  /** Inmuebles en cada nivel. null: entre 1 y 4, que no se publica (podría señalar una vivienda). */
+  inmuebles_por_nivel: Record<NivelRiesgo, number | null>;
+  /** Personas que viven en los inmuebles de la zona, redondeadas a la decena (al menos 10 si hay alguna). */
   personas_expuestas: number;
   alerta_activa: boolean;
+}
+
+/** Menos de esto no se publica: «2 en riesgo crítico» en una zona pequeña puede señalar una casa (Ley 1581). */
+export const MINIMO_PUBLICABLE = 5;
+
+/**
+ * Las cifras de una zona como se publican: los conteos de 1 a 4 se ocultan (null) y las personas se redondean a la
+ * decena. Es la práctica de la estadística pública para que un agregado no deje reconocer a nadie. La aplica la API
+ * antes de responder, así la cifra exacta no llega al navegador; el modo de ejemplo la aplica igual.
+ */
+export function protegerResumenZona(z: Omit<ResumenZonaPublico, "inmuebles_por_nivel"> & { inmuebles_por_nivel: Record<NivelRiesgo, number> }): ResumenZonaPublico {
+  const ocultar = (n: number) => (n > 0 && n < MINIMO_PUBLICABLE ? null : n);
+  const niveles = z.inmuebles_por_nivel;
+  return {
+    ...z,
+    inmuebles_por_nivel: { bajo: ocultar(niveles.bajo), medio: ocultar(niveles.medio), alto: ocultar(niveles.alto), critico: ocultar(niveles.critico) },
+    personas_expuestas: z.personas_expuestas > 0 ? Math.max(10, Math.round(z.personas_expuestas / 10) * 10) : 0,
+  };
 }
 
 export interface AlertaLluvia {
