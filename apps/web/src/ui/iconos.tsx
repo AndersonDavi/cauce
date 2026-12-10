@@ -102,6 +102,16 @@ export const IconoGestores = () => (
   </Icono>
 );
 
+/** Ruta: dos paradas unidas por un camino punteado. */
+export const IconoRuta = () => (
+  <Icono>
+    <circle cx="6" cy="18" r="2.2" />
+    <path d="M18 9.5c0 2.6-3 5.5-3 5.5s-3-2.9-3-5.5a3 3 0 0 1 6 0Z" />
+    <circle cx="15" cy="9.5" r="0.8" />
+    <path d="M8.2 18H14a2.5 2.5 0 0 0 0-5h-1" strokeDasharray="2 2.2" />
+  </Icono>
+);
+
 /** Visitas de campo: tablero con una marca de revisado. */
 export const IconoVisitas = () => (
   <Icono>

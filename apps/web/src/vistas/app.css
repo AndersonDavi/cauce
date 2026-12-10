@@ -1418,3 +1418,53 @@
     justify-content: center;
   }
 }
+
+/* Celular: la ruta del día es un botón redondo en la columna derecha, bajo el zoom y la info; abre la tarjeta en un globo. */
+.mapa__ruta-flotante {
+  position: absolute;
+  top: calc(var(--margen-mapa) + 132px);
+  /* Centrado con la columna del zoom de MapLibre (29 px de ancho al margen del mapa). */
+  right: calc(var(--margen-mapa) - 4px);
+  z-index: 3;
+}
+.mapa__ruta-boton {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  border: 1px solid var(--borde);
+  border-radius: 50%;
+  background: var(--elevada);
+  color: var(--texto);
+  box-shadow: var(--sombra-suave);
+  cursor: pointer;
+}
+.mapa__ruta-boton--abierto {
+  background: var(--tinta);
+  color: var(--sobre-tinta);
+}
+.mapa__ruta-cuenta {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--senal-alerta);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+.mapa__ruta-globo {
+  position: absolute;
+  top: 0;
+  right: 46px;
+  width: min(320px, calc(100vw - 72px));
+}
+.mapa__ruta-globo .mapa__ruta {
+  width: 100%;
+}

@@ -22,3 +22,4 @@ export * from "./notificaciones";
 export * from "./opciones";
 export * from "./guia";
 export * from "./descarga";
+export * from "./medios";

@@ -27,7 +27,7 @@ import {
   MenuUsuario,
   numero,
   RielNavegacion,
-  Segmentado, BotonEnlace } from "./ui";
+  Segmentado, BotonEnlace, IconoRuta, useCelular } from "./ui";
 import { useCauce } from "./estado/cauce";
 import { useRuta, type Ruta } from "./estado/ruta";
 import { MODO } from "./api/cliente";
@@ -127,6 +127,9 @@ function Territorio({ publico }: { publico: boolean }) {
   const puesto = useCallback((id: string) => c.resultadoPorId.get(id)?.posicion ?? Infinity, [c.resultadoPorId]);
   // Día de la ruta que se ve en el mapa; sin elegir, el primero con visitas (hoy, o el próximo si hoy no hay).
   const [diaRuta, setDiaRuta] = useState<string | null>(null);
+  const celular = useCelular();
+  // En el celular la ruta se abre en un globo desde su botón.
+  const [verRuta, setVerRuta] = useState(false);
   const agendaMapa = useAgendaMapa(conAgenda, rol === "campo" ? (c.perfil?.nombre ?? c.sesion?.usuario ?? null) : null, c.inmueblePorId, puesto, diaRuta);
   const posDia = agendaMapa.dia ? agendaMapa.dias.indexOf(agendaMapa.dia) : -1;
   // «Solo mi agenda»: el mapa se acerca a las visitas agendadas y atenúa los demás inmuebles (como una intervención del
@@ -154,6 +157,48 @@ function Territorio({ publico }: { publico: boolean }) {
     localStorage.setItem("cauce.panel", a ? "abierto" : "cerrado");
     setAbierto(a);
   };
+
+  // Ruta del día: en escritorio, tarjeta en el pie del mapa; en el celular, un botón redondo bajo el de info que la
+  // abre en un globo (la tarjeta fija le quitaba medio mapa y empujaba los controles).
+  const hayRuta = conAgenda && capas.agenda && agendaMapa.ruta.length > 0;
+  const tarjetaRuta = hayRuta ? (
+  <div className="mapa__ruta" role="region" aria-label="Ruta del día">
+                <div className="mapa__ruta-cabeza">
+                  {agendaMapa.dias.length > 1 && (
+                    <Boton tamano="s" variante="fantasma" className="mapa__ruta-flecha" aria-label="Día anterior con visitas" disabled={posDia <= 0} onClick={() => setDiaRuta(agendaMapa.dias[posDia - 1]!)}>
+                      ‹
+                    </Boton>
+                  )}
+                  <span className="mapa__ruta-titulo">
+                    {tituloRuta(agendaMapa.dia!)} · {agendaMapa.ruta.length} visita{agendaMapa.ruta.length === 1 ? "" : "s"}
+                    {agendaMapa.ruta.some((p) => p.atrasada) && <span className="mapa__ruta-nota"> · incluye atrasadas</span>}
+                  </span>
+                  {agendaMapa.dias.length > 1 && (
+                    <Boton tamano="s" variante="fantasma" className="mapa__ruta-flecha" aria-label="Día siguiente con visitas" disabled={posDia >= agendaMapa.dias.length - 1} onClick={() => setDiaRuta(agendaMapa.dias[posDia + 1]!)}>
+                      ›
+                    </Boton>
+                  )}
+                </div>
+                {agendaMapa.dia !== hoyLocal() && !agendaMapa.dias.includes(hoyLocal()) && posDia === 0 && (
+                  <span className="mapa__ruta-nota">{rol === "campo" ? "Hoy no tienes visitas agendadas: esta es la próxima." : "Hoy no hay visitas agendadas: esta es la próxima."}</span>
+                )}
+                <span className="mapa__ruta-nota mapa__ruta-explica">
+                  {rol === "campo" ? "En orden: la más urgente primero y luego la más cercana." : "De todos los funcionarios, en orden: la más urgente y luego la más cercana."}
+                  {agendaMapa.ruta.length > MAXIMO_PARADAS ? ` Google Maps abre las primeras ${MAXIMO_PARADAS}.` : ""}
+                </span>
+                <div className="mapa__ruta-acciones">
+                  <BotonEnlace tamano="s" variante="primario" href={enlaceRuta(agendaMapa.ruta)} target="_blank" rel="noopener noreferrer">
+                    Abrir en Google Maps
+                  </BotonEnlace>
+                  <Boton tamano="s" aria-pressed={verSoloAgenda} onClick={() => { setCapas({ ...capas, agenda: true }); setSoloAgenda(!verSoloAgenda); }}>
+                    {verSoloAgenda ? "Ver todo" : nombreSoloAgenda}
+                  </Boton>
+                  <BotonEnlace tamano="s" variante="fantasma" href="#/visitas" className="mapa__ruta-ver">
+                    Ver agenda
+                  </BotonEnlace>
+                </div>
+              </div>
+  ) : null;
 
   return (
     <main className={abierto ? "cuerpo" : "cuerpo cuerpo--plegado"}>
@@ -278,46 +323,27 @@ function Territorio({ publico }: { publico: boolean }) {
             </Boton>
           )}
         </div>
+        {celular && hayRuta && (
+          <div className="mapa__ruta-flotante">
+            <button
+              type="button"
+              className={verRuta ? "mapa__ruta-boton mapa__ruta-boton--abierto" : "mapa__ruta-boton"}
+              aria-expanded={verRuta}
+              aria-label={`${tituloRuta(agendaMapa.dia!)}: ${agendaMapa.ruta.length} visita${agendaMapa.ruta.length === 1 ? "" : "s"}`}
+              title="Ruta del día"
+              onClick={() => setVerRuta(!verRuta)}
+            >
+              <IconoRuta />
+              <span className="mapa__ruta-cuenta" aria-hidden>
+                {agendaMapa.ruta.length}
+              </span>
+            </button>
+            {verRuta && <div className="mapa__ruta-globo">{tarjetaRuta}</div>}
+          </div>
+        )}
         {/* Pie izquierdo del mapa: la ruta de hoy arriba y las leyendas abajo, en el espacio libre junto a los controles. */}
         <div className="mapa__pie">
-          {conAgenda && capas.agenda && agendaMapa.ruta.length > 0 && (
-            <div className="mapa__ruta" role="region" aria-label="Ruta del día">
-              <div className="mapa__ruta-cabeza">
-                {agendaMapa.dias.length > 1 && (
-                  <Boton tamano="s" variante="fantasma" className="mapa__ruta-flecha" aria-label="Día anterior con visitas" disabled={posDia <= 0} onClick={() => setDiaRuta(agendaMapa.dias[posDia - 1]!)}>
-                    ‹
-                  </Boton>
-                )}
-                <span className="mapa__ruta-titulo">
-                  {tituloRuta(agendaMapa.dia!)} · {agendaMapa.ruta.length} visita{agendaMapa.ruta.length === 1 ? "" : "s"}
-                  {agendaMapa.ruta.some((p) => p.atrasada) && <span className="mapa__ruta-nota"> · incluye atrasadas</span>}
-                </span>
-                {agendaMapa.dias.length > 1 && (
-                  <Boton tamano="s" variante="fantasma" className="mapa__ruta-flecha" aria-label="Día siguiente con visitas" disabled={posDia >= agendaMapa.dias.length - 1} onClick={() => setDiaRuta(agendaMapa.dias[posDia + 1]!)}>
-                    ›
-                  </Boton>
-                )}
-              </div>
-              {agendaMapa.dia !== hoyLocal() && !agendaMapa.dias.includes(hoyLocal()) && posDia === 0 && (
-                <span className="mapa__ruta-nota">{rol === "campo" ? "Hoy no tienes visitas agendadas: esta es la próxima." : "Hoy no hay visitas agendadas: esta es la próxima."}</span>
-              )}
-              <span className="mapa__ruta-nota mapa__ruta-explica">
-                {rol === "campo" ? "En orden: la más urgente primero y luego la más cercana." : "De todos los funcionarios, en orden: la más urgente y luego la más cercana."}
-                {agendaMapa.ruta.length > MAXIMO_PARADAS ? ` Google Maps abre las primeras ${MAXIMO_PARADAS}.` : ""}
-              </span>
-              <div className="mapa__ruta-acciones">
-                <BotonEnlace tamano="s" variante="primario" href={enlaceRuta(agendaMapa.ruta)} target="_blank" rel="noopener noreferrer">
-                  Abrir en Google Maps
-                </BotonEnlace>
-                <Boton tamano="s" aria-pressed={verSoloAgenda} onClick={() => { setCapas({ ...capas, agenda: true }); setSoloAgenda(!verSoloAgenda); }}>
-                  {verSoloAgenda ? "Ver todo" : nombreSoloAgenda}
-                </Boton>
-                <BotonEnlace tamano="s" variante="fantasma" href="#/visitas" className="mapa__ruta-ver">
-                  Ver agenda
-                </BotonEnlace>
-              </div>
-            </div>
-          )}
+          {!celular && tarjetaRuta}
         <div className="mapa__leyendas">
           {capas.relieve && (
             <Leyenda titulo="Altura" filas={ALTURAS.slice(0, 5).map((a, i) => ({ color: a.color, etiqueta: i === 4 ? `${a.m} m o más` : `${a.m} m`, forma: "area" as const }))} />
