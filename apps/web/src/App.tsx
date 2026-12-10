@@ -533,7 +533,15 @@ export function App() {
               >
                 {c.tema === "oscuro" ? <IconoSol /> : <IconoLuna />}
               </Boton>
-              <Boton variante="primario" tamano="s" onClick={c.cerrarSesion}>
+              {/* Primero se sale de #/publico: esa dirección vuelve a abrir la consulta sin cuenta y el botón no hacía nada. */}
+              <Boton
+                variante="primario"
+                tamano="s"
+                onClick={() => {
+                  ir("territorio");
+                  c.cerrarSesion();
+                }}
+              >
                 Ingresar
               </Boton>
             </div>
