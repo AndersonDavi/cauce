@@ -455,7 +455,7 @@ export function Mapa(props: MapaProps) {
     ro.observe(contenedor.current);
     mapa.current = m;
     // Solo en desarrollo: acceso desde la consola para depurar la cámara y las capas.
-    if (import.meta.env.DEV) (window as unknown as { __mapa?: MapaML }).__mapa = m;
+    if (import.meta.env.DEV) Object.assign(window, { __mapa: m, __amenazas3d: () => ultimasAmenazas.current });
     return () => {
       ro.disconnect();
       m.remove();

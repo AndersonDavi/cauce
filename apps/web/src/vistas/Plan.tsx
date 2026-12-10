@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { ETIQUETA_MEDIDA } from "@cauce/motor";
 import { Boton, Chip, COLOR_MEDIDA, COLOR_NIVEL, Deslizador, millones, numero, NumeroAnimado, porcentaje, Segmentado } from "../ui";
 import { FILTROS_VACIOS, useCauce, type VistaMapa } from "../estado/cauce";
+import { planHtml } from "../api/planDocumento";
 
 export function Plan() {
   const c = useCauce();
@@ -13,6 +14,15 @@ export function Plan() {
   const { plan } = c.simulacion;
   const m = plan.meta;
   const tope = Math.ceil(c.costoTotal / 500_000_000) * 500_000_000;
+  // Entregable 3: el plan como documento imprimible (o PDF desde el diálogo de impresión), con el presupuesto y los
+  // pesos que hay en pantalla.
+  const imprimir = () => {
+    const ventana = window.open("", "_blank");
+    if (!ventana) return;
+    ventana.document.write(planHtml(plan, { nombreZona, fuente: c.datos?.carga.reporte.archivo }));
+    ventana.document.close();
+    ventana.addEventListener("load", () => ventana.print());
+  };
 
   return (
     <div className="plan ui-aparecer">
@@ -42,6 +52,9 @@ export function Plan() {
             { valor: "despues", etiqueta: "Mapa con el plan" },
           ]}
         />
+        <Boton variante="secundario" tamano="s" onClick={imprimir} title="Abre el plan como documento para imprimir o guardar en PDF" data-guia="imprimir-plan">
+          Imprimir plan
+        </Boton>
       </section>
 
       <section className="plan__supuestos">
