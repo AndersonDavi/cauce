@@ -1,6 +1,6 @@
-// Avisos: bandeja de notificaciones con aprobación humana. Cauce detecta (alertas de lluvia) y redacta el borrador;
-// una persona de planeación lo revisa y lo aprueba con un clic. Nada sale sin aprobación y todo queda registrado.
-// A los hogares solo se les escribe si aceptaron recibir avisos, por el canal que prefieren.
+// Avisos: Cauce detecta (alertas de lluvia) y redacta el borrador; una persona de planeación lo revisa y lo aprueba con
+// un clic. Si una alerta reciente no se revisa a tiempo, el aviso a toda la zona sale solo, y si resultó falso se aclara.
+// A los hogares solo se les escribe si aceptaron recibir avisos, por el canal que prefieren, y siempre con aprobación.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { AlertaLluvia, CanalNotificacion, TipoAmenaza } from "@cauce/contrato";
@@ -12,6 +12,8 @@ import {
   Cajon,
   CampoCasillas,
   Chip,
+  cuentaRegresiva,
+  DialogoConfirmar,
   enfocarPrimerError,
   Esqueleto,
   EstadoVacio,
@@ -22,10 +24,11 @@ import {
   Segmentado,
   Selector,
   Tarjeta,
+  useAhora,
   VistaPreviaCanal,
 } from "../ui";
 import { hogaresVigentesMock, MODO, type DatosApp } from "../api/cliente";
-import { avisosLocales, contextoDeZona, type BorradorAviso } from "../api/avisos";
+import { avisosLocales, conEnvioSinRevision, contextoDeZona, type BorradorAviso } from "../api/avisos";
 import { useAvisos } from "../estado/avisos";
 import { useCauce } from "../estado/cauce";
 import { desglosePorCanal, destinatariosHogares, type EstadoAviso, type GrupoAviso } from "../avisos/grupos";
@@ -135,10 +138,12 @@ function TarjetaBorrador({ g, zona, alerta, estacion, puedeAprobar, usuario, ocu
         <InsigniaIA fuente={g.fuente_texto} />
       </header>
 
+      {g.sale_solo && <SaleSolo cuando={g.sale_solo} />}
+
       <div className="avisos__origen">
         {g.origen === "alerta_lluvia" ? (
           <>
-            <Chip color="var(--senal-alerta)">Alerta de lluvia</Chip>
+            <Chip color="var(--senal-alerta)">{alerta?.simulada ? "Simulacro de lluvia" : "Alerta de lluvia"}</Chip>
             <span>
               {alerta ? (
                 <>
@@ -205,9 +210,28 @@ function TarjetaBorrador({ g, zona, alerta, estacion, puedeAprobar, usuario, ocu
   );
 }
 
+/** Cuenta regresiva de un borrador que sale solo a toda la zona si nadie lo revisa. */
+function SaleSolo({ cuando }: { cuando: string }) {
+  const ahora = useAhora(1000);
+  const falta = Date.parse(cuando) - ahora;
+  return (
+    <Aviso tipo="error">
+      {falta > 0 ? (
+        <>
+          <strong>Sale solo a toda la zona en {cuentaRegresiva(falta)}</strong> si nadie lo aprueba ni lo descarta. En una emergencia, esperar es peor que un
+          falso positivo: si resulta falso, se aclara desde Enviados.
+        </>
+      ) : (
+        <strong>Saliendo a toda la zona: nadie lo revisó a tiempo.</strong>
+      )}
+    </Aviso>
+  );
+}
+
 // ---------- Fila de la lista de borradores ----------
 
 function FilaBorrador({ g, zona, alerta, elegida, onElegir }: { g: GrupoAviso; zona?: ZonaInfo; alerta?: AlertaLluvia; elegida: boolean; onElegir: () => void }) {
+  const ahora = useAhora(1000, !!g.sale_solo);
   return (
     <li>
       <button type="button" className="avisos__item" aria-current={elegida} onClick={onElegir}>
@@ -217,12 +241,16 @@ function FilaBorrador({ g, zona, alerta, elegida, onElegir }: { g: GrupoAviso; z
         </span>
         <span className="avisos__item-pie">
           {g.origen === "alerta_lluvia" ? (
-            <span className="avisos__item-alerta">{alerta ? `Lluvia ${String(alerta.lluvia_mm_h).replace(".", ",")} mm/h` : "Alerta de lluvia"}</span>
+            <span className="avisos__item-alerta">
+              {alerta?.simulada ? "Simulacro · " : ""}
+              {alerta ? `Lluvia ${String(alerta.lluvia_mm_h).replace(".", ",")} mm/h` : "Alerta de lluvia"}
+            </span>
           ) : (
             <span>Aviso manual</span>
           )}
           <span>· {destinatarios(g)}</span>
         </span>
+        {g.sale_solo && <span className="avisos__item-cuenta">Sale solo en {cuentaRegresiva(Date.parse(g.sale_solo) - ahora)}</span>}
       </button>
     </li>
   );
@@ -230,8 +258,11 @@ function FilaBorrador({ g, zona, alerta, elegida, onElegir }: { g: GrupoAviso; z
 
 // ---------- Historial ----------
 
-function FilaHistorial({ g, zona }: { g: GrupoAviso; zona?: ZonaInfo }) {
+function FilaHistorial({ g, zona, puedeAclarar, ocupado, onAclarar }: { g: GrupoAviso; zona?: ZonaInfo; puedeAclarar: boolean; ocupado: boolean; onAclarar: () => void }) {
   const [abierto, setAbierto] = useState(false);
+  const [aclarando, setAclarando] = useState(false);
+  // Se aclara un aviso a toda la zona que ya salió (enviado o simulado), una sola vez, y nunca una aclaración.
+  const aclarable = puedeAclarar && g.tipo === "alerta_zona" && (g.estado === "enviada" || g.estado === "simulada") && g.origen !== "aclaracion" && !g.aclarado_por;
   // El mensaje se recorta a dos líneas; "Ver todo" solo aparece si de verdad quedó recortado.
   const texto = useRef<HTMLParagraphElement>(null);
   const [recortado, setRecortado] = useState(false);
@@ -270,10 +301,32 @@ function FilaHistorial({ g, zona }: { g: GrupoAviso; zona?: ZonaInfo }) {
           {g.muestra.length > 0 && ` (${g.muestra.join(" · ")}${g.hogares !== null && g.hogares > g.muestra.length ? ` y ${numero(g.hogares - g.muestra.length)} más` : ""})`}
         </span>
         <span className="avisos__sub">
-          {descartada ? `Descartado por ${g.descartada_por ?? "—"}` : g.aprobada_por ? `Aprobado por ${g.aprobada_por}` : "Sin aprobación registrada"}
-          {g.origen === "alerta_lluvia" ? " · alerta de lluvia" : " · aviso manual"}
+          {descartada ? `Descartado por ${g.descartada_por ?? "—"}` : g.sin_revision ? "Salió solo: nadie lo revisó a tiempo" : g.aprobada_por ? `Aprobado por ${g.aprobada_por}` : "Sin aprobación registrada"}
+          {g.origen === "alerta_lluvia" ? " · alerta de lluvia" : g.origen === "aclaracion" ? " · aclaración de un aviso anterior" : " · aviso manual"}
+          {g.aclarado_por ? " · ya se aclaró" : ""}
         </span>
       </div>
+      {aclarable && (
+        <div className="avisos__fila-acciones">
+          <Boton tamano="s" onClick={() => setAclarando(true)} disabled={ocupado}>
+            {ocupado ? "Enviando aclaración…" : "Era falso: enviar aclaración"}
+          </Boton>
+        </div>
+      )}
+      <DialogoConfirmar
+        abierto={aclarando}
+        titulo="Enviar aclaración"
+        confirmar="Sí, enviar aclaración"
+        ocupado={ocupado}
+        onCerrar={() => setAclarando(false)}
+        onConfirmar={() => {
+          setAclarando(false);
+          onAclarar();
+        }}
+      >
+        Se manda a <strong>toda la zona {zona?.nombre_zona ?? g.id_zona}</strong>, por {listaDeCanales(g.canales)}, un mensaje que levanta esta alerta: «se levanta
+        la alerta… el aviso anterior no se confirmó». Queda registrado a tu nombre.
+      </DialogoConfirmar>
     </li>
   );
 }
@@ -459,9 +512,15 @@ export function Avisos() {
   const [resultado, setResultado] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   // Con la API, pero sin rutas de avisos todavía: la bandeja vive en este navegador y se dice.
   const [locales, setLocales] = useState(false);
+  // Simulacro y aclaraciones: solo con la API (el envío sin revisión corre en el servidor).
+  const [conServidor, setConServidor] = useState(false);
   useEffect(() => {
     void avisosLocales().then(setLocales);
+    void conEnvioSinRevision().then(setConServidor);
   }, []);
+  const [simulando, setSimulando] = useState(false);
+  const [zonaSimulacro, setZonaSimulacro] = useState("");
+  const [enviandoSimulacro, setEnviandoSimulacro] = useState(false);
   const [errorGrupo, setErrorGrupo] = useState<{ clave: string; texto: string } | null>(null);
   // Borrador abierto a la derecha (lista y detalle, como una bandeja de correo).
   const [elegido, setElegido] = useState<string | null>(null);
@@ -505,6 +564,30 @@ export function Avisos() {
     }
   };
 
+  const simular = async () => {
+    setEnviandoSimulacro(true);
+    try {
+      const alerta = await a.simular(zonaSimulacro);
+      setSimulando(false);
+      setPestana("por_aprobar");
+      setElegido(null);
+      setResultado({ tipo: "ok", texto: `Simulacro en ${zonas.get(alerta.id_zona)?.nombre_zona ?? alerta.id_zona}: ${String(alerta.lluvia_mm_h).replace(".", ",")} mm/h. El aviso queda por aprobar y sale solo si nadie lo revisa a tiempo.` });
+    } catch (e) {
+      setSimulando(false);
+      setResultado({ tipo: "error", texto: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setEnviandoSimulacro(false);
+    }
+  };
+  const aclarar = async (g: GrupoAviso) => {
+    try {
+      await a.aclarar(g);
+      setResultado({ tipo: "ok", texto: "Aclaración enviada a toda la zona y registrada a tu nombre." });
+    } catch (e) {
+      setResultado({ tipo: "error", texto: e instanceof Error ? e.message : String(e) });
+    }
+  };
+
   const botonNuevo = puedeAprobar && (
     <Boton variante="primario" onClick={() => setNuevo(true)}>
       Nuevo aviso
@@ -533,13 +616,23 @@ export function Avisos() {
                 Restablecer ejemplo
               </Boton>
             )}
+            {conServidor && puedeAprobar && (
+              <Boton tamano="s" onClick={() => setSimulando(true)} title="Lluvia sobre el umbral de una zona, ahora, para practicar el aviso">
+                Simular aguacero
+              </Boton>
+            )}
             {botonNuevo}
           </div>
         </div>
 
         <p className="avisos__politica" data-guia="avisos-politica">
-          Cauce detecta la lluvia y redacta el aviso; <strong>nada sale sin aprobación de planeación</strong> y queda anotado quién y cuándo. Solo a hogares que
-          aceptaron avisos; teléfonos enmascarados.
+          Cauce detecta la lluvia y redacta el aviso; planeación lo aprueba, corrige o descarta, y queda anotado quién y cuándo.{" "}
+          {conServidor ? (
+            <>
+              <strong>Si una alerta reciente no se revisa a tiempo, el aviso a toda la zona sale solo</strong>, y si resulta falso se aclara.{" "}
+            </>
+          ) : null}
+          A los hogares, solo con aprobación y si aceptaron avisos; teléfonos enmascarados.
         </p>
         {!puedeAprobar && <Aviso>Solo planeación puede aprobar, descartar y crear avisos. Tu rol puede ver la bandeja.</Aviso>}
         {resultado && <Aviso tipo={resultado.tipo}>{resultado.texto}</Aviso>}
@@ -613,12 +706,39 @@ export function Avisos() {
           <Tarjeta className="avisos__historial">
             <ul>
               {enviados.map((g) => (
-                <FilaHistorial key={g.clave} g={g} zona={g.id_zona ? zonas.get(g.id_zona) : undefined} />
+                <FilaHistorial
+                  key={g.clave}
+                  g={g}
+                  zona={g.id_zona ? zonas.get(g.id_zona) : undefined}
+                  puedeAclarar={conServidor && puedeAprobar}
+                  ocupado={a.ocupados.has(g.clave)}
+                  onAclarar={() => void aclarar(g)}
+                />
               ))}
             </ul>
           </Tarjeta>
         )}
       </div>
+
+      <DialogoConfirmar
+        abierto={simulando}
+        titulo="Simular aguacero"
+        confirmar="Simular"
+        deshabilitado={!zonaSimulacro}
+        ocupado={enviandoSimulacro}
+        onCerrar={() => setSimulando(false)}
+        onConfirmar={() => void simular()}
+      >
+        <p>La estación de la zona marcará ahora 1,4 veces su umbral de lluvia. Queda la alerta y el borrador del aviso, que sale solo si nadie lo revisa a tiempo.</p>
+        <Selector
+          etiqueta="Zona"
+          obligatorio
+          todas={null}
+          valor={zonaSimulacro}
+          onCambio={setZonaSimulacro}
+          opciones={listaZonas.filter((z) => z.tipo_amenaza !== "incendio_forestal").map((z) => ({ valor: z.id_zona, etiqueta: `${z.nombre_zona} (${z.id_zona})`, icono: <IconoAmenaza tipo={z.tipo_amenaza} tamano={16} /> }))}
+        />
+      </DialogoConfirmar>
 
       <Cajon abierto={nuevo && puedeAprobar && !!c.datos} titulo="Nuevo aviso" onCerrar={() => setNuevo(false)}>
         {c.datos && (

@@ -19,7 +19,7 @@ export const GUIAS: Record<string, PasoGuia[]> = {
     { elemento: '[data-guia="carga-reporte"]', titulo: "Revisa y usa", texto: "Aquí ves qué se corrigió o marcó. La versión nueva no se usa hasta que pulses «Usar»; puedes volver a una anterior cuando quieras." },
   ],
   avisos: [
-    { elemento: '[data-guia="avisos-politica"]', titulo: "Avisos con aprobación", texto: "Cuando la lluvia pasa el umbral de una zona, Cauce redacta el aviso. Nada sale sin que planeación lo apruebe." },
+    { elemento: '[data-guia="avisos-politica"]', titulo: "Avisos con aprobación", texto: "Cuando la lluvia pasa el umbral de una zona, Cauce redacta el aviso y planeación lo aprueba. Si nadie lo revisa en 10 minutos, el aviso a la zona sale solo; si era falso, se aclara." },
     { elemento: '[data-guia="avisos-lista"]', titulo: "Borradores por aprobar", texto: "Cada uno es una zona con alerta. Elige uno para revisarlo." },
     { elemento: '[data-guia="avisos-borrador"]', titulo: "Revisa el mensaje", texto: "Corrige el texto si hace falta: abajo ves cómo llega por cada canal (SMS, WhatsApp…)." },
     { elemento: ".avisos__acciones", titulo: "Aprueba o descarta", texto: "Al aprobar queda registrado a tu nombre y la hora. Lo enviado y lo descartado queda en «Enviados»." },

@@ -5,7 +5,7 @@ import { UsuarioActual } from "../auth/sesion.guard.js";
 import { NotificacionesService } from "./notificaciones.service.js";
 
 // Quién puede cada ruta lo decide el contrato (RUTAS): la bandeja la ven los funcionarios; crear, aprobar y descartar,
-// solo planeación. Nada sale sin aprobación.
+// solo planeación. Las alertas de lluvia recientes salen solas si nadie las revisa a tiempo.
 @ApiTags("Notificaciones")
 @ApiBearerAuth()
 @Controller("notificaciones")
@@ -46,10 +46,34 @@ export class NotificacionesController {
     return this.notificaciones.aprobar(id, cuerpo, usuario);
   }
 
+  @Post(":id/aclarar")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Un aviso ya enviado a la zona resultó falso: manda por el mismo canal un mensaje que levanta la alerta" })
+  @ApiBody({ required: false, schema: { type: "object", properties: { mensaje: { type: "string", maxLength: 1000 } } } })
+  aclarar(@Param("id") id: string, @Body() cuerpo: unknown, @UsuarioActual() usuario: Usuario) {
+    return this.notificaciones.aclarar(id, cuerpo, usuario);
+  }
+
   @Post(":id/descartar")
   @HttpCode(204)
   @ApiOperation({ summary: "Quita un borrador de la bandeja; queda en el historial con quién y cuándo" })
   descartar(@Param("id") id: string, @UsuarioActual() usuario: Usuario) {
     return this.notificaciones.descartar(id, usuario);
+  }
+}
+
+/** Simulacro de lluvia: va aquí y no en Alertas porque además deja los borradores de la bandeja. */
+@ApiTags("Alertas")
+@ApiBearerAuth()
+@Controller("alertas")
+export class SimulacroController {
+  constructor(@Inject(NotificacionesService) private readonly notificaciones: NotificacionesService) {}
+
+  @Post("simular")
+  @HttpCode(201)
+  @ApiOperation({ summary: "Simulacro: lluvia sobre el umbral de una zona, ahora. Deja la alerta y sus borradores, que salen solos si nadie los revisa a tiempo" })
+  @ApiBody({ schema: { type: "object", required: ["id_zona"], properties: { id_zona: { type: "string", example: "ZI-04" } } } })
+  simular(@Body() cuerpo: unknown, @UsuarioActual() usuario: Usuario) {
+    return this.notificaciones.simular(cuerpo, usuario);
   }
 }

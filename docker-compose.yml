@@ -31,6 +31,7 @@ services:
       # Avisos reales por Telegram y correo (Brevo). Sin estas variables, esos canales quedan simulados.
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      ENVIO_SIN_REVISION_MIN: ${ENVIO_SIN_REVISION_MIN:-10}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       CORREO_REMITENTE: ${CORREO_REMITENTE:-}
       CORREO_DESTINO: ${CORREO_DESTINO:-}

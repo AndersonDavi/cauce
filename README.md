@@ -177,6 +177,7 @@ Ningún `.env` se sube al repo: copia el `.env.example` que corresponda y pon tu
 | `SUPERADMIN_CORREO` · `SUPERADMIN_CLAVE` | vacío | Superadministrador: la cuenta que crea las de los gestores. Van las dos o ninguna; sin ellas solo hay uno de prueba en desarrollo. La clave es **temporal**: en el primer ingreso se configura la verificación en dos pasos (app de autenticación) y se elige la definitiva. Como las cuentas viven en memoria, al reiniciar la API vuelve a ser la del `.env` y se configura otra vez |
 | `URL_WEB` | `http://localhost:5173` (Docker: `http://127.0.0.1:8080`) | Dirección de la web, para los enlaces de invitación que van por correo |
 | `TELEGRAM_BOT_TOKEN` · `TELEGRAM_CHAT_ID` | vacío | Avisos a toda la zona por un grupo de Telegram. Sin ellos, el canal queda simulado |
+| `ENVIO_SIN_REVISION_MIN` | `10` | Minutos que espera el aviso de una alerta de lluvia reciente antes de salir solo a toda la zona. `no` lo apaga |
 | `BREVO_API_KEY` · `CORREO_REMITENTE` | vacío | Correo por Brevo: códigos para recuperar la clave, enlaces de invitación y avisos por correo |
 | `CORREO_DESTINO` | vacío | Buzón de prueba que recibe los avisos a la zona |
 | `LIMITE_INGRESOS_POR_MINUTO` · `LIMITE_RECUPERACION` | `10` · `5` | Intentos por dirección IP: ingresos por minuto y pedidos de código cada 10 minutos |

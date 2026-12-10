@@ -20,7 +20,11 @@ export interface GrupoAviso {
   estado: EstadoAviso;
   mensaje: string;
   fecha: string;
-  origen: "manual" | "alerta_lluvia";
+  origen: NonNullable<Notificacion["origen"]>;
+  sale_solo: string | null;
+  sin_revision: boolean;
+  aclara: string | null;
+  aclarado_por: string | null;
   id_alerta: string | null;
   fuente_texto: "qvac" | "plantilla";
   aprobada_por: string | null;
@@ -69,6 +73,10 @@ export function agruparAvisos(notificaciones: NotificacionVista[]): GrupoAviso[]
         mensaje: n.mensaje,
         fecha: n.fecha,
         origen: n.origen ?? "manual",
+        sale_solo: n.sale_solo ?? null,
+        sin_revision: n.sin_revision ?? false,
+        aclara: n.aclara ?? null,
+        aclarado_por: n.aclarado_por ?? null,
         id_alerta: n.id_alerta ?? null,
         fuente_texto: n.fuente_texto ?? "plantilla",
         aprobada_por: n.aprobada_por ?? null,

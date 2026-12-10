@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AlertaLluvia } from "@cauce/contrato";
-import { aprobarAviso, crearBorrador, descartarAviso, listarAlertas, listarNotificaciones, reiniciarAvisosMock, type BorradorAviso } from "../api/avisos";
+import { aclararAviso, aprobarAviso, crearBorrador, descartarAviso, listarAlertas, listarNotificaciones, reiniciarAvisosMock, simularAlerta, type BorradorAviso } from "../api/avisos";
 import type { DatosApp } from "../api/cliente";
 import { agruparAvisos, type GrupoAviso, type NotificacionVista } from "../avisos/grupos";
 
@@ -36,6 +36,14 @@ export function useAvisos(datos: DatosApp | null, usuario: string) {
 
   const grupos = useMemo(() => agruparAvisos(notificaciones ?? []), [notificaciones]);
 
+  // Mientras haya un borrador que sale solo, la bandeja se relee cada 15 s: así se ve cuando sale.
+  const esperando = grupos.some((g) => g.estado === "borrador" && g.sale_solo);
+  useEffect(() => {
+    if (!esperando) return;
+    const t = setInterval(() => void recargar(), 15_000);
+    return () => clearInterval(t);
+  }, [esperando, recargar]);
+
   const ocupar = async (clave: string, accion: () => Promise<void>) => {
     setOcupados((o) => new Set(o).add(clave));
     try {
@@ -67,6 +75,12 @@ export function useAvisos(datos: DatosApp | null, usuario: string) {
       ocupar(g.clave, async () => {
         if (ctx) await descartarAviso(ctx, crudas.current.filter((n) => g.ids.includes(n.id_notificacion)));
       }),
+    simular: async (id_zona: string) => {
+      const alerta = await simularAlerta(id_zona);
+      await recargar();
+      return alerta;
+    },
+    aclarar: (g: GrupoAviso) => ocupar(g.clave, async () => void (await aclararAviso(g.ids))),
     reiniciarMock: async () => {
       reiniciarAvisosMock();
       setNotificaciones(null);

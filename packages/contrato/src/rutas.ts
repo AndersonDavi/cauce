@@ -132,6 +132,8 @@ export const RUTAS = {
   estaciones: ruta<void, EstacionLluvia[]>("GET", "/lluvia/estaciones", FUNCIONARIOS),
   lluvia: ruta<{ id_estacion?: string; desde?: string; hasta?: string }, LecturaLluvia[]>("GET", "/lluvia", FUNCIONARIOS),
   alertas: ruta<void, AlertaLluvia[]>("GET", "/alertas", [...FUNCIONARIOS, "publico"]),
+  // Simulacro: lluvia sobre el umbral en una zona, ahora; deja la alerta y sus borradores, que salen solos si nadie los revisa.
+  simularAlerta: ruta<{ id_zona: string }, AlertaLluvia>("POST", "/alertas/simular", ["planeacion"]),
 
   // Notificaciones
   enviarNotificacion: ruta<Omit<Notificacion, "id_notificacion" | "estado" | "fecha" | "destino_enmascarado">, Notificacion>("POST", "/notificaciones", ["planeacion"]),
@@ -139,6 +141,8 @@ export const RUTAS = {
   // Los avisos nacen como borrador (a mano o por una alerta de lluvia) y solo salen cuando planeación los aprueba.
   aprobarNotificacion: ruta<{ id: string; mensaje?: string }, Notificacion>("POST", "/notificaciones/:id/aprobar", ["planeacion"]),
   descartarNotificacion: ruta<{ id: string }, void>("POST", "/notificaciones/:id/descartar", ["planeacion"]),
+  // Si un aviso ya enviado resultó falso: se manda a la misma zona y por el mismo canal un mensaje que levanta la alerta.
+  aclararNotificacion: ruta<{ id: string; mensaje?: string }, Notificacion>("POST", "/notificaciones/:id/aclarar", ["planeacion"]),
 
   // Ficha para la familia: se crea un código por vivienda y se abre sin cuenta (enlace o QR).
   crearFicha: ruta<{ id_inmueble: string }, { codigo: string }>("POST", "/fichas", ["planeacion", "campo"]),

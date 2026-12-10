@@ -24,3 +24,4 @@ export * from "./guia";
 export * from "./descarga";
 export * from "./medios";
 export * from "./calendario";
+export * from "./tiempo";
