@@ -30,6 +30,7 @@ import type {
   Usuario,
   Visita,
   VisitaProgramada,
+  FuncionarioCampo,
   NuevaVisitaProgramada,
 } from "./operacion.js";
 import type { ParametrosPlan, Plan } from "./plan.js";
@@ -142,6 +143,7 @@ export const RUTAS = {
   // Campo
   visitas: ruta<{ funcionario?: string }, Visita[]>("GET", "/visitas", ["campo", "planeacion"]),
   registrarVisita: ruta<Omit<Visita, "id_visita" | "fecha">, Visita>("POST", "/visitas", ["campo"]),
+  funcionariosCampo: ruta<void, FuncionarioCampo[]>("GET", "/visitas/funcionarios", ["campo", "planeacion"]),
   agendaVisitas: ruta<{ funcionario?: string }, VisitaProgramada[]>("GET", "/visitas/agenda", ["campo", "planeacion"]),
   programarVisita: ruta<NuevaVisitaProgramada, VisitaProgramada>("POST", "/visitas/agenda", ["campo", "planeacion"]),
   quitarVisitaProgramada: ruta<void, void>("DELETE", "/visitas/agenda/:id", ["campo", "planeacion"]),

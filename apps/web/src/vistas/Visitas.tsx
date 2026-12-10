@@ -7,15 +7,16 @@
 // Planeación ve las cifras, la agenda de todos y lo registrado, y también puede programar.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import type { Inmueble, ParametrosModelo, ResultadoInmueble, Visita, VisitaProgramada } from "@cauce/contrato";
+import type { FuncionarioCampo, Inmueble, ParametrosModelo, ResultadoInmueble, Visita, VisitaProgramada } from "@cauce/contrato";
 import { ETIQUETA_MOTIVO, priorizarVisitas, riesgoConVisita, type MotivoVisita, type PrioridadVisita } from "@cauce/motor";
-import { Aviso, AreaTexto, Boton, BotonEnlace, CampoTexto, Chip, ChipNivel, Cifra, COLOR_NIVEL, Dialogo, ETIQUETA_NIVEL, EstadoVacio, Esqueleto, IconoVisitas, Segmentado, Selector, Tarjeta, fechaLarga, numero } from "../ui";
+import { Aviso, AreaTexto, Boton, BotonEnlace, Chip, ElegirPersona, ChipNivel, Cifra, COLOR_NIVEL, Dialogo, ETIQUETA_NIVEL, EstadoVacio, Esqueleto, IconoVisitas, Segmentado, Selector, Tarjeta, fechaLarga, numero } from "../ui";
 import { useCauce } from "../estado/cauce";
 import {
   comoLlegar,
   enviarPendientes,
   hoyLocal,
   listarAgenda,
+  listarFuncionarios,
   listarVisitas,
   MAXIMO_OBSERVACIONES,
   programarVisita,
@@ -83,7 +84,8 @@ export function Visitas() {
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<AvisoVista | null>(null);
   const [visitando, setVisitando] = useState<string | null>(null);
-  const [agendando, setAgendando] = useState<Inmueble | null>(null);
+  const [agendando, setAgendando] = useState<PrioridadVisita | null>(null);
+  const [funcionarios, setFuncionarios] = useState<FuncionarioCampo[] | null>(null);
   const [zona, setZona] = useState("");
   const [soloNunca, setSoloNunca] = useState(false);
   const [mostrar, setMostrar] = useState(PAGINA);
@@ -112,6 +114,11 @@ export function Visitas() {
     }
     await cargar();
   }, [cargar]);
+
+  // Planeación elige a quién agendarle: la lista de funcionarios de campo con su foto.
+  useEffect(() => {
+    if (!esCampo) void listarFuncionarios().then(setFuncionarios, () => setFuncionarios([]));
+  }, [esCampo]);
 
   useEffect(() => {
     void sincronizar();
@@ -186,7 +193,8 @@ export function Visitas() {
     );
   }
 
-  const tarjeta = ({ inm, r, motivos }: PrioridadVisita, acciones: "campo" | "planeacion") => {
+  const tarjeta = (prioridad: PrioridadVisita, acciones: "campo" | "planeacion") => {
+    const { inm, r, motivos } = prioridad;
     const p = agendada.get(inm.id_inmueble);
     return (
       <Tarjeta className="visitas__tarjeta">
@@ -215,7 +223,7 @@ export function Visitas() {
               Cómo llegar
             </BotonEnlace>
           )}
-          <Boton tamano="s" disabled={!!p} onClick={() => setAgendando(inm)}>
+          <Boton tamano="s" disabled={!!p} onClick={() => setAgendando(prioridad)}>
             {p ? "En la agenda" : "Agendar"}
           </Boton>
           {acciones === "campo" && (
@@ -242,12 +250,13 @@ export function Visitas() {
 
   const dialogoAgendar = (
     <DialogoAgendar
-      inm={agendando}
-      pideFuncionario={!esCampo}
-      funcionarioSugerido={[...(visitas ?? []), ...(agenda ?? [])].map((v) => v.funcionario)[0] ?? "Campo (demo)"}
+      prioridad={agendando}
+      zona={agendando ? (nombreZona.get(agendando.inm.id_zona) ?? agendando.inm.id_zona) : ""}
+      funcionarios={esCampo ? null : funcionarios}
+      agenda={agenda ?? []}
       onCerrar={() => setAgendando(null)}
       onAgendar={async (fecha, para) => {
-        const inm = agendando!;
+        const inm = agendando!.inm;
         const p = await programarVisita({ id_inmueble: inm.id_inmueble, fecha, ...(esCampo ? {} : { funcionario: para }) }, funcionario);
         setAgendando(null);
         setAviso({ tipo: "ok", texto: `Agendada: ${inm.direccion_aprox}, ${nombreDia(p.fecha).toLowerCase()}${esCampo ? "" : ` para ${p.funcionario}`}.` });
@@ -363,49 +372,103 @@ export function Visitas() {
   );
 }
 
-/** Agendar una visita: el día (hoy, mañana u otro) y, para planeación, el funcionario. */
-function DialogoAgendar({ inm, pideFuncionario, funcionarioSugerido, onCerrar, onAgendar }: {
-  inm: Inmueble | null;
-  pideFuncionario: boolean;
-  funcionarioSugerido: string;
+/**
+ * Agendar una visita técnica: qué vivienda y por qué, quién va (planeación lo elige de la lista de funcionarios de
+ * campo) y qué día. Ese día le aparece al funcionario en su Agenda.
+ */
+function DialogoAgendar({ prioridad, zona, funcionarios, agenda, onCerrar, onAgendar }: {
+  prioridad: PrioridadVisita | null;
+  zona: string;
+  /** null: agenda el propio funcionario de campo, no se elige a nadie. */
+  funcionarios: FuncionarioCampo[] | null;
+  agenda: VisitaProgramada[];
   onCerrar: () => void;
   onAgendar: (fecha: string, funcionario: string) => Promise<void>;
 }) {
   const [fecha, setFecha] = useState(hoyLocal());
-  const [para, setPara] = useState(funcionarioSugerido);
+  const [para, setPara] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [errorPara, setErrorPara] = useState<string | undefined>();
   const [enviando, setEnviando] = useState(false);
   useEffect(() => {
-    if (inm) {
+    if (prioridad) {
       setFecha(hoyLocal());
-      setPara(funcionarioSugerido);
+      // Nadie queda elegido de antemano, ni cuando hay uno solo: quien agenda dice a quién se lo asigna.
+      setPara("");
       setError(null);
+      setErrorPara(undefined);
     }
-  }, [inm, funcionarioSugerido]);
+  }, [prioridad]);
+  const elige = funcionarios !== null;
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
-    if (pideFuncionario && !para.trim()) return setError("Indica el funcionario de campo que hará la visita.");
+    if (elige && !para) {
+      setErrorPara("Elige quién hará la visita.");
+      return document.querySelector<HTMLInputElement>("#agenda-funcionario input")?.focus();
+    }
     setEnviando(true);
     try {
-      await onAgendar(fecha, para.trim());
+      await onAgendar(fecha, para);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setEnviando(false);
     }
   };
+  const pendientesDel = (nombre: string) => agenda.filter((p) => !p.id_visita && p.fecha === fecha && p.funcionario.toLowerCase() === nombre.toLowerCase()).length;
+  const inm = prioridad?.inm;
   return (
-    <Dialogo abierto={!!inm} onCerrar={onCerrar} titulo="Agendar visita" ancho={440}>
-      {inm && (
+    <Dialogo abierto={!!prioridad} onCerrar={onCerrar} titulo="Agendar una visita técnica" ancho={480}>
+      {prioridad && inm && (
         <form className="visitas__formulario" onSubmit={(e) => void enviar(e)} noValidate>
-          <div>
+          <p className="visitas__nota">
+            {elige
+              ? "El funcionario que elijas verá esta vivienda en su Agenda el día que indiques. Al ir, registra el estado que vio y el riesgo de la vivienda se actualiza con eso."
+              : "Te aparece en tu Agenda el día que elijas. Al ir, registras el estado que viste y el riesgo de la vivienda se actualiza con eso."}
+          </p>
+          <Tarjeta className="visitas__tarjeta">
+            <div className="visitas__cabecera">
+              <span className="visitas__posicion">#{numero(prioridad.r.posicion)}</span>
+              <ChipNivel nivel={prioridad.r.nivel} />
+            </div>
             <strong className="visitas__direccion">{inm.direccion_aprox}</strong>
             <span className="visitas__sub">
-              {inm.barrio} · {inm.id_inmueble}
+              {inm.barrio} · {zona} · {inm.id_inmueble}
             </span>
-          </div>
+            <span className="visitas__sub">Por qué visitarla:</span>
+            <div className="visitas__motivos">
+              {prioridad.motivos.filter((m) => m !== "riesgo").map((m) => (
+                <Chip key={m} color={COLOR_MOTIVO[m]}>
+                  {ETIQUETA_MOTIVO[m]}
+                </Chip>
+              ))}
+              {prioridad.motivos.length === 1 && prioridad.motivos[0] === "riesgo" && <Chip color={COLOR_MOTIVO.riesgo}>{ETIQUETA_MOTIVO.riesgo}</Chip>}
+            </div>
+          </Tarjeta>
+          {elige &&
+            (funcionarios ? (
+              <ElegirPersona
+                id="agenda-funcionario"
+                etiqueta="¿Quién va?"
+                obligatorio
+                valor={para}
+                onCambio={(v) => {
+                  setPara(v);
+                  setErrorPara(undefined);
+                }}
+                error={errorPara}
+                vacio="No hay funcionarios de campo con acceso. Créalos en Gestores."
+                personas={funcionarios.map((f) => {
+                  const n = pendientesDel(f.nombre);
+                  return { id: f.nombre, nombre: f.nombre, foto: f.foto_url, detalle: n ? `${numero(n)} visita${n === 1 ? "" : "s"} ese día` : "Sin visitas ese día" };
+                })}
+              />
+            ) : (
+              <Esqueleto alto={56} />
+            ))}
+          <span className="ui-campo__etiqueta">¿Qué día?</span>
           <Segmentado<string>
-            etiqueta="Día"
+            etiqueta="¿Qué día?"
             lleno
             valor={fecha === hoyLocal() ? "hoy" : fecha === hoyLocal(1) ? "manana" : "otro"}
             onCambio={(v) => setFecha(v === "hoy" ? hoyLocal() : v === "manana" ? hoyLocal(1) : hoyLocal(2))}
@@ -415,18 +478,19 @@ function DialogoAgendar({ inm, pideFuncionario, funcionarioSugerido, onCerrar, o
               { valor: "otro", etiqueta: "Otro día" },
             ]}
           />
-          <label className="ui-campo">
-            <span className="ui-campo__etiqueta">Fecha</span>
-            <input className="ui-input" type="date" value={fecha} min={hoyLocal()} max={hoyLocal(60)} onChange={(e) => e.target.value && setFecha(e.target.value)} />
-          </label>
-          {pideFuncionario && <CampoTexto id="agenda-funcionario" etiqueta="Funcionario de campo" obligatorio valor={para} onCambio={setPara} placeholder="Nombre del funcionario" />}
+          {fecha !== hoyLocal() && fecha !== hoyLocal(1) && (
+            <label className="ui-campo">
+              <span className="ui-campo__etiqueta">Fecha</span>
+              <input className="ui-input" type="date" value={fecha} min={hoyLocal()} max={hoyLocal(60)} onChange={(e) => e.target.value && setFecha(e.target.value)} />
+            </label>
+          )}
           {error && <Aviso tipo="error">{error}</Aviso>}
           <div className="visitas__acciones">
             <Boton variante="fantasma" onClick={onCerrar}>
               Cancelar
             </Boton>
             <Boton variante="primario" type="submit" disabled={enviando}>
-              {enviando ? "Agendando…" : "Agendar"}
+              {enviando ? "Agendando…" : `Agendar para ${nombreDia(fecha).toLowerCase()}`}
             </Boton>
           </div>
         </form>

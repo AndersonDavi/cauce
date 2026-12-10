@@ -36,6 +36,12 @@ export class VisitasController {
     return this.visitas.registrar(cuerpo, usuario);
   }
 
+  @Get("funcionarios")
+  @ApiOperation({ summary: "Funcionarios de campo a los que se les puede agendar una visita (nombre y foto)" })
+  funcionarios() {
+    return this.visitas.funcionarios();
+  }
+
   @Get("agenda")
   @ApiOperation({ summary: "Agenda de visitas por día; cada una dice si ya se hizo (id_visita)" })
   @ApiQuery({ name: "funcionario", required: false, description: "Solo la agenda de este funcionario (su nombre)" })
