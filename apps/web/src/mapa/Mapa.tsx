@@ -587,9 +587,9 @@ export function Mapa(props: MapaProps) {
   useEffect(() => {
     const m = mapa.current;
     if (!m) return;
-    const b = limites(props.zonas, props.soloZonas ? null : props.encuadre);
+    const b = limites(props.zonas, props.encuadre);
     if (b) m.fitBounds(b, { padding: 48, duration: 800, maxZoom: 15.5, pitch: m.getPitch(), bearing: m.getBearing() });
-  }, [props.encuadre, props.zonas, props.soloZonas]);
+  }, [props.encuadre, props.zonas]);
 
   return <div ref={contenedor} style={{ position: "absolute", inset: 0 }} />;
 }

@@ -75,8 +75,10 @@ export function Login() {
       <div className="login__velo" aria-hidden />
 
       <section className="login__marca">
-        <Marca tamano={72} animada />
-        <h1 className="login__nombre">Cauce</h1>
+        <div className="login__cabecera">
+          <Marca tamano={72} animada />
+          <h1 className="login__nombre">Cauce</h1>
+        </div>
         <p className="login__lema">El territorio ya sabe dónde está el riesgo. Cauce le dice por dónde empezar.</p>
       </section>
 
@@ -142,11 +144,6 @@ export function Login() {
 
       <footer className="login__pies">
         <p className="login__pie">Datos sintéticos del reto Territorio Previene · Hackatón Territorios Inteligentes 2026</p>
-        <p className="login__pista" aria-hidden>
-        <span style={{ color: "#5b8def" }}>agua</span> que corre · <span style={{ color: "#b8823a" }}>tierra</span> que se desliza · <span style={{ color: "#f2994a" }}>fuego</span> que sube
-        <br />
-          mueve el mouse para remover la corriente · haz clic para dejar caer una gota
-        </p>
       </footer>
     </div>
   );
