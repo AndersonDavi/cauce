@@ -1,9 +1,9 @@
 // Cuentas de gestores, solo para el superadministrador (con la API). Crea la cuenta con nombre, correo y rol; al correo
 // llega un enlace para que el gestor elija su clave (vistas/Invitacion.tsx). Mientras no la elija, la cuenta no ingresa.
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Gestor, RolGestor } from "@cauce/contrato";
-import { Aviso, Boton, CampoTexto, Chip, COLOR_ESTADO_CUENTA, Esqueleto, Selector, Tarjeta, fechaLarga, numero } from "../ui";
+import { Aviso, Boton, CampoTexto, Chip, COLOR_ESTADO_CUENTA, Comprobacion, Esqueleto, Selector, Tarjeta, fechaLarga, numero } from "../ui";
 import { ErrorGestores, invitarGestor, listarGestores, reenviarInvitacion } from "../api/gestores";
 import "./gestores.css";
 
@@ -52,6 +52,7 @@ export function Gestores() {
   };
 
   const invitados = gestores?.filter((g) => g.estado === "invitado").length ?? 0;
+  const correosUsados = useMemo(() => gestores?.map((g) => g.correo.toLowerCase()) ?? null, [gestores]);
 
   return (
     <div className="gestores">
@@ -64,6 +65,7 @@ export function Gestores() {
         </div>
 
         <NuevaCuenta
+          correosUsados={correosUsados}
           onCreada={(g) => {
             setAviso({ tipo: "ok", texto: `Cuenta creada para ${g.nombre}. Le llegó a ${g.correo} el enlace para elegir su clave.` });
             void cargar();
@@ -119,11 +121,49 @@ function fechaHora(iso: string): string {
   return `${fechaLarga(iso)}, ${d.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })}`;
 }
 
-function NuevaCuenta({ onCreada }: { onCreada: (g: Gestor) => void }) {
+/** Errores del formulario. El correo repetido se avisa aparte, en vivo (ver `disponible`). */
+function validar(nombre: string, correo: string, rol: string): Errores {
+  const e: Errores = {};
+  const n = nombre.trim();
+  if (!n) e.nombre = "Escribe el nombre de la persona.";
+  else if (n.length < 2 || n.length > 80) e.nombre = "Entre 2 y 80 caracteres.";
+  if (!correo.trim()) e.correo = "Escribe su correo: ahí le llega el enlace.";
+  else if (!CORREO.test(correo.trim())) e.correo = "Revisa el correo: falta algo (por ejemplo, la @ o el dominio).";
+  if (!rol) e.rol = "Elige el rol.";
+  return e;
+}
+
+/**
+ * ¿El correo está libre? Se comprueba mientras se escribe, con una pausa corta para no hacerlo en cada tecla, contra las
+ * cuentas que ya están en la lista (las ve el superadministrador). La API lo confirma al crear (409).
+ */
+function useCorreoDisponible(correo: string, usados: string[] | null): "vacio" | "comprobando" | "libre" | "ocupado" {
+  const limpio = correo.trim().toLowerCase();
+  const [resultado, setResultado] = useState<{ correo: string; libre: boolean } | null>(null);
+  useEffect(() => {
+    if (!CORREO.test(limpio) || !usados) return;
+    const t = window.setTimeout(() => setResultado({ correo: limpio, libre: !usados.includes(limpio) }), 450);
+    return () => window.clearTimeout(t);
+  }, [limpio, usados]);
+  if (!CORREO.test(limpio) || !usados) return "vacio";
+  if (resultado?.correo !== limpio) return "comprobando";
+  return resultado.libre ? "libre" : "ocupado";
+}
+
+const YA_TIENE_CUENTA = "Ese correo ya tiene una cuenta.";
+
+function NuevaCuenta({ correosUsados, onCreada }: { correosUsados: string[] | null; onCreada: (g: Gestor) => void }) {
   const [nombre, setNombre] = useState("");
   const [correo, setCorreo] = useState("");
   const [rol, setRol] = useState<RolGestor | "">("");
   const [errores, setErrores] = useState<Errores>({});
+  // Tras el primer intento de enviar, los errores se recalculan al escribir: se ven desaparecer al corregir.
+  const [intentado, setIntentado] = useState(false);
+  const disponible = useCorreoDisponible(correo, correosUsados);
+  useEffect(() => {
+    if (intentado) setErrores(validar(nombre, correo, rol));
+  }, [intentado, nombre, correo, rol]);
+  const errorCorreo = errores.correo ?? (disponible === "ocupado" ? YA_TIENE_CUENTA : undefined);
   const [general, setGeneral] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -137,19 +177,18 @@ function NuevaCuenta({ onCreada }: { onCreada: (g: Gestor) => void }) {
 
   const crear = async (ev: FormEvent) => {
     ev.preventDefault();
-    const e: Errores = {};
-    const n = nombre.trim();
-    if (!n) e.nombre = "Escribe el nombre de la persona.";
-    else if (n.length < 2 || n.length > 80) e.nombre = "Entre 2 y 80 caracteres.";
-    if (!correo.trim()) e.correo = "Escribe su correo: ahí le llega el enlace.";
-    else if (!CORREO.test(correo.trim())) e.correo = "Revisa el correo: falta algo (por ejemplo, la @).";
-    if (!rol) e.rol = "Elige el rol.";
+    setIntentado(true);
+    const e = validar(nombre, correo, rol);
+    if (!e.correo && disponible === "ocupado") e.correo = YA_TIENE_CUENTA;
     setErrores(e);
+    const n = nombre.trim();
     setGeneral(null);
     if (Object.keys(e).length) return enfocar(e);
     setEnviando(true);
     try {
       const g = await invitarGestor({ nombre: n, correo, rol: rol as RolGestor });
+      setIntentado(false);
+      setErrores({});
       setNombre("");
       setCorreo("");
       setRol("");
@@ -171,7 +210,24 @@ function NuevaCuenta({ onCreada }: { onCreada: (g: Gestor) => void }) {
         <h3 className="gestores__subtitulo">Nueva cuenta</h3>
         <div className="gestores__campos">
           <CampoTexto id="gestor-nombre" etiqueta="Nombre" obligatorio valor={nombre} onCambio={setNombre} autoComplete="off" placeholder="María Pérez" error={errores.nombre} />
-          <CampoTexto id="gestor-correo" etiqueta="Correo" tipo="email" obligatorio valor={correo} onCambio={setCorreo} autoComplete="off" placeholder="maria.perez@entidad.gov.co" error={errores.correo} />
+          <CampoTexto
+            id="gestor-correo"
+            etiqueta="Correo"
+            tipo="email"
+            obligatorio
+            valor={correo}
+            onCambio={setCorreo}
+            autoComplete="off"
+            placeholder="maria.perez@entidad.gov.co"
+            error={errorCorreo}
+            ayuda={
+              disponible === "comprobando" ? (
+                <Comprobacion estado="comprobando">Comprobando si está libre…</Comprobacion>
+              ) : disponible === "libre" ? (
+                <Comprobacion estado="ok">Disponible</Comprobacion>
+              ) : undefined
+            }
+          />
           <div id="gestor-rol">
             <Selector etiqueta="Rol" obligatorio valor={rol} onCambio={(v) => setRol(v as RolGestor)} opciones={ROLES} todas="Elige el rol" error={errores.rol} />
           </div>

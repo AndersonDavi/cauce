@@ -18,7 +18,7 @@ import {
 import { MODO } from "../api/cliente";
 import { useCauce } from "../estado/cauce";
 
-const ROL: Record<string, string> = { planeacion: "Planeación", campo: "Funcionario de campo", admin_datos: "Administrador de datos" };
+const ROL: Record<string, string> = { planeacion: "Planeación", campo: "Funcionario de campo", admin_datos: "Administrador de datos", superadmin: "Superadministrador" };
 
 /** Lleva el foco (y la vista) al primer campo con error. */
 const enfocarPrimero = (ids: string[]) => {
@@ -88,7 +88,7 @@ function Datos() {
           <span className="ui-campo__etiqueta">Rol</span>
           <span className="perfil__rol">
             <Chip color="var(--tinta)">{ROL[perfil!.rol] ?? perfil!.rol}</Chip>
-            <span className="perfil__nota">Lo asigna el administrador de datos.</span>
+            <span className="perfil__nota">{perfil!.rol === "superadmin" ? "Lo define la configuración del servidor." : "Lo asigna el superadministrador."}</span>
           </span>
         </div>
         {estado && <Aviso tipo={estado.tipo}>{estado.texto}</Aviso>}
