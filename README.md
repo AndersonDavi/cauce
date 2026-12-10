@@ -139,6 +139,27 @@ npm run dev            # front en http://127.0.0.1:5173, llega a la API por el p
 Entra con una de las cuentas de demostración: `planeacion`, `campo` o `datos`, con la clave `CLAVE_DEMO` (por defecto
 `cauce-demo`). Son de prueba: nunca uses una clave real. «Ver la consulta pública sin cuenta» abre la vista pública.
 
+#### El superadministrador en local
+
+Es la cuenta que crea, invita y da de baja a los gestores (pantalla **Gestores**). En desarrollo hay uno de prueba,
+`superadmin@cauce.example`, con la clave `CLAVE_DEMO`; en la pantalla de ingreso, el botón `superadmin` llena sus datos.
+
+1. Entra con esa cuenta. En el **primer ingreso** Cauce pide configurar la verificación en dos pasos: escanea el QR con
+   una app de autenticación (Google Authenticator, Microsoft Authenticator, 1Password…), escribe el código de 6 dígitos
+   y elige una clave definitiva.
+2. Desde ahí, cada ingreso pide la clave y el código de la app.
+3. Para usar tu propio correo, define `SUPERADMIN_CORREO` y `SUPERADMIN_CLAVE` en `apps/api/.env` (van las dos o
+   ninguna). La clave es temporal: en el primer ingreso se cambia por la definitiva.
+
+Las cuentas viven en la memoria de la API: al reiniciarla, el superadministrador vuelve a la clave del `.env` y la
+verificación en dos pasos se configura otra vez (borra la entrada vieja de tu app de autenticación). En producción
+(`NODE_ENV=production`) no hay superadministrador de prueba: sin `SUPERADMIN_CORREO` y `SUPERADMIN_CLAVE` nadie puede
+crear cuentas.
+
+Las invitaciones a gestores nuevos llegan por correo si está configurado Brevo (`BREVO_API_KEY` y `CORREO_REMITENTE`);
+sin él, en desarrollo el enlace de la invitación sale en la consola de la API (`[solo en desarrollo] Enlace de
+invitación para …`) para abrirlo a mano. En producción, sin correo no se pueden enviar invitaciones.
+
 ### Opción 3: todo con Docker (como en producción)
 
 nginx sirve el front y es la única entrada; la API y Postgres con PostGIS quedan en la red interna de Docker.
