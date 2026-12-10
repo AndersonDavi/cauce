@@ -52,4 +52,4 @@ export const COLOR_MEDIDA = {
 } as const;
 
 /** Estado de una cuenta de gestor: activa (ya eligió su clave) o invitada (tiene el enlace y aún no entra). */
-export const COLOR_ESTADO_CUENTA = { activo: "#2e9e5b", invitado: "#f2994a" } as const;
+export const COLOR_ESTADO_CUENTA = { activo: "#2e9e5b", invitado: "#f2994a", desactivada: "#71717a" } as const;

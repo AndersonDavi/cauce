@@ -1,7 +1,7 @@
 // Cuentas de gestores (solo con la API). El superadministrador las crea con nombre, correo y rol; a ese correo llega un
 // enlace `#/invitacion/<token>` para que el gestor elija su clave. Ver RUTAS en el contrato: /usuarios y /auth/invitacion.
 
-import { PREFIJO_API, type Gestor, type Invitacion, type NuevoGestor, type Sesion } from "@cauce/contrato";
+import { PREFIJO_API, type Gestor, type Invitacion, type NuevoGestor, type RolGestor, type Sesion } from "@cauce/contrato";
 
 /** Error de la API con su estado HTTP, para ubicar el mensaje en el campo que toca (409 = el correo ya tiene cuenta). */
 export class ErrorGestores extends Error {
@@ -13,7 +13,7 @@ export class ErrorGestores extends Error {
   }
 }
 
-async function pedir<T>(metodo: "GET" | "POST", ruta: string, cuerpo?: unknown): Promise<T> {
+async function pedir<T>(metodo: "GET" | "POST" | "PATCH", ruta: string, cuerpo?: unknown): Promise<T> {
   const token = localStorage.getItem("cauce.token");
   const r = await fetch(`${PREFIJO_API}${ruta}`, {
     method: metodo,
@@ -28,15 +28,21 @@ async function pedir<T>(metodo: "GET" | "POST", ruta: string, cuerpo?: unknown):
   return (await r.json()) as T;
 }
 
-/** Cuentas de gestores, las que esperan su clave primero y después por nombre. */
+/** Cuentas de gestores: primero las que esperan su clave, luego las activas y al final las que no tienen acceso. */
 export async function listarGestores(): Promise<Gestor[]> {
   const lista = await pedir<Gestor[]>("GET", "/usuarios");
-  return [...lista].sort((a, b) => Number(a.estado === "activo") - Number(b.estado === "activo") || a.nombre.localeCompare(b.nombre, "es"));
+  const orden = { invitado: 0, activo: 1, desactivada: 2 } as const;
+  return [...lista].sort((a, b) => orden[a.estado] - orden[b.estado] || a.nombre.localeCompare(b.nombre, "es"));
 }
 
 export const invitarGestor = (g: NuevoGestor) => pedir<Gestor>("POST", "/usuarios", { ...g, nombre: g.nombre.trim(), correo: g.correo.trim().toLowerCase() });
 
 export const reenviarInvitacion = (id_usuario: string) => pedir<Gestor>("POST", `/usuarios/${encodeURIComponent(id_usuario)}/invitacion`);
+
+/** Cambia el rol de un gestor (vale desde su siguiente llamada) y le quita o le devuelve el acceso (#74). */
+export const cambiarRolGestor = (id_usuario: string, rol: RolGestor) => pedir<Gestor>("PATCH", `/usuarios/${encodeURIComponent(id_usuario)}`, { rol });
+export const desactivarGestor = (id_usuario: string) => pedir<Gestor>("POST", `/usuarios/${encodeURIComponent(id_usuario)}/desactivar`);
+export const reactivarGestor = (id_usuario: string) => pedir<Gestor>("POST", `/usuarios/${encodeURIComponent(id_usuario)}/reactivar`);
 
 /** De quién es el enlace (nombre, correo, rol y vencimiento), para mostrarlo antes de pedir la clave. */
 export const consultarInvitacion = (token: string) => pedir<Invitacion>("POST", "/auth/invitacion", { token });

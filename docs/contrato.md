@@ -22,7 +22,7 @@ La lista completa, con roles y tipos, está en `packages/contrato/src/rutas.ts`.
 | Sesión | `POST /auth/login`, `GET /auth/yo` | todos |
 | Clave olvidada | `POST /auth/recuperar` (correo; responde 204 siempre), `POST /auth/recuperar/confirmar` (correo, código de 6 dígitos y clave nueva; devuelve la sesión) | sin login |
 | Perfil propio | `PATCH /auth/yo` (nombre, correo), `PUT`/`DELETE /auth/yo/foto` (multipart `foto`), `POST /auth/yo/clave` (actual y nueva) | funcionarios |
-| Gestores | `GET /usuarios`, `POST /usuarios` (nombre, correo y rol), `POST /usuarios/:id/invitacion` (enlace nuevo) | superadministrador |
+| Gestores | `GET /usuarios`, `POST /usuarios` (nombre, correo y rol), `POST /usuarios/:id/invitacion` (enlace nuevo), `PATCH /usuarios/:id` (rol), `POST /usuarios/:id/desactivar` y `/reactivar` (acceso) | superadministrador |
 | Invitación | `POST /auth/invitacion` (token; dice de quién es), `POST /auth/invitacion/aceptar` (token y clave nueva; devuelve la sesión) | sin login |
 | Pública | `GET /publico/zonas`, `GET /publico/zonas.geojson`, `GET /alertas` | sin login (solo agregados) |
 | Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` | funcionarios |
@@ -65,6 +65,12 @@ devuelve la `Sesion` (entra directo, como al recuperar la clave). Un token que n
 400 con el mismo mensaje. Mientras no elija su clave, la cuenta no ingresa ni recupera clave. `POST /usuarios/:id/invitacion`
 manda un enlace nuevo y anula el anterior (429 antes de un minuto, 409 si la cuenta ya está activa). `GET /usuarios`
 devuelve todas las cuentas como `Gestor`: los datos de `Usuario` más `estado` e `invitacion_vence`.
+
+El superadministrador también cambia el rol de un gestor (`PATCH /usuarios/:id` con `rol`; vale desde su siguiente
+llamada, porque el rol de cada petición sale de la cuenta y no del token) y le quita o le devuelve el acceso
+(`POST /usuarios/:id/desactivar` y `/reactivar`). Sin acceso, la cuenta queda `desactivada`: no ingresa (responde como
+una clave equivocada), no recupera la clave, su enlace pendiente se anula y sus sesiones dejan de valer; al devolverle el
+acceso tiene que ingresar otra vez. Ninguna de las tres rutas sirve sobre otro superadministrador ni sobre la propia cuenta (403).
 
 ## Cálculo
 

@@ -59,10 +59,15 @@ export interface NuevoGestor {
 
 /** Una cuenta como la ve el superadministrador. */
 export interface Gestor extends Usuario {
-  /** `invitado`: tiene el enlace pero aún no elige su clave y no puede ingresar. `activo`: ya ingresa. */
-  estado: "invitado" | "activo";
+  /** `invitado`: tiene el enlace pero aún no elige su clave y no puede ingresar. `activo`: ya ingresa. `desactivada`: el superadministrador le quitó el acceso (no entra ni recupera la clave). */
+  estado: "invitado" | "activo" | "desactivada";
   /** Hasta cuándo sirve el enlace enviado (ISO 8601). null si la cuenta ya está activa. */
   invitacion_vence: string | null;
+}
+
+/** El superadministrador le cambia el rol a un gestor (PATCH /usuarios/:id). */
+export interface CambioRolGestor {
+  rol: RolGestor;
 }
 
 /** Lo que muestra la página del enlace antes de pedir la clave. */

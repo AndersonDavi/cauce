@@ -56,12 +56,54 @@ export class GestoresService {
   async reenviar(id_usuario: string, por: Usuario): Promise<Gestor> {
     const cuenta = this.sesion.cuenta(id_usuario);
     if (!cuenta) throw new ErrorApi(404, "No existe esa cuenta");
+    if (cuenta.desactivada) throw new ErrorApi(409, "Esa cuenta no tiene acceso: devuélveselo antes de mandarle otro enlace");
     if (cuenta.clave) throw new ErrorApi(409, "Esa cuenta ya eligió su clave: si la olvidó, la recupera desde el ingreso");
     const previa = this.invitacionDe(id_usuario)?.[1];
     if (previa && Date.now() - previa.enviada < ESPERA_ENTRE_ENLACES_MS) throw new ErrorApi(429, "Espera un minuto antes de enviar otro enlace a esta cuenta");
     await this.enviarEnlace(cuenta, por);
     await this.auditoria.registrar(por.nombre, "cuenta", `Reenvió la invitación a ${cuenta.correo}`);
     return this.gestorDe(cuenta);
+  }
+
+  /** Cambia el rol de un gestor. Vale desde su siguiente llamada. */
+  async cambiarRol(id_usuario: string, rol: RolGestor, por: Usuario): Promise<Gestor> {
+    const cuenta = this.editable(id_usuario, por);
+    const antes = cuenta.rol as RolGestor;
+    if (antes !== rol) {
+      this.sesion.cambiarRol(cuenta, rol);
+      await this.auditoria.registrar(por.nombre, "cuenta", `Cambió el rol de ${cuenta.correo}: ${NOMBRE_ROL[antes]} → ${NOMBRE_ROL[rol]}`);
+    }
+    return this.gestorDe(cuenta);
+  }
+
+  /** Le quita el acceso: no entra, no recupera la clave, su enlace pendiente se anula y sus sesiones dejan de valer. */
+  async desactivar(id_usuario: string, por: Usuario): Promise<Gestor> {
+    const cuenta = this.editable(id_usuario, por);
+    if (!cuenta.desactivada) {
+      this.sesion.desactivar(cuenta);
+      const pendiente = this.invitacionDe(id_usuario);
+      if (pendiente) this.invitaciones.delete(pendiente[0]);
+      await this.auditoria.registrar(por.nombre, "cuenta", `Le quitó el acceso a ${cuenta.correo}`);
+    }
+    return this.gestorDe(cuenta);
+  }
+
+  /** Le devuelve el acceso. Si nunca eligió su clave, queda invitada y hay que mandarle otro enlace. */
+  async reactivar(id_usuario: string, por: Usuario): Promise<Gestor> {
+    const cuenta = this.editable(id_usuario, por);
+    if (cuenta.desactivada) {
+      this.sesion.reactivar(cuenta);
+      await this.auditoria.registrar(por.nombre, "cuenta", `Le devolvió el acceso a ${cuenta.correo}`);
+    }
+    return this.gestorDe(cuenta);
+  }
+
+  /** Una cuenta que el superadministrador puede cambiar: no la de otro superadministrador ni la propia. */
+  private editable(id_usuario: string, por: Usuario): Cuenta {
+    const cuenta = this.sesion.cuenta(id_usuario);
+    if (!cuenta) throw new ErrorApi(404, "No existe esa cuenta");
+    if (cuenta.rol === "superadmin" || cuenta.id_usuario === por.id_usuario) throw new ErrorApi(403, "No se puede cambiar una cuenta de superadministrador ni la propia");
+    return cuenta;
   }
 
   /** De quién es la invitación de un enlace, para mostrarlo antes de pedir la clave. */
@@ -83,7 +125,7 @@ export class GestoresService {
   private pendiente(token: string): { cuenta: Cuenta; invitacion: InvitacionPendiente } {
     const invitacion = this.invitaciones.get(huellaDeToken(token));
     const cuenta = invitacion ? this.sesion.cuenta(invitacion.id_usuario) : undefined;
-    if (!invitacion || !cuenta || cuenta.clave || Date.now() > invitacion.vence) throw new ErrorApi(400, ENLACE_INVALIDO);
+    if (!invitacion || !cuenta || cuenta.clave || cuenta.desactivada || Date.now() > invitacion.vence) throw new ErrorApi(400, ENLACE_INVALIDO);
     return { cuenta, invitacion };
   }
 
@@ -93,8 +135,9 @@ export class GestoresService {
   }
 
   private gestorDe(cuenta: Cuenta): Gestor {
-    const invitacion = cuenta.clave ? undefined : this.invitacionDe(cuenta.id_usuario)?.[1];
-    return { ...publico(cuenta), estado: cuenta.clave ? "activo" : "invitado", invitacion_vence: invitacion ? new Date(invitacion.vence).toISOString() : null };
+    const invitacion = cuenta.clave || cuenta.desactivada ? undefined : this.invitacionDe(cuenta.id_usuario)?.[1];
+    const estado = cuenta.desactivada ? "desactivada" : cuenta.clave ? "activo" : "invitado";
+    return { ...publico(cuenta), estado, invitacion_vence: invitacion ? new Date(invitacion.vence).toISOString() : null };
   }
 
   /**

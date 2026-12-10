@@ -48,7 +48,10 @@ producción no hay ninguno: una cuenta que crea cuentas no puede tener una clave
   y la clave nueva, activa la cuenta y abre la sesión. Las dos tienen límite de intentos por dirección IP.
 - Mientras no elija su clave, la cuenta no ingresa ni puede pedir un código de recuperación.
 - `POST /usuarios/:id/invitacion` manda un enlace nuevo (no antes de un minuto) y anula el anterior.
-- `GET /usuarios` lista las cuentas con su `estado` (`invitado` o `activo`) y hasta cuándo sirve el enlace.
+- `GET /usuarios` lista las cuentas con su `estado` (`invitado`, `activo` o `desactivada`) y hasta cuándo sirve el enlace.
+- `PATCH /usuarios/:id` con `rol` cambia el rol de un gestor: vale desde su siguiente llamada. `POST /usuarios/:id/desactivar`
+  le quita el acceso (no ingresa ni recupera la clave, su enlace pendiente se anula y sus sesiones dejan de valer) y
+  `POST /usuarios/:id/reactivar` se lo devuelve. Ninguna de las tres sobre otro superadministrador ni sobre la propia cuenta (403).
 - Invitar, reenviar y activar quedan en la auditoría (acción `cuenta`), sin el token.
 - Sin Brevo, en desarrollo el enlace sale en el log de la API (para probar en local); en producción `POST /usuarios`
   responde 503 y no crea nada.
@@ -85,7 +88,7 @@ El token va en `Authorization: Bearer <token>` y dura 8 horas.
 | Grupo | Rutas |
 | --- | --- |
 | Sesión | `POST /auth/login`, `GET` y `PATCH /auth/yo`, `PUT` y `DELETE /auth/yo/foto`, `POST /auth/yo/clave`, `POST /auth/recuperar` y `POST /auth/recuperar/confirmar` (sin sesión) |
-| Gestores | `GET /usuarios`, `POST /usuarios`, `POST /usuarios/:id/invitacion` (superadministrador); `POST /auth/invitacion` y `POST /auth/invitacion/aceptar` (sin sesión) |
+| Gestores | `GET /usuarios`, `POST /usuarios`, `POST /usuarios/:id/invitacion`, `PATCH /usuarios/:id`, `POST /usuarios/:id/desactivar`, `POST /usuarios/:id/reactivar` (superadministrador); `POST /auth/invitacion` y `POST /auth/invitacion/aceptar` (sin sesión) |
 | Cargas | `POST /cargas` (multipart: `archivo`, `conjunto`, `modo`), `GET /cargas`, `GET /cargas/:id`, `GET /cargas/diferencia`, `POST /cargas/:id/usar` |
 | Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` |
 | Modelo | `GET` y `PUT /modelo/parametros`, `GET /resultados`, `GET /resultados.csv`, `GET /indicadores` |

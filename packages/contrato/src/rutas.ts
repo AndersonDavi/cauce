@@ -13,6 +13,7 @@ import type {
   EntradaAuditoria,
   EstadoIA,
   FichaFamilia,
+  CambioRolGestor,
   Gestor,
   Invitacion,
   MensajeAsistente,
@@ -73,6 +74,10 @@ export const RUTAS = {
   invitarGestor: ruta<NuevoGestor, Gestor>("POST", "/usuarios", ["superadmin"]),
   // Manda un enlace nuevo a una cuenta que aún no tiene clave; el anterior deja de servir.
   reenviarInvitacion: ruta<void, Gestor>("POST", "/usuarios/:id/invitacion", ["superadmin"]),
+  // Cambiar el rol y quitar o devolver el acceso (#74). Nunca a otro superadministrador ni a la propia cuenta.
+  cambiarRolGestor: ruta<CambioRolGestor, Gestor>("PATCH", "/usuarios/:id", ["superadmin"]),
+  desactivarGestor: ruta<void, Gestor>("POST", "/usuarios/:id/desactivar", ["superadmin"]),
+  reactivarGestor: ruta<void, Gestor>("POST", "/usuarios/:id/reactivar", ["superadmin"]),
   // El enlace del correo: primero se consulta de quién es la invitación y luego se acepta con la clave (abre la sesión).
   invitacion: ruta<{ token: string }, Invitacion>("POST", "/auth/invitacion", ["publico"]),
   aceptarInvitacion: ruta<AceptacionInvitacion, Sesion>("POST", "/auth/invitacion/aceptar", ["publico"]),

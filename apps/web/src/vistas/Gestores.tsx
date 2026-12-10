@@ -3,8 +3,9 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Gestor, RolGestor } from "@cauce/contrato";
-import { Aviso, Boton, CampoTexto, Chip, COLOR_ESTADO_CUENTA, Comprobacion, Esqueleto, Selector, Tarjeta, fechaLarga, numero } from "../ui";
-import { ErrorGestores, invitarGestor, listarGestores, reenviarInvitacion } from "../api/gestores";
+import { Aviso, Boton, BotonConfirmar, CampoTexto, Chip, COLOR_ESTADO_CUENTA, Comprobacion, Esqueleto, Selector, Tarjeta, fechaLarga, numero } from "../ui";
+import { useCauce } from "../estado/cauce";
+import { cambiarRolGestor, desactivarGestor, ErrorGestores, invitarGestor, listarGestores, reactivarGestor, reenviarInvitacion } from "../api/gestores";
 import "./gestores.css";
 
 const ROLES: { valor: RolGestor; etiqueta: string }[] = [
@@ -18,8 +19,12 @@ const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Errores = Partial<Record<"nombre" | "correo" | "rol", string>>;
 
+const ESTADO: Record<Gestor["estado"], string> = { activo: "Activa", invitado: "Esperando su clave", desactivada: "Sin acceso" };
+
 export function Gestores() {
+  const yo = useCauce().perfil?.id_usuario;
   const [gestores, setGestores] = useState<Gestor[] | null>(null);
+  const [cambiando, setCambiando] = useState<string | null>(null);
   const [errorLista, setErrorLista] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const [reenviando, setReenviando] = useState<string | null>(null);
@@ -48,6 +53,21 @@ export function Gestores() {
       setAviso({ tipo: "error", texto: e instanceof Error ? e.message : String(e) });
     } finally {
       setReenviando(null);
+    }
+  };
+
+  /** Cambia el rol o el acceso de una cuenta y actualiza la lista con lo que responde la API. */
+  const cambiar = async (g: Gestor, accion: () => Promise<Gestor>, texto: (g: Gestor) => string) => {
+    setCambiando(g.id_usuario);
+    setAviso(null);
+    try {
+      const nuevo = await accion();
+      setGestores((l) => l?.map((x) => (x.id_usuario === nuevo.id_usuario ? nuevo : x)) ?? null);
+      setAviso({ tipo: "ok", texto: texto(nuevo) });
+    } catch (e) {
+      setAviso({ tipo: "error", texto: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setCambiando(null);
     }
   };
 
@@ -88,19 +108,58 @@ export function Gestores() {
             <ul className="gestores__lista">
               {gestores.map((g) => (
                 <li key={g.id_usuario}>
-                  <Tarjeta className="gestores__tarjeta">
+                  <Tarjeta className={g.estado === "desactivada" ? "gestores__tarjeta gestores__tarjeta--sin-acceso" : "gestores__tarjeta"}>
                     <div className="gestores__datos">
                       <strong>{g.nombre}</strong>
                       <span className="gestores__nota">{g.correo}</span>
-                      <span className="gestores__nota">{ETIQUETA_ROL[g.rol] ?? g.rol}</span>
+                      {/* El rol de otro superadministrador o el propio no se cambian desde aquí (lo dice la API). */}
+                      {g.rol === "superadmin" || g.id_usuario === yo || g.estado === "desactivada" ? (
+                        <span className="gestores__nota">{ETIQUETA_ROL[g.rol] ?? g.rol}</span>
+                      ) : (
+                        <div className="gestores__rol">
+                          <Selector
+                            etiqueta="Rol"
+                            valor={g.rol}
+                            todas={null}
+                            opciones={ROLES}
+                            onCambio={(rol) =>
+                              void cambiar(g, () => cambiarRolGestor(g.id_usuario, rol as RolGestor), (n) => `${n.nombre} ahora es ${ETIQUETA_ROL[n.rol]}. Vale desde su siguiente acción en Cauce.`)
+                            }
+                          />
+                        </div>
+                      )}
                     </div>
                     <div className="gestores__estado">
-                      <Chip color={COLOR_ESTADO_CUENTA[g.estado]}>{g.estado === "activo" ? "Activa" : "Esperando su clave"}</Chip>
+                      <Chip color={COLOR_ESTADO_CUENTA[g.estado]}>{ESTADO[g.estado]}</Chip>
                       {g.estado === "invitado" && g.invitacion_vence && <span className="gestores__nota">El enlace vence el {fechaHora(g.invitacion_vence)}</span>}
                       {g.estado === "invitado" && (
                         <Boton tamano="s" disabled={reenviando === g.id_usuario} onClick={() => void reenviar(g)}>
                           {reenviando === g.id_usuario ? "Enviando…" : "Enviar otro enlace"}
                         </Boton>
+                      )}
+                      {g.rol !== "superadmin" && g.id_usuario !== yo && (
+                        g.estado === "desactivada" ? (
+                          <Boton
+                            tamano="s"
+                            disabled={cambiando === g.id_usuario}
+                            onClick={() =>
+                              void cambiar(g, () => reactivarGestor(g.id_usuario), (n) =>
+                                n.estado === "invitado" ? `${n.nombre} tiene acceso de nuevo. Nunca eligió su clave: mándale otro enlace.` : `${n.nombre} tiene acceso de nuevo: ya puede ingresar.`,
+                              )
+                            }
+                          >
+                            Devolver acceso
+                          </Boton>
+                        ) : (
+                          <BotonConfirmar
+                            variante="secundario"
+                            etiqueta="Quitar acceso"
+                            pregunta={<>¿Quitar el acceso a <strong>{g.nombre}</strong>? No podrá entrar y la sesión que tenga abierta se cierra.</>}
+                            confirmar="Sí, quitar"
+                            ocupado={cambiando === g.id_usuario}
+                            onConfirmar={() => void cambiar(g, () => desactivarGestor(g.id_usuario), (n) => `${n.nombre} ya no tiene acceso a Cauce.`)}
+                          />
+                        )
                       )}
                     </div>
                   </Tarjeta>
