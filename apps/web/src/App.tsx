@@ -25,6 +25,7 @@ import {
   IconoGuia,
   Marca,
   MenuUsuario,
+  fechaHora,
   numero,
   RielNavegacion,
   Segmentado,
@@ -323,6 +324,13 @@ export function App() {
   const conVisitas = c.sesion.rol === "campo" || c.sesion.rol === "planeacion" || c.sesion.rol === "superadmin";
   // Cuentas de gestores: solo el superadministrador, y solo con la API (las cuentas viven en el servidor).
   const conGestores = c.sesion.rol === "superadmin" && MODO === "real";
+  // Cada conjunto (inmuebles, hogares, zonas, eventos, costos) tiene su carga: la barra muestra la más reciente de las
+  // que están en uso, con fecha y hora, en vez de un id que no dice cuál de todas es.
+  const ultimaCarga =
+    c.historial
+      .filter((v) => c.vigentes[v.conjunto] === v.carga.id_carga)
+      .map((v) => v.carga)
+      .sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha))[0] ?? c.datos?.carga;
   const vista: Ruta = soloPublico && ruta !== "sistema" && ruta !== "perfil" ? "publico" : ruta;
 
   return (
@@ -364,9 +372,9 @@ export function App() {
               <span className="barra__sub">Cauce · plan de prevención del riesgo por zona</span>
             </div>
           </div>
-          {c.datos && vista !== "sistema" && (
-            <span className="barra__carga">
-              {c.datos.carga.id_carga} · {numero(c.datos.carga.inmuebles)} inmuebles{MODO === "mock" ? " · datos de ejemplo" : ""}
+          {c.datos && vista !== "sistema" && ultimaCarga && (
+            <span className="barra__carga" title={`Última carga: ${ultimaCarga.conjunto} (${ultimaCarga.reporte.archivo}), de ${ultimaCarga.usuario}`}>
+              Datos al {fechaHora(ultimaCarga.fecha)} · {numero(c.datos.carga.inmuebles)} inmuebles{MODO === "mock" ? " · datos de ejemplo" : ""}
             </span>
           )}
           {/* La consulta pública no es una cuenta: en vez del menú de usuario, un botón directo al ingreso. */}
