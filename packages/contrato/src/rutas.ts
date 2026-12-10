@@ -93,6 +93,8 @@ export const RUTAS = {
   cargas: ruta<void, Carga[]>("GET", "/cargas", FUNCIONARIOS),
   carga: ruta<void, Carga>("GET", "/cargas/:id", FUNCIONARIOS),
   diferencia: ruta<{ desde: string; hasta: string }, DiferenciaCargas>("GET", "/cargas/diferencia", FUNCIONARIOS),
+  /** Vuelve a usar una versión anterior (lista) de su conjunto: queda como vigente y los resultados se recalculan. */
+  usarCarga: ruta<void, Carga>("POST", "/cargas/:id/usar", ["admin_datos", "planeacion"]),
 
   // Modelo y resultados
   parametros: ruta<void, ParametrosModelo>("GET", "/modelo/parametros", FUNCIONARIOS),

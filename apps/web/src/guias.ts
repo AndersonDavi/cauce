@@ -24,4 +24,9 @@ export const GUIAS: Record<string, PasoGuia[]> = {
     { elemento: '[data-guia="avisos-borrador"]', titulo: "Revisa el mensaje", texto: "Corrige el texto si hace falta: abajo ves cómo llega por cada canal (SMS, WhatsApp…)." },
     { elemento: ".avisos__acciones", titulo: "Aprueba o descarta", texto: "Al aprobar queda registrado a tu nombre y la hora. Lo enviado y lo descartado queda en «Enviados»." },
   ],
+  visitas: [
+    { titulo: "Visitas de campo", texto: "Desde el celular: qué inmuebles visitar primero y qué viste en cada uno. Planeación ve todas las visitas." },
+    { elemento: ".visitas__filtros", titulo: "Por visitar", texto: "Primero los de mayor riesgo, con los nunca visitados y las construcciones nuevas marcados. Filtra por zona." },
+    { elemento: ".visitas__acciones", titulo: "Llega y registra", texto: "«Cómo llegar» abre la ruta en el mapa del celular. «Registrar visita» guarda el estado que viste y tus observaciones; sin señal, queda en el celular y se envía sola." },
+  ],
 };

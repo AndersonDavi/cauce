@@ -29,6 +29,8 @@ interface Fila {
   bajan: number;
   dentro: boolean;
   justificacion: string;
+  /** Mitigar o reubicar: la otra opción, solo en grupos con críticos. */
+  comparacion?: { elegida: string; alternativa: string; conclusion: string };
 }
 
 function datosDocumento(plan: Plan, ctx: ContextoDocumento) {
@@ -45,6 +47,15 @@ function datosDocumento(plan: Plan, ctx: ContextoDocumento) {
     bajan: z.criticos_antes - z.criticos_despues,
     dentro: z.dentro_presupuesto,
     justificacion: z.justificacion,
+    ...(z.alternativa && z.criticos_antes
+      ? {
+          comparacion: {
+            elegida: `${ETIQUETA_MEDIDA[z.medida]}: ${millones(z.costo_cop)}, bajan ${z.criticos_antes - z.criticos_despues} de ${z.criticos_antes}`,
+            alternativa: `${ETIQUETA_MEDIDA[z.alternativa.medida]}: ${millones(z.alternativa.costo_cop)}, bajan ${z.criticos_antes - z.alternativa.criticos_despues} de ${z.criticos_antes}`,
+            conclusion: z.alternativa.conclusion,
+          },
+        }
+      : {}),
   }));
   const pesos = plan.parametros.modelo.pesos;
   const meta = [
@@ -61,7 +72,8 @@ function datosDocumento(plan: Plan, ctx: ContextoDocumento) {
   ];
   const dentro = filas.filter((f) => f.dentro);
   const fuera = filas.filter((f) => !f.dentro);
-  return { filas, dentro, fuera, meta, supuestos, fecha: fechaLarga(plan.fecha) };
+  const comparadas = filas.filter((f) => f.comparacion);
+  return { filas, dentro, fuera, comparadas, meta, supuestos, fecha: fechaLarga(plan.fecha) };
 }
 
 const fuenteTexto = (plan: Plan, ctx: ContextoDocumento) => `${plan.id_carga}${ctx.fuente ? ` (${ctx.fuente})` : ""}`;
@@ -94,6 +106,18 @@ export function planMarkdown(plan: Plan, ctx: ContextoDocumento): string {
     tabla(d.dentro),
     "",
     ...(d.fuera.length ? ["## Fuera del presupuesto (siguientes en la fila)", "", tabla(d.fuera), ""] : []),
+    ...(d.comparadas.length
+      ? [
+          "## Mitigar o reubicar",
+          "",
+          "Para cada grupo con inmuebles críticos se compara la medida elegida con la otra opción sobre los mismos inmuebles: su costo y cuántos críticos bajarían.",
+          "",
+          "| # | Zona | Elegida | Alternativa | Por qué |",
+          "| ---: | --- | --- | --- | --- |",
+          ...d.comparadas.map((f) => `| ${f.orden} | ${f.zona} (${f.id_zona}) | ${f.comparacion!.elegida} | ${f.comparacion!.alternativa} | ${f.comparacion!.conclusion} |`),
+          "",
+        ]
+      : []),
     "## Por qué, zona por zona",
     "",
     ...d.filas.flatMap((f) => [`${f.orden}. **${f.zona}, ${f.medida.toLowerCase()}.** ${f.justificacion}${f.dentro ? "" : " *(No cabe en el presupuesto.)*"}`]),
@@ -134,6 +158,7 @@ export function planHtml(plan: Plan, ctx: ContextoDocumento): string {
   tr { break-inside: avoid; } small { color: #71717a; }
   ol li { margin-bottom: 6px; break-inside: avoid; }
   ul { padding-left: 18px; } .fuera { color: #71717a; }
+  tr.comparar td { text-align: left !important; }
 </style></head><body>
 <h1>Plan de prevención del riesgo por zona</h1>
 <p class="sub">Generado con Cauce el ${d.fecha} · carga ${esc(fuenteTexto(plan, ctx))}</p>
@@ -141,6 +166,9 @@ export function planHtml(plan: Plan, ctx: ContextoDocumento): string {
 <h2>Zonas que se atienden, en orden</h2>
 ${tabla(d.dentro)}
 ${d.fuera.length ? `<h2>Fuera del presupuesto (siguientes en la fila)</h2>${tabla(d.fuera)}` : ""}
+${d.comparadas.length ? `<h2>Mitigar o reubicar</h2>
+<table><thead><tr><th>#</th><th>Zona</th><th>Elegida</th><th>Alternativa</th><th>Por qué</th></tr></thead>
+<tbody>${d.comparadas.map((f) => `<tr class="comparar"><td>${f.orden}</td><td>${esc(f.zona)}</td><td>${esc(f.comparacion!.elegida)}</td><td>${esc(f.comparacion!.alternativa)}</td><td>${esc(f.comparacion!.conclusion)}</td></tr>`).join("")}</tbody></table>` : ""}
 <h2>Por qué, zona por zona</h2>
 <ol>${d.filas.map((f) => `<li${f.dentro ? "" : ' class="fuera"'}><strong>${esc(f.zona)}, ${esc(f.medida.toLowerCase())}.</strong> ${esc(f.justificacion)}${f.dentro ? "" : " <em>(No cabe en el presupuesto.)</em>"}</li>`).join("")}</ol>
 <h2>Supuestos</h2>

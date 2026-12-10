@@ -1,0 +1,91 @@
+/* Visitas de campo: una columna angosta, pensada para el celular. Los componentes son de src/ui; aquí solo la disposición. */
+
+.visitas {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--esp-4);
+  background: var(--superficie);
+}
+.visitas__contenido {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+}
+.visitas__filtros {
+  display: grid;
+  gap: var(--esp-2);
+}
+.visitas__casilla {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px; /* área de toque cómoda en el celular */
+  font-size: var(--texto-s);
+}
+.visitas__casilla input {
+  width: 18px;
+  height: 18px;
+}
+.visitas__nota {
+  margin: 0;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+.visitas__lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.visitas__tarjeta,
+.visitas__ficha {
+  display: grid;
+  gap: 4px;
+  font-size: var(--texto-s);
+}
+.visitas__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.visitas__posicion {
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--apagado);
+}
+.visitas__direccion {
+  display: block;
+  font-size: var(--texto-m);
+}
+.visitas__sub {
+  display: block;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+.visitas__acciones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--esp-2);
+  margin-top: var(--esp-2);
+}
+.visitas__observaciones {
+  margin: 4px 0 0;
+  font-size: var(--texto-s);
+  white-space: pre-wrap;
+}
+.visitas__formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+.visitas__titulo {
+  margin: 0 0 4px;
+  font-size: var(--texto-l);
+}

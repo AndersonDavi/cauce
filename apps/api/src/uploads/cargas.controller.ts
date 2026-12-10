@@ -77,4 +77,11 @@ export class CargasController {
   obtener(@Param("id") id: string) {
     return this.cargas.obtener(id);
   }
+
+  @Post(":id/usar")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Vuelve a usar una versión anterior (lista) de su conjunto; los resultados se recalculan con ella" })
+  usar(@Param("id") id: string, @UsuarioActual() usuario: Usuario) {
+    return this.cargas.usar(id, usuario.nombre);
+  }
 }

@@ -62,9 +62,12 @@ El plan atiende 14 zonas por $9.987 M, en orden y con el porqué de cada una.
    ([modelo de riesgo](docs/modelo.md)).
 3. **Arma el plan por zona.** A cada grupo de inmuebles le asigna una medida (reubicar, obra, mejoramiento, vigilar,
    comunicar), simula su efecto y ordena por beneficio por millón invertido, dando más peso a menores, adultos mayores
-   y personas con discapacidad.
+   y personas con discapacidad. En cada grupo compara mitigar con reubicar: costo, críticos que bajan y por qué se elige
+   una.
 4. **Avisa con aprobación.** Alertas por lluvia, borradores redactados por la IA local, aprobación de planeación y
    envío por el canal que cada hogar prefiere, solo si aceptó recibir avisos.
+5. **Visitas desde el celular.** El funcionario de campo ve qué inmuebles visitar primero, llega con «Cómo llegar» y
+   registra el estado que vio; sin señal, la visita queda en el celular y se envía sola al volver. Planeación las consulta.
 
 ## Entregables
 

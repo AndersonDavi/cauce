@@ -78,6 +78,31 @@ Generado con Cauce el 9 de diciembre de 2026 a partir de la carga carga-001 (sam
 | 50 | Inundación Santa Inés - San Rafael (ZI-03) | Mitigar con mejoramiento | 2 | 13 | 1 / 1 / 0 | $56 M | — |
 | 51 | Inundación El Carmen - El Centro (ZI-02) | Mitigar con mejoramiento | 2 | 11 | 3 / 1 / 0 | $56 M | — |
 
+## Mitigar o reubicar
+
+Para cada grupo con inmuebles críticos se compara la medida elegida con la otra opción sobre los mismos inmuebles: su costo y cuántos críticos bajarían.
+
+| # | Zona | Elegida | Alternativa | Por qué |
+| ---: | --- | --- | --- | --- |
+| 1 | Cobertura vegetal Villa Linda (ZF-01) | Mitigar con obra: $77 M, bajan 3 de 3 | Reubicar: $1.620 M, bajan 3 de 3 | Reubicar bajaría los mismos 3 críticos, pero costaría $1.543 M más: mitigar con obra logra lo mismo por menos. |
+| 2 | Ladera Alto Bonito (ZD-01) | Mitigar con obra: $809 M, bajan 4 de 4 | Reubicar: $2.835 M, bajan 4 de 4 | Reubicar bajaría los mismos 4 críticos, pero costaría $2.027 M más: mitigar con obra logra lo mismo por menos. |
+| 3 | Inundación ribereña Las Garzas (ZI-07) | Mitigar con obra: $2.376 M, bajan 17 de 17 | Reubicar: $4.455 M, bajan 17 de 17 | Reubicar bajaría los mismos 17 críticos, pero costaría $2.079 M más: mitigar con obra logra lo mismo por menos. |
+| 4 | Ladera Los Pinos - La Colina (ZD-03) | Reubicar: $540 M, bajan 3 de 3 | Mitigar con obra: $154 M, bajan 3 de 3 | Mitigar con obra costaría $386 M menos y en el modelo bajaría los mismos 3 críticos, pero se mantiene reubicar: en ladera con amenaza alta y vivienda frágil una obra no garantiza que la casa resista (regla R1). |
+| 5 | Ladera Alto Bonito (ZD-01) | Reubicar: $1.215 M, bajan 8 de 8 | Mitigar con obra: $347 M, bajan 8 de 8 | Mitigar con obra costaría $869 M menos y en el modelo bajaría los mismos 8 críticos, pero se mantiene reubicar: en ladera con amenaza alta y vivienda frágil una obra no garantiza que la casa resista (regla R1). |
+| 6 | Inundación San Isidro - La Esperanza (ZI-01) | Mitigar con obra: $3.384 M, bajan 17 de 17 | Reubicar: $6.345 M, bajan 17 de 17 | Reubicar bajaría los mismos 17 críticos, pero costaría $2.961 M más: mitigar con obra logra lo mismo por menos. |
+| 7 | Ladera Las Palmas (ZD-05) | Reubicar: $675 M, bajan 5 de 5 | Mitigar con obra: $193 M, bajan 5 de 5 | Mitigar con obra costaría $483 M menos y en el modelo bajaría los mismos 5 críticos, pero se mantiene reubicar: en ladera con amenaza alta y vivienda frágil una obra no garantiza que la casa resista (regla R1). |
+| 8 | Inundación Villa Paraíso - El Porvenir (ZI-05) | Mitigar con mejoramiento: $196 M, bajan 1 de 1 | Reubicar: $945 M, bajan 1 de 1 | Reubicar bajaría el mismo inmueble crítico, pero costaría $749 M más: mitigar con mejoramiento logra lo mismo por menos. |
+| 9 | Inundación Villa Paraíso - El Porvenir (ZI-05) | Mitigar con obra: $2.952 M, bajan 13 de 13 | Reubicar: $5.535 M, bajan 13 de 13 | Reubicar bajaría los mismos 13 críticos, pero costaría $2.583 M más: mitigar con obra logra lo mismo por menos. |
+| 10 | Inundación Los Almendros - Brisas del Sur (ZI-04) | Mitigar con obra: $2.664 M, bajan 13 de 13 | Reubicar: $4.995 M, bajan 13 de 13 | Reubicar bajaría los mismos 13 críticos, pero costaría $2.331 M más: mitigar con obra logra lo mismo por menos. |
+| 11 | Ladera Nueva Vida - El Mirador (ZD-04) | Reubicar: $1.080 M, bajan 6 de 6 | Mitigar con obra: $308 M, bajan 6 de 6 | Mitigar con obra costaría $772 M menos y en el modelo bajaría los mismos 6 críticos, pero se mantiene reubicar: en ladera con amenaza alta y vivienda frágil una obra no garantiza que la casa resista (regla R1). |
+| 12 | Ladera Loma Verde (ZD-02) | Reubicar: $810 M, bajan 4 de 4 | Mitigar con obra: $231 M, bajan 4 de 4 | Mitigar con obra costaría $579 M menos y en el modelo bajaría los mismos 4 críticos, pero se mantiene reubicar: en ladera con amenaza alta y vivienda frágil una obra no garantiza que la casa resista (regla R1). |
+| 13 | Inundación El Carmen - El Centro (ZI-02) | Mitigar con obra: $1.800 M, bajan 5 de 5 | Reubicar: $1.755 M, bajan 5 de 5 | Reubicar costaría apenas $45 M menos para el mismo efecto, pero se prefiere mitigar con obra: no saca a las familias de su barrio y la obra protege el tramo entero, no solo estas viviendas. |
+| 14 | Inundación Santa Inés - San Rafael (ZI-03) | Mitigar con obra: $1.800 M, bajan 5 de 5 | Reubicar: $2.700 M, bajan 5 de 5 | Reubicar bajaría los mismos 5 críticos, pero costaría $900 M más: mitigar con obra logra lo mismo por menos. |
+| 15 | Ladera Las Palmas (ZD-05) | Mitigar con obra: $385 M, bajan 1 de 1 | Reubicar: $1.350 M, bajan 1 de 1 | Reubicar bajaría el mismo inmueble crítico, pero costaría $965 M más: mitigar con obra logra lo mismo por menos. |
+| 16 | Ladera Loma Verde (ZD-02) | Mitigar con obra: $578 M, bajan 1 de 1 | Reubicar: $2.025 M, bajan 1 de 1 | Reubicar bajaría el mismo inmueble crítico, pero costaría $1.448 M más: mitigar con obra logra lo mismo por menos. |
+| 17 | Ladera Nueva Vida - El Mirador (ZD-04) | Mitigar con obra: $924 M, bajan 1 de 1 | Reubicar: $3.240 M, bajan 1 de 1 | Reubicar bajaría el mismo inmueble crítico, pero costaría $2.316 M más: mitigar con obra logra lo mismo por menos. |
+| 18 | Inundación Puerto Nuevo (ZI-06) | Mitigar con obra: $1.800 M, bajan 2 de 2 | Reubicar: $2.430 M, bajan 2 de 2 | Reubicar bajaría los mismos 2 críticos, pero costaría $630 M más: mitigar con obra logra lo mismo por menos. |
+
 ## Por qué, zona por zona
 
 1. **Cobertura vegetal Villa Linda, mitigar con obra.** Mitigar con obra en Cobertura vegetal Villa Linda: 12 inmuebles, 57 personas (11 menores de 5, 7 adultos mayores y 0 con discapacidad). Vegetación a menos de 100 m o amenaza alta: franja cortafuego. 3 de 3 inmuebles críticos bajan de nivel. Costo estimado $77 M.

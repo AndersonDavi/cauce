@@ -1,9 +1,9 @@
 import { setTimeout as esperar } from "node:timers/promises";
 import { Logger } from "@nestjs/common";
-import { type DataSource, type EntityManager, IsNull, Not } from "typeorm";
+import type { DataSource, EntityManager } from "typeorm";
 import type { Carga, ConjuntoDatos, EntradaAuditoria, Inmueble, ParametrosModelo, Plan, Visita, ZonasGeoJSON } from "@cauce/contrato";
 import type { Almacen, DatosConjunto, RegistroFicha, RegistroNotificacion, Version } from "../almacen.js";
-import { AuditoriaEntidad, CargaEntidad, FichaEntidad, InmuebleGeoEntidad, NotificacionEntidad, ParametrosEntidad, PlanEntidad, VisitaEntidad, ZonaGeoEntidad } from "./entidades.js";
+import { AuditoriaEntidad, CargaEntidad, FichaEntidad, InmuebleGeoEntidad, NotificacionEntidad, ParametrosEntidad, PlanEntidad, VigenteEntidad, VisitaEntidad, ZonaGeoEntidad } from "./entidades.js";
 import { crearFuente, ESQUEMA_VALIDO } from "./fuente.js";
 import type { FilaFicha, FilaZonaGeo, NuevaZonaGeo, NuevoInmuebleGeo } from "./postgres.tipos.js";
 
@@ -97,6 +97,8 @@ export class AlmacenPostgres implements Almacen {
       if (datos === null) return;
       if (conjunto === "inmuebles") await this.guardarPuntos(manager, carga.id_carga, datos as Inmueble[]);
       if (conjunto === "zonas") await this.guardarZonas(manager, carga.id_carga, datos as ZonasGeoJSON);
+      // Una versión lista queda en uso de una vez, en la misma transacción.
+      if (carga.estado === "lista") await manager.upsert(VigenteEntidad, { conjunto, id_carga: carga.id_carga, desde: new Date(carga.fecha) }, ["conjunto"]);
     });
   }
 
@@ -114,11 +116,9 @@ export class AlmacenPostgres implements Almacen {
     const cargas = this.conexion().getRepository(CargaEntidad);
     // Primero solo cuál es la vigente (consulta liviana); sus datos, que no cambian nunca, se leen una vez y se
     // reutilizan: así cada petición no vuelve a traer y a interpretar todo el JSON del conjunto.
-    const fila = await cargas.findOne({
-      select: { id_carga: true, carga: true },
-      where: { conjunto, estado: "lista", datos: Not(IsNull()) },
-      order: { orden: "DESC" },
-    });
+    const enUso = await this.conexion().getRepository(VigenteEntidad).findOne({ select: { id_carga: true }, where: { conjunto } });
+    if (!enUso) return null;
+    const fila = await cargas.findOne({ select: { id_carga: true, carga: true }, where: { id_carga: enUso.id_carga } });
     if (!fila) return null;
     const enMemoria = this.vigentes.get(conjunto);
     if (enMemoria?.id_carga === fila.id_carga) return { carga: fila.carga, datos: enMemoria.datos as DatosConjunto[C] };
@@ -126,6 +126,15 @@ export class AlmacenPostgres implements Almacen {
     if (leida?.datos === undefined || leida.datos === null) return null;
     this.vigentes.set(conjunto, { id_carga: fila.id_carga, datos: leida.datos });
     return { carga: fila.carga, datos: leida.datos as DatosConjunto[C] };
+  }
+
+  async idsVigentes(): Promise<Partial<Record<ConjuntoDatos, string>>> {
+    const filas = await this.conexion().getRepository(VigenteEntidad).find({ select: { conjunto: true, id_carga: true } });
+    return Object.fromEntries(filas.map((f) => [f.conjunto, f.id_carga]));
+  }
+
+  async usarVersion(conjunto: ConjuntoDatos, id_carga: string): Promise<void> {
+    await this.conexion().getRepository(VigenteEntidad).upsert({ conjunto, id_carga, desde: new Date() }, ["conjunto"]);
   }
 
   totalCargas(): Promise<number> {

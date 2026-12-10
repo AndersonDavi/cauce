@@ -82,7 +82,7 @@ El token va en `Authorization: Bearer <token>` y dura 8 horas.
 | --- | --- |
 | Sesión | `POST /auth/login`, `GET` y `PATCH /auth/yo`, `PUT` y `DELETE /auth/yo/foto`, `POST /auth/yo/clave`, `POST /auth/recuperar` y `POST /auth/recuperar/confirmar` (sin sesión) |
 | Gestores | `GET /usuarios`, `POST /usuarios`, `POST /usuarios/:id/invitacion` (superadministrador); `POST /auth/invitacion` y `POST /auth/invitacion/aceptar` (sin sesión) |
-| Cargas | `POST /cargas` (multipart: `archivo`, `conjunto`, `modo`), `GET /cargas`, `GET /cargas/:id`, `GET /cargas/diferencia` |
+| Cargas | `POST /cargas` (multipart: `archivo`, `conjunto`, `modo`), `GET /cargas`, `GET /cargas/:id`, `GET /cargas/diferencia`, `POST /cargas/:id/usar` |
 | Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` |
 | Modelo | `GET` y `PUT /modelo/parametros`, `GET /resultados`, `GET /resultados.csv`, `GET /indicadores` |
 | Planes | `POST /planes/simular`, `POST /planes`, `GET /planes`, `GET /planes/:id`, `POST /planes/:id/aprobar` |
@@ -94,6 +94,11 @@ El token va en `Authorization: Bearer <token>` y dura 8 horas.
 | Fichas para la familia | `POST /fichas` (planeación y campo), `GET /fichas/:codigo` (sin sesión) |
 | Visitas de campo | `GET /visitas` (`funcionario` opcional), `POST /visitas` (campo) |
 | IA | `POST /ia/redactar` (`tipo`: `zona` o `mensaje`; `id`; `canal` opcional), `POST /ia/preguntar` (`pregunta`, `historial` y `vista`), `GET /ia/estado` (modelo del servidor de QVAC y tokens y tiempos de la última respuesta) |
+
+Versión en uso: una carga lista queda como la vigente de su conjunto apenas se sube. `POST /cargas/:id/usar`
+(planeación y administración de datos) vuelve a una versión anterior lista del mismo conjunto, responde 409 si tiene
+errores o ya está en uso y lo registra en la auditoría (`uso_carga`). Los resultados y el plan se recalculan solos: el
+modelo guarda sus cálculos por las versiones vigentes. `GET /cargas` marca la vigente de cada conjunto con `vigente: true`.
 
 Quién puede usar cada ruta no se decide aquí: lo dice `RUTAS` en `@cauce/contrato`. Un guardia global lo lee; una ruta
 que no está en el contrato queda solo para funcionarios, salvo que se marque con `@Publica()`.
@@ -176,7 +181,8 @@ test/                    tests con Vitest y supertest (test/ayudas.ts arma una A
 
 - `ALMACEN=memoria`: todo en el proceso. Para desarrollo y tests; se pierde al reiniciar.
 - `ALMACEN=postgres`: TypeORM sobre Postgres con PostGIS. Tablas `cargas` (cada versión con su reporte y sus datos
-  en JSONB; no se modifican ni se borran) y `parametros_modelo`. Además, los puntos de cada versión de inmuebles y las
+  en JSONB; no se modifican ni se borran), `vigentes` (qué versión está en uso en cada conjunto) y `parametros_modelo`.
+  Además, los puntos de cada versión de inmuebles y las
   geometrías de zonas quedan en `inmuebles_geo` y `zonas_geo` (EPSG:4326, índice GiST), listas para consultas
   espaciales o para abrirlas en QGIS.
 

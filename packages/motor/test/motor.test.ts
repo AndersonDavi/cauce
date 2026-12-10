@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PARAMETROS_POR_DEFECTO, type Inmueble } from "@cauce/contrato";
-import { asignarMedida, calcularIndicadores, calcularRiesgo, crearContexto, evaluarInmueble, generarPlan, nivelDe, PARAMETROS_PLAN_POR_DEFECTO, puntajeDe, reponderar, type DatosMotor } from "../src/index.js";
+import { alternativaDe, asignarMedida, calcularIndicadores, concluir, calcularRiesgo, crearContexto, evaluarInmueble, generarPlan, nivelDe, PARAMETROS_PLAN_POR_DEFECTO, puntajeDe, reponderar, type DatosMotor } from "../src/index.js";
 
 const MOCK = join(import.meta.dirname, "..", "..", "..", "apps", "web", "public", "mock");
 const leer = (n: string) => JSON.parse(readFileSync(join(MOCK, `${n}.json`), "utf8"));
@@ -142,6 +142,37 @@ describe("plan", () => {
     const { plan, despues } = generarPlan(datos, PARAMETROS_PLAN_POR_DEFECTO, ids, antes);
     expect(despues.filter((r) => r.nivel === "critico")).toHaveLength(plan.meta.criticos_despues);
     expect(plan.meta.criticos_antes - plan.meta.criticos_despues).toBe(plan.meta.inmuebles_bajan);
+  });
+});
+
+describe("mitigar vs. reubicar", () => {
+  const antes = calcularRiesgo(datos, PARAMETROS_POR_DEFECTO);
+  const { plan } = generarPlan(datos, PARAMETROS_PLAN_POR_DEFECTO, ids, antes);
+
+  it("compara solo mitigar y reubicar, siempre con la otra opción", () => {
+    for (const z of plan.zonas) {
+      const otra = alternativaDe(z.medida);
+      if (!otra) expect(z.alternativa).toBeUndefined();
+      else {
+        expect(z.alternativa?.medida).toBe(otra);
+        expect(z.alternativa!.costo_cop).toBeGreaterThan(0);
+        expect(z.alternativa!.conclusion.length).toBeGreaterThan(20);
+      }
+    }
+    expect(plan.zonas.some((z) => z.medida === "reubicar" && z.alternativa)).toBe(true);
+  });
+
+  it("reubicar deja a todos los inmuebles fuera de riesgo crítico", () => {
+    for (const z of plan.zonas.filter((z) => z.alternativa?.medida === "reubicar")) expect(z.alternativa!.criticos_despues).toBe(0);
+  });
+
+  it("la conclusión dice por qué se queda la medida elegida", () => {
+    const elegida = { medida: "mitigar_obra" as const, costo_cop: 100e6, criticos_antes: 4, criticos_despues: 0 };
+    expect(concluir(elegida, { medida: "reubicar", costo_cop: 500e6, criticos_despues: 0 })).toMatch(/logra lo mismo por menos/);
+    expect(concluir(elegida, { medida: "reubicar", costo_cop: 90e6, criticos_despues: 0 })).toMatch(/no saca a las familias/);
+    expect(concluir({ ...elegida, criticos_despues: 2 }, { medida: "reubicar", costo_cop: 500e6, criticos_despues: 0 })).toMatch(/presupuesto alcanza/);
+    expect(concluir({ ...elegida, medida: "reubicar" }, { medida: "mitigar_obra", costo_cop: 50e6, criticos_despues: 0 })).toMatch(/regla R1/);
+    expect(concluir({ ...elegida, criticos_antes: 1 }, { medida: "reubicar", costo_cop: 500e6, criticos_despues: 0 })).toMatch(/el mismo inmueble crítico/);
   });
 });
 
