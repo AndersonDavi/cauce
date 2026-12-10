@@ -19,6 +19,10 @@ export type Cuenta = Usuario & {
   clave: Huella | null;
   /** El superadministrador le quitó el acceso: no ingresa, no recupera la clave y sus sesiones no valen. */
   desactivada?: boolean;
+  /** Secreto de la app de autenticación (base32), una vez configurada la verificación en dos pasos. Vive en memoria. */
+  totp?: string;
+  /** Último paso de 30 s con que entró: el mismo código no sirve dos veces. */
+  ultimoPasoTotp?: number;
   /** Generación de sus sesiones: va en el token y sube al quitar el acceso, así las sesiones de antes no vuelven a valer. */
   generacion?: number;
 };
@@ -51,4 +55,14 @@ export interface Foto {
 /** Lo que entrega multer de la foto subida. */
 export interface FotoMultipart {
   buffer: Buffer;
+}
+
+/** Un desafío de verificación en dos pasos pendiente, guardado por la huella de su token. */
+export interface DesafioPendiente {
+  id_usuario: string;
+  tipo: "configurar" | "verificar";
+  /** Con "configurar": el secreto nuevo, que se guarda en la cuenta solo cuando la persona comprueba un código. */
+  secreto?: string;
+  vence: number;
+  intentos: number;
 }

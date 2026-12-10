@@ -49,6 +49,35 @@ export interface Sesion {
   usuario: Usuario;
 }
 
+/**
+ * Verificación en dos pasos (#75), hoy solo para el superadministrador. Tras la clave, el ingreso no entrega la sesión
+ * sino un desafío: "configurar" la primera vez (trae el enlace del QR para la app de autenticación y pide elegir la clave
+ * definitiva, porque la del servidor es temporal) y "verificar" las siguientes (pide el código de la app).
+ * El desafío vence a los 5 minutos, sirve una sola vez y no da acceso a nada más.
+ */
+export interface DesafioSegundoFactor {
+  segundo_factor: "configurar" | "verificar";
+  desafio: string;
+  /** Solo con "configurar": `otpauth://totp/...`, para dibujarlo como QR o copiar el secreto a mano. */
+  otpauth_uri?: string;
+}
+
+/** Lo que responde POST /auth/login: la sesión, o un desafío de verificación en dos pasos. */
+export type RespuestaIngreso = Sesion | DesafioSegundoFactor;
+
+export interface ConfiguracionSegundoFactor {
+  desafio: string;
+  /** El código de 6 dígitos que muestra la app después de escanear el QR. */
+  codigo: string;
+  /** La clave definitiva; la del servidor era temporal. Misma regla que `CambioClave`. */
+  nueva: string;
+}
+
+export interface VerificacionSegundoFactor {
+  desafio: string;
+  codigo: string;
+}
+
 /** Datos con los que el superadministrador crea la cuenta de un gestor. La clave la elige el propio gestor. */
 export interface NuevoGestor {
   nombre: string;

@@ -1,0 +1,24 @@
+/* Verificación en dos pasos en el ingreso: el QR (negro sobre blanco, lo dibuja ui/qr) y la clave para escribir a mano. */
+
+.login__qr {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--esp-3);
+}
+.login__secreto {
+  display: block;
+  margin-top: 6px;
+  font-family: "SF Mono", Consolas, "Roboto Mono", Menlo, monospace;
+  font-size: var(--texto-xs);
+  letter-spacing: 0.04em;
+  color: var(--texto);
+  word-break: break-all;
+  user-select: all;
+}
+@media (max-width: 420px) {
+  .login__qr {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+}

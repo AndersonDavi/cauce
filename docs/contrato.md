@@ -22,6 +22,7 @@ La lista completa, con roles y tipos, está en `packages/contrato/src/rutas.ts`.
 | Sesión | `POST /auth/login`, `GET /auth/yo` | todos |
 | Clave olvidada | `POST /auth/recuperar` (correo; responde 204 siempre), `POST /auth/recuperar/confirmar` (correo, código de 6 dígitos y clave nueva; devuelve la sesión) | sin login |
 | Perfil propio | `PATCH /auth/yo` (nombre, correo), `PUT`/`DELETE /auth/yo/foto` (multipart `foto`), `POST /auth/yo/clave` (actual y nueva) | funcionarios |
+| Verificación en dos pasos | `POST /auth/segundo-factor/configurar` (primera vez: código, clave definitiva), `POST /auth/segundo-factor` (código) | sin sesión, con el desafío de `POST /auth/login` |
 | Gestores | `GET /usuarios`, `POST /usuarios` (nombre, correo y rol), `POST /usuarios/:id/invitacion` (enlace nuevo), `PATCH /usuarios/:id` (rol), `POST /usuarios/:id/desactivar` y `/reactivar` (acceso) | superadministrador |
 | Invitación | `POST /auth/invitacion` (token; dice de quién es), `POST /auth/invitacion/aceptar` (token y clave nueva; devuelve la sesión) | sin login |
 | Pública | `GET /publico/zonas`, `GET /publico/zonas.geojson`, `GET /alertas` | sin login (solo agregados) |
@@ -91,3 +92,10 @@ El asistente (`/ia/preguntar`) devuelve `texto` en markdown sencillo, que el cha
 o `\(…\)`; también admite química con `\ce{…}`. El prompt de sistema de QVAC debe pedirle escribir las fórmulas
 así, nunca como imagen ni con HTML. Dos gráficas se piden con una línea sola: `[[pesos:wf,ws]]` y
 `[[escala:medio,alto,critico]]` (un cuarto número opcional marca el puntaje de un inmueble).
+
+**Verificación en dos pasos.** Al superadministrador, `POST /auth/login` le responde un `DesafioSegundoFactor` en vez de
+la `Sesion` (`RespuestaIngreso = Sesion | DesafioSegundoFactor`). La primera vez es `"configurar"`, con `otpauth_uri` para
+el QR de la app de autenticación, y se termina con `POST /auth/segundo-factor/configurar` (`desafio`, `codigo` de 6
+dígitos y `nueva`, la clave definitiva, distinta de la temporal del servidor). Las siguientes es `"verificar"` y se
+termina con `POST /auth/segundo-factor` (`desafio`, `codigo`). El desafío vence a los 5 minutos y admite 5 códigos
+equivocados. Los demás roles siguen recibiendo la `Sesion` directo.

@@ -40,6 +40,19 @@ El superadministrador entra a todas las rutas y es el único que crea las cuenta
 Sin ellas, en desarrollo hay uno de prueba (`superadmin`, `superadmin@cauce.example`, clave `CLAVE_DEMO`) y en
 producción no hay ninguno: una cuenta que crea cuentas no puede tener una clave conocida.
 
+**Verificación en dos pasos (#75).** El superadministrador, además de la clave, usa un código de una app de
+autenticación (TOTP, RFC 6238: SHA-1, 6 dígitos, 30 segundos; Google Authenticator, Microsoft Authenticator…).
+- `POST /auth/login` no le entrega la sesión, sino un desafío (`segundo_factor`, `desafio`), que vence a los 5 minutos,
+  sirve una vez y no da acceso a nada más.
+- La primera vez es `"configurar"` y trae `otpauth_uri` para el QR. `POST /auth/segundo-factor/configurar` con
+  `desafio`, `codigo` y `nueva` comprueba el código, guarda el secreto, cambia la clave temporal del `.env` por la
+  definitiva (tiene que ser distinta) y abre la sesión.
+- Las siguientes es `"verificar"`: `POST /auth/segundo-factor` con `desafio` y `codigo`.
+- 5 códigos equivocados anulan el desafío, y un código ya usado no vuelve a servir.
+- El superadministrador no recupera la clave por correo: abriría la sesión sin el segundo paso. Recupera el acceso desde
+  la configuración del servidor.
+- El secreto vive en memoria, como las cuentas: al reiniciar la API se configura de nuevo con la clave del `.env`.
+
 - `POST /usuarios` con `nombre`, `correo` y `rol` (`planeacion`, `campo` o `admin_datos`) crea la cuenta sin clave y
   manda al correo, por Brevo, un enlace `URL_WEB/#/invitacion/<token>`. Si el correo no sale, la cuenta no queda creada.
 - El token son 32 bytes al azar; se guarda solo su huella (SHA-256), vence a las 48 horas y sirve una sola vez. Va

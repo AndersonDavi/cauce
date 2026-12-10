@@ -8,6 +8,8 @@ import { verificarClaveMock } from "../api/perfil";
 import { ingresar, MODO } from "../api/cliente";
 import { RecuperarClave } from "./RecuperarClave";
 import { Invitacion } from "./Invitacion";
+import { SegundoFactor } from "./SegundoFactor";
+import type { DesafioSegundoFactor } from "@cauce/contrato";
 import "./login.css";
 
 /**
@@ -41,6 +43,8 @@ export function Login({ invitacion }: { invitacion?: string } = {}) {
   const [rol, setRol] = useState<SesionLocal["rol"]>("planeacion");
   // Clave olvidada (solo con la API): la tarjeta de ingreso se cambia por la de recuperar.
   const [recuperar, setRecuperar] = useState(false);
+  // Verificación en dos pasos (superadministrador): tras la clave, la tarjeta pide el código de la app.
+  const [desafio, setDesafio] = useState<DesafioSegundoFactor | null>(null);
 
   const [error, setError] = useState<string | undefined>();
   // La sesión venció (la guardia de cauce.tsx la cerró): se avisa una vez.
@@ -55,7 +59,11 @@ export function Login({ invitacion }: { invitacion?: string } = {}) {
     // Con la API (VITE_API=real) el ingreso es de verdad: usuario y clave contra POST /auth/login.
     if (MODO === "real") {
       try {
-        iniciarSesion(await ingresar(usuario, clave));
+        const r = await ingresar(usuario, clave);
+        if ("desafio" in r) {
+          setDesafio(r.desafio);
+          setClave("");
+        } else iniciarSesion(r);
       } catch (err) {
         setError(err instanceof Error ? err.message : "No se pudo ingresar.");
         document.getElementById("login-clave")?.focus();
@@ -94,6 +102,8 @@ export function Login({ invitacion }: { invitacion?: string } = {}) {
             iniciarSesion(s);
           }}
         />
+      ) : desafio ? (
+        <SegundoFactor key={desafio.desafio} desafio={desafio} correo={usuario} onEntrar={iniciarSesion} onVolver={() => setDesafio(null)} />
       ) : recuperar ? (
         <RecuperarClave correoInicial={usuario} onVolver={() => setRecuperar(false)} onEntrar={iniciarSesion} />
       ) : (
