@@ -10,7 +10,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection, Inmueble, NivelRiesgo, Punto as PuntoGeo, ResultadoInmueble, ZonasGeoJSON } from "@cauce/contrato";
 import { COLOR_AMENAZA, COLOR_NIVEL } from "../ui";
 import type { Tema } from "../estado/cauce";
-import { contornoSeleccion, etiquetasZonas, huellas, type SeleccionZona } from "./geometrias";
+import { centrosZonas, contornoSeleccion, etiquetasZonas, huellas, type SeleccionZona } from "./geometrias";
 import { CAPAS_AMENAZAS_3D, cuadroAmenazas3d, datosAmenazas3d, hayAmenazasEnVista, limpiarAfectados, montarAmenazas3d, type DatosAmenazas3d } from "./amenazas3d";
 import { apariencia, calidad, filtroEscena } from "./escena3d";
 
@@ -207,6 +207,7 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
   m.addSource("huellas", { type: "geojson", data: d.huellas as never, promoteId: "id" });
   m.addSource("inmuebles", { type: "geojson", data: d.puntos as never, promoteId: "id" });
   m.addSource("etiquetas", { type: "geojson", data: d.etiquetas as never });
+  m.addSource("centros", { type: "geojson", data: centrosZonas(p.zonas) as never });
   m.addSource("contorno", { type: "geojson", data: contorno as never });
 
   // Zonas: relleno tenue y borde en el color de su amenaza (así se distingue el tipo de lejos).
@@ -215,10 +216,11 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
   m.addLayer({ id: "zona-alta", type: "fill", source: "zonas", filter: ["all", zona, ["==", ["get", "nivel_amenaza"], "alta"]], paint: { "fill-color": colorPorTipo(), "fill-opacity": oscuro ? 0.2 : 0.16 } });
   // Vista pública: el polígono de cada zona en el color de su riesgo agregado (en vez del mapa de calor por inmueble).
   m.addLayer({ id: "zona-riesgo", type: "fill", source: "zonas", filter: ["all", zona, ["==", ["get", "nivel_amenaza"], "media"]], paint: { "fill-color": colorRiesgoZona(p.riesgoZona), "fill-opacity": oscuro ? 0.62 : 0.55 } });
-  // Un punto del color del riesgo junto al nombre de cada zona: en las franjas de inundación el cauce tapa el relleno.
-  m.addLayer({ id: "zona-riesgo-punto", type: "circle", source: "etiquetas", paint: { "circle-color": colorRiesgoZona(p.riesgoZona), "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 6, 15, 9], "circle-stroke-color": fondoZona(oscuro), "circle-stroke-width": 2 } });
   m.addLayer({ id: "zona-borde", type: "line", source: "zonas", filter: zona, layout: { "line-join": "round" }, paint: { "line-color": colorPorTipo(), "line-width": ["match", ["get", "nivel_amenaza"], "alta", 2.2, 1.2], "line-opacity": 0.95, "line-dasharray": ["match", ["get", "nivel_amenaza"], "alta", ["literal", [1]], ["literal", [2, 2]]] } });
   m.addLayer({ id: "cauce", type: "line", source: "zonas", filter: ["==", ["get", "elemento"], "cauce"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#5b8def", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 2, 16, 6] } });
+  // Un punto del color del riesgo en el centro de cada zona, encima del cauce: en las franjas de inundación el cauce
+  // tapa casi todo el relleno.
+  m.addLayer({ id: "zona-riesgo-punto", type: "circle", source: "centros", paint: { "circle-color": colorRiesgoZona(p.riesgoZona), "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 6, 15, 9], "circle-stroke-color": fondoZona(oscuro), "circle-stroke-width": 2 } });
 
   // Lejos: mapa de calor con bandas nítidas (como curvas de nivel) en los colores de riesgo.
   // El radio crece con el zoom en base 2 para cubrir siempre el mismo terreno.
