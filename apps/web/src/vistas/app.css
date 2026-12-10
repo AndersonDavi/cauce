@@ -57,9 +57,18 @@
   gap: var(--esp-2);
   margin-left: auto;
 }
+/* Siempre redondo: el mismo ancho que alto (en el celular los botones miden al menos 44 px de alto). */
 .barra__tema.ui-boton {
   width: 28px;
+  height: 28px;
+  min-height: 0;
   padding: 0;
+}
+@media (max-width: 900px) {
+  .barra__tema.ui-boton {
+    width: 44px;
+    height: 44px;
+  }
 }
 .barra__tema svg {
   width: 16px;
@@ -654,10 +663,6 @@
   }
   .mapa:has(.detalle) .maplibregl-ctrl-top-right {
     transform: none;
-  }
-  /* Con el panel abierto el mapa queda bajo: las leyendas lo taparían. */
-  .cuerpo:not(.cuerpo--plegado) .mapa__leyendas {
-    display: none;
   }
 }
 
