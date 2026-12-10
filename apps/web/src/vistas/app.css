@@ -1740,7 +1740,8 @@
 .mapa__columna .ui-opciones {
   position: relative;
 }
-.mapa__columna .ui-opciones > .ui-boton {
+.mapa__columna .ui-opciones > .ui-boton,
+.mapa__columna .mapa__abrir-panel {
   width: 37px;
   height: 37px;
   padding: 0;

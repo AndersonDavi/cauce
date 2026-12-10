@@ -185,6 +185,12 @@ function Territorio({ publico }: { publico: boolean }) {
   // abre en un globo (la tarjeta fija le quitaba medio mapa y empujaba los controles).
   // Capas: en escritorio va con los controles; en el celular, en la columna derecha bajo la ruta (abajo no cabía y su
   // menú se salía de la pantalla).
+  // Abre el panel plegado (filtros y lista; zonas en la consulta pública).
+  const botonPanel = !abierto && (
+    <Boton variante="secundario" tamano="s" className="mapa__abrir-panel" onClick={() => plegar(true)} title={publico ? "Zonas" : "Filtros y lista"}>
+      {publico ? <IconoPanel /> : <IconoFiltro />} <span className="mapa__texto-control">{publico ? "Zonas" : "Filtros y lista"}</span>
+    </Boton>
+  );
   const menuCapas = (
     <MenuOpciones
       etiqueta={<span className="mapa__texto-control">Capas</span>}
@@ -348,11 +354,7 @@ function Territorio({ publico }: { publico: boolean }) {
           <Esqueleto ancho="100%" alto="100%" style={{ borderRadius: 0 }} />
         )}
         <div className="mapa__controles">
-          {!abierto && (
-            <Boton variante="secundario" tamano="s" className="mapa__abrir-panel" onClick={() => plegar(true)}>
-              {publico ? <IconoPanel /> : <IconoFiltro />} <span className="mapa__texto-control">{publico ? "Zonas" : "Filtros y lista"}</span>
-            </Boton>
-          )}
+          {!celular && botonPanel}
           <Segmentado<ModoMapa>
             etiqueta="Vista del mapa"
             valor={modo}
@@ -412,6 +414,8 @@ function Territorio({ publico }: { publico: boolean }) {
           </div>
             )}
             {menuCapas}
+            {/* En el celular el botón del panel va redondo aquí arriba: abajo ocupaba una fila entera. */}
+            {botonPanel}
           </div>
         )}
         {/* Pie izquierdo del mapa: las leyendas arriba (todas de la misma altura) y la ruta de hoy abajo. */}
