@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { randomBytes } from "node:crypto";
-import type { Usuario, Visita, VisitaProgramada } from "@cauce/contrato";
+import type { FuncionarioCampo, Usuario, Visita, VisitaProgramada } from "@cauce/contrato";
+import { SesionService } from "../auth/sesion.service.js";
 import { AuditoriaService } from "../audit/auditoria.service.js";
 import { ErrorApi } from "../common/errores.filter.js";
 import { ALMACEN, type Almacen } from "../database/almacen.js";
@@ -18,7 +19,17 @@ export class VisitasService {
   constructor(
     @Inject(ALMACEN) private readonly almacen: Almacen,
     @Inject(AuditoriaService) private readonly auditoria: AuditoriaService,
+    @Inject(SesionService) private readonly sesion: SesionService,
   ) {}
+
+  /** A quién se le puede agendar: cuentas de campo con acceso y con su clave ya elegida. Solo nombre y foto. */
+  funcionarios(): FuncionarioCampo[] {
+    return this.sesion
+      .todas()
+      .filter((c) => c.rol === "campo" && !c.desactivada && c.clave)
+      .map(({ id_usuario, nombre, foto_url }) => ({ id_usuario, nombre, foto_url }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  }
 
   /** En el orden en que se registraron; con `funcionario`, solo las suyas (sin importar mayúsculas). */
   async listar(query: unknown): Promise<Visita[]> {
@@ -87,6 +98,9 @@ export class VisitasService {
     // El funcionario de campo programa su propia agenda; planeación (o el superadministrador) dice para quién.
     const funcionario = usuario.rol === "campo" ? usuario.nombre : leido.data.funcionario;
     if (!funcionario) throw new ErrorApi(400, "Indica el funcionario de campo que hará la visita");
+    if (usuario.rol !== "campo" && !this.funcionarios().some((f) => f.nombre.toLowerCase() === funcionario.toLowerCase())) {
+      throw new ErrorApi(400, `${funcionario} no es un funcionario de campo con acceso`);
+    }
     const hoy = hoyColombia();
     const limite = hoyColombia(new Date(Date.now() + DIAS_AGENDA * 86_400_000));
     if (fecha < hoy) throw new ErrorApi(400, "La fecha ya pasó: programa para hoy o un día siguiente");

@@ -26,6 +26,13 @@ describe("agenda de visitas", () => {
     expect(p).toMatchObject({ funcionario: "Campo (demo)", programada_por: "Planeación (demo)" });
   });
 
+  it("lista los funcionarios de campo con acceso, solo nombre y foto; no se agenda a quien no lo es", async () => {
+    const lista = (await prueba.como("planeacion").get("/api/v1/visitas/funcionarios").expect(200)).body;
+    expect(lista).toEqual([{ id_usuario: expect.any(String), nombre: "Campo (demo)", foto_url: null }]);
+    expect((await programar("planeacion", { id_inmueble: "INM-00014", fecha: hoy, funcionario: "Planeación (demo)" }).expect(400)).body.error).toMatch(/no es un funcionario de campo/);
+    await prueba.como("admin_datos").get("/api/v1/visitas/funcionarios").expect(403);
+  });
+
   it("rechaza fechas pasadas o muy lejanas, inmuebles que no existen y el mismo inmueble dos veces", async () => {
     await programar("campo", { id_inmueble: "INM-00012", fecha: "2020-01-01" }).expect(400);
     await programar("campo", { id_inmueble: "INM-00012", fecha: "2099-01-01" }).expect(400);

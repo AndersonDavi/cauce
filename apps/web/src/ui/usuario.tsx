@@ -1,6 +1,6 @@
 // Avatar (foto o iniciales) y menú de usuario de la barra superior.
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, useId } from "react";
 import { Boton, Esqueleto } from "./componentes";
 import { IconoSalir } from "./iconos";
 
@@ -139,5 +139,55 @@ export function CampoFoto({ nombre, foto, onArchivo, onQuitar, cargando, aceptar
         {ayuda && <span className="ui-foto__ayuda">{ayuda}</span>}
       </div>
     </div>
+  );
+}
+
+export interface Persona {
+  id: string;
+  nombre: string;
+  foto: string | null;
+  /** Una línea debajo del nombre (p. ej. cuántas visitas tiene ese día). */
+  detalle?: string;
+}
+
+/**
+ * Elegir una persona de una lista: tarjetas con la foto (o las iniciales), el nombre y un detalle. Se maneja como un
+ * grupo de opciones (flechas, Tab y Espacio). Con `error`, borde rojo y el mensaje abajo, como los demás campos.
+ */
+export function ElegirPersona({ etiqueta, personas, valor, onCambio, obligatorio, error, vacio = "No hay personas para elegir.", id }: {
+  etiqueta: string;
+  personas: Persona[];
+  valor: string;
+  onCambio: (id: string) => void;
+  obligatorio?: boolean;
+  error?: string;
+  vacio?: string;
+  id?: string;
+}) {
+  const nombre = useId();
+  return (
+    <fieldset id={id} className={error ? "ui-personas ui-personas--error" : "ui-personas"} aria-invalid={!!error}>
+      <legend className="ui-campo__etiqueta">
+        {etiqueta}
+        {obligatorio && <span className="ui-campo__obligatorio"> *</span>}
+      </legend>
+      {personas.length === 0 ? (
+        <p className="ui-personas__vacio">{vacio}</p>
+      ) : (
+        <div className="ui-personas__lista">
+          {personas.map((p) => (
+            <label key={p.id} className={p.id === valor ? "ui-persona ui-persona--elegida" : "ui-persona"}>
+              <input type="radio" name={nombre} value={p.id} checked={p.id === valor} onChange={() => onCambio(p.id)} />
+              <Avatar nombre={p.nombre} foto={p.foto} tamano={36} />
+              <span className="ui-persona__texto">
+                <strong>{p.nombre}</strong>
+                {p.detalle && <span>{p.detalle}</span>}
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
+      {error && <span className="ui-campo__error">{error}</span>}
+    </fieldset>
   );
 }

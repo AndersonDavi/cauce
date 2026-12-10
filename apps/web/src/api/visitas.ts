@@ -4,7 +4,7 @@
 // En terreno la señal se cae: si al guardar no hay conexión, la visita queda en el celular (cola) y se envía sola cuando
 // vuelve. Solo se encola un fallo de red; un error de la API (datos inválidos, sin permiso) se muestra y no se guarda.
 
-import { PREFIJO_API, type NuevaVisitaProgramada, type Visita, type VisitaProgramada } from "@cauce/contrato";
+import { PREFIJO_API, type FuncionarioCampo, type NuevaVisitaProgramada, type Visita, type VisitaProgramada } from "@cauce/contrato";
 import { MODO } from "./cliente";
 
 export type NuevaVisita = Pick<Visita, "id_inmueble" | "estado_estructural" | "observaciones">;
@@ -144,4 +144,10 @@ export async function programarVisita(n: NuevaVisitaProgramada, quien: string): 
 export async function quitarProgramada(id: string): Promise<void> {
   if (MODO === "real") return pedir<void>("DELETE", `/visitas/agenda/${encodeURIComponent(id)}`);
   escribir(CLAVE_AGENDA, leer<VisitaProgramada>(CLAVE_AGENDA).filter((p) => p.id_programada !== id));
+}
+
+/** Funcionarios de campo a los que se les puede agendar. Con los datos de ejemplo, la cuenta de campo de prueba. */
+export async function listarFuncionarios(): Promise<FuncionarioCampo[]> {
+  if (MODO === "real") return pedir<FuncionarioCampo[]>("GET", "/visitas/funcionarios");
+  return [{ id_usuario: "u-campo", nombre: "Campo (demo)", foto_url: null }];
 }

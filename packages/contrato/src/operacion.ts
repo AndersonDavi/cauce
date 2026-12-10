@@ -256,6 +256,13 @@ export interface VisitaProgramada {
   id_visita: string | null;
 }
 
+/** Funcionario de campo al que se le puede agendar una visita (cuenta activa con clave elegida). */
+export interface FuncionarioCampo {
+  id_usuario: string;
+  nombre: string;
+  foto_url: string | null;
+}
+
 /** Cuerpo de POST /visitas/agenda. El funcionario de campo programa para sí; planeación indica para quién. */
 export interface NuevaVisitaProgramada {
   id_inmueble: string;
