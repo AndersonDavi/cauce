@@ -1,6 +1,6 @@
 // Consulta pública: solo agregados por zona, sin inmuebles ni hogares (Ley 1581).
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { NIVELES } from "@cauce/contrato";
 import { Chip, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, numero, Punto } from "../ui";
 import { useCauce } from "../estado/cauce";
@@ -9,6 +9,7 @@ import { inmueblesVigentesMock, MODO } from "../api/cliente";
 import { CONTACTOS, MENSAJE_SIN_PUNTO_ENCUENTRO, QUE_HACER, SI_PASA } from "../ficha/contenido";
 import { MiZona } from "../publico/MiZona";
 import { Bienvenida } from "../publico/Bienvenida";
+import { usePestanaPublica } from "../publico/estado";
 
 /** Resumen por zona de la consulta pública: con la API llega agregado (GET /publico/zonas); con los datos de ejemplo se
  * arma aquí con la misma forma (con los inmuebles completos del mock, porque cuenta personas). Lo usan la lista y el
@@ -23,15 +24,38 @@ export function useResumenPublico() {
 }
 
 export function Publico() {
+  const pestana = usePestanaPublica();
+  return (
+    <>
+      <Bienvenida />
+      {pestana === "casa" ? (
+        <div className="publico ui-aparecer">
+          <MiZona />
+        </div>
+      ) : (
+        <ZonasPublicas />
+      )}
+    </>
+  );
+}
+
+/** «Zonas de riesgo»: el riesgo agregado de cada zona y, al elegir una, qué hacer si se vive en ella. */
+function ZonasPublicas() {
   const zonas = useResumenPublico();
   const { filtros, setFiltros } = useCauce();
+  // Si se llega con una zona elegida («Qué hacer si vives aquí»), la lista baja hasta ella.
+  const lista = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    lista.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "start" });
+    // Solo al abrir la pestaña.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="publico ui-aparecer">
-      <Bienvenida />
-      <MiZona />
+      <h3 className="publico__titulo">Zonas de riesgo en Barranquilla</h3>
       <p className="publico__nota">Vista de consulta pública: el riesgo se muestra agregado por zona. No incluye inmuebles ni datos de las familias.</p>
-      <ul className="publico__zonas">
+      <ul ref={lista} className="publico__zonas">
         {zonas.map((z) => {
           const niveles = z.inmuebles_por_nivel;
           const total = NIVELES.reduce((s, n) => s + niveles[n], 0);

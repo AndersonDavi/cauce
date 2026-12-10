@@ -772,6 +772,10 @@
   flex-direction: column;
   gap: var(--esp-3);
 }
+.publico__titulo {
+  margin: 0;
+  font-size: var(--texto-m);
+}
 .publico__nota {
   margin: 0;
   font-size: var(--texto-s);
@@ -2111,6 +2115,45 @@
   font-size: var(--texto-s);
   text-decoration: underline;
   text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* Paso 2 de la bienvenida: la respuesta en grande. */
+.bienvenida__veredicto {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--senal-alerta) 30%, transparent), transparent);
+}
+.bienvenida__veredicto--bien {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--senal-ok) 30%, transparent), transparent);
+  color: var(--senal-ok);
+}
+.bienvenida__zona {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.bienvenida__chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--apagado);
+  font-size: var(--texto-s);
+}
+.bienvenida .bienvenida__punto {
+  color: var(--apagado);
+  font-size: var(--texto-xs);
+}
+.bienvenida__cambiar {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
   cursor: pointer;
 }
 

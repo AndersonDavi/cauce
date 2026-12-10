@@ -43,11 +43,14 @@ import { Perfil } from "./vistas/Perfil";
 import { Asistente } from "./vistas/Asistente";
 import { Datos } from "./vistas/Datos";
 import { Publico, useResumenPublico } from "./vistas/Publico";
-import { ponerLugar, useLugarPublico } from "./publico/estado";
+import { ponerLugar, ponerPestanaPublica, useLugarPublico, usePestanaPublica, type PestanaPublica } from "./publico/estado";
 
-/** Vista pública: un toque o un arrastre en el mapa, o su botón de ubicación, ponen ahí el punto de «mi casa». */
-const marcarLugar = (lon: number, lat: number, origen: "mapa" | "gps") =>
+/** Vista pública: un toque o un arrastre en el mapa, o su botón de ubicación, ponen ahí el punto de «mi casa» y el panel
+ * pasa a «Mi casa», donde está la respuesta. */
+const marcarLugar = (lon: number, lat: number, origen: "mapa" | "gps") => {
   ponerLugar({ lon, lat, descripcion: origen === "gps" ? "tu ubicación" : "marcado en el mapa", exacto: true });
+  ponerPestanaPublica("casa");
+};
 import { TRAMOS_ZONA, tramoZona } from "./api/publico";
 import { Plan } from "./vistas/Plan";
 import { Login } from "./vistas/Login";
@@ -160,6 +163,7 @@ function Territorio({ publico }: { publico: boolean }) {
   // Consulta pública: cada zona en el color de su riesgo agregado (en vez del mapa de calor por inmueble).
   const resumenPublico = useResumenPublico();
   const lugarPublico = useLugarPublico();
+  const pestanaPublica = usePestanaPublica();
   const riesgoZona = useMemo(() => Object.fromEntries(resumenPublico.map((z) => [z.id_zona, COLOR_NIVEL[tramoZona(z).nivel]])), [resumenPublico]);
 
   const cambiarModo = (m: ModoMapa) => {
@@ -274,7 +278,18 @@ function Territorio({ publico }: { publico: boolean }) {
               ]}
             />
           ) : (
-            <span className="panel__titulo">Zonas de riesgo en Barranquilla</span>
+            // Consulta pública: lo que la persona vino a saber (su casa) y, aparte, el listado de zonas. En el celular,
+            // todo junto en una sola columna era demasiado.
+            <Segmentado<PestanaPublica>
+              lleno
+              etiqueta="Sección"
+              valor={pestanaPublica}
+              onCambio={ponerPestanaPublica}
+              opciones={[
+                { valor: "casa", etiqueta: "Mi casa" },
+                { valor: "zonas", etiqueta: "Zonas de riesgo" },
+              ]}
+            />
           )}
           <Boton variante="fantasma" tamano="s" onClick={() => plegar(false)} aria-label="Ocultar el panel" title="Ocultar el panel">
             <IconoPanel />
@@ -285,7 +300,7 @@ function Territorio({ publico }: { publico: boolean }) {
         ) : !(c.datos || (publico && c.publico)) ? (
           <Cargando />
         ) : (
-          <div className="panel__contenido" key={publico ? "publico" : pestana}>
+          <div className="panel__contenido" key={publico ? `publico-${pestanaPublica}` : pestana}>
             {publico ? <Publico /> : pestana === "prioridad" ? <Prioridad /> : pestana === "plan" ? <Plan /> : <Datos />}
           </div>
         )}

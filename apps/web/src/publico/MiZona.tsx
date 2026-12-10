@@ -9,7 +9,7 @@ import { useCauce } from "../estado/cauce";
 import { useResumenPublico } from "../vistas/Publico";
 import { centrosZonas } from "../mapa/geometrias";
 import { EVENTO_PIN_CENTRO } from "../mapa/Mapa";
-import { ponerLugar, useLugarPublico } from "./estado";
+import { ponerLugar, ponerPestanaPublica, useLugarPublico } from "./estado";
 import { enlaceWhatsapp, hayCanalWhatsapp } from "./canal";
 import { buscarBarrio, leerDireccion, sinTildes, ubicarDireccion, zonasDelPunto, type BarrioPunto, type Esquinas, type Lugar, type ZonaDelPunto } from "./ubicar";
 
@@ -161,11 +161,28 @@ const TEXTO_RELACION: Record<ZonaDelPunto["relacion"], string> = {
 };
 /** El nivel va en el chip (punto de color sobre fondo neutro) y en el borde, no en el texto: el carmesí del nivel crítico
  * casi no se lee sobre el fondo oscuro. */
-const NIVEL_RELACION: Record<ZonaDelPunto["relacion"], NivelRiesgo> = { alta: "critico", media: "alto", cerca: "medio" };
-const CHIP_RELACION: Record<ZonaDelPunto["relacion"], string> = { alta: "Amenaza alta", media: "Amenaza media", cerca: "Cerca de la zona" };
+export const NIVEL_RELACION: Record<ZonaDelPunto["relacion"], NivelRiesgo> = { alta: "critico", media: "alto", cerca: "medio" };
+export const CHIP_RELACION: Record<ZonaDelPunto["relacion"], string> = { alta: "Amenaza alta", media: "Amenaza media", cerca: "Cerca de la zona" };
+
+/** «Qué hacer si vives aquí»: la pestaña de zonas con esa zona abierta (y el mapa encuadrado en ella). */
+export function useVerQueHacer() {
+  const { filtros, setFiltros } = useCauce();
+  return (id_zona: string) => {
+    setFiltros({ ...filtros, id_zona });
+    ponerPestanaPublica("zonas");
+  };
+}
+
+/** Las zonas que tocan el punto de «mi casa», de la más seria a la menos. */
+export function useZonasDelLugar(lugar: Lugar | null): ZonaDelPunto[] {
+  const { datos, publico } = useCauce();
+  const zonasGeo = datos?.zonas ?? publico?.zonas ?? null;
+  return useMemo(() => (lugar && zonasGeo ? zonasDelPunto(zonasGeo, lugar.lon, lugar.lat) : []), [lugar, zonasGeo]);
+}
 
 function Resultado({ lugar, zonas }: { lugar: Lugar; zonas: ZonaDelPunto[] }) {
-  const { filtros, setFiltros } = useCauce();
+  const { filtros } = useCauce();
+  const verQueHacer = useVerQueHacer();
   const resumen = useResumenPublico();
   const alerta = useMemo(() => new Set(resumen.filter((z) => z.alerta_activa).map((z) => z.id_zona)), [resumen]);
   const principal = zonas[0] ?? null;
@@ -215,7 +232,7 @@ function Resultado({ lugar, zonas }: { lugar: Lugar; zonas: ZonaDelPunto[] }) {
           </BotonEnlace>
         )}
         {principal && filtros.id_zona !== principal.id_zona && (
-          <Boton tamano="s" onClick={() => setFiltros({ ...filtros, id_zona: principal.id_zona })}>
+          <Boton tamano="s" onClick={() => verQueHacer(principal.id_zona)}>
             Qué hacer si vives aquí
           </Boton>
         )}
