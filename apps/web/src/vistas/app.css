@@ -1520,6 +1520,19 @@
 }
 .mapa__ruta-globo .mapa__ruta {
   width: 100%;
+  /* En el globo hay sitio: más aire entre el título, la nota y los botones. */
+  gap: var(--esp-2);
+  padding: 14px 16px 16px;
+}
+.mapa__ruta-globo .mapa__ruta-titulo {
+  font-size: var(--texto-m);
+}
+.mapa__ruta-globo .mapa__ruta-nota {
+  line-height: 1.45;
+}
+.mapa__ruta-globo .mapa__ruta-acciones {
+  gap: var(--esp-2);
+  margin-top: var(--esp-2);
 }
 
 /* Celular, en Territorio: Tino se alinea con la fila de controles del mapa (no flota sobre la lista). Con la lista
