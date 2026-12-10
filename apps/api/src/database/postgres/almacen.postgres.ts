@@ -2,8 +2,9 @@ import { setTimeout as esperar } from "node:timers/promises";
 import { Logger } from "@nestjs/common";
 import type { DataSource, EntityManager } from "typeorm";
 import type { Carga, ConjuntoDatos, EntradaAuditoria, Inmueble, ParametrosModelo, Plan, Visita, ZonasGeoJSON } from "@cauce/contrato";
+import type { ProgramadaGuardada } from "../almacen.js";
 import type { Almacen, DatosConjunto, RegistroFicha, RegistroNotificacion, Version } from "../almacen.js";
-import { AuditoriaEntidad, CargaEntidad, FichaEntidad, InmuebleGeoEntidad, NotificacionEntidad, ParametrosEntidad, PlanEntidad, VigenteEntidad, VisitaEntidad, ZonaGeoEntidad } from "./entidades.js";
+import { AuditoriaEntidad, CargaEntidad, FichaEntidad, InmuebleGeoEntidad, NotificacionEntidad, ParametrosEntidad, PlanEntidad, ProgramadaEntidad, VigenteEntidad, VisitaEntidad, ZonaGeoEntidad } from "./entidades.js";
 import { crearFuente, ESQUEMA_VALIDO } from "./fuente.js";
 import type { FilaFicha, FilaZonaGeo, NuevaZonaGeo, NuevoInmuebleGeo } from "./postgres.tipos.js";
 
@@ -233,6 +234,19 @@ export class AlmacenPostgres implements Almacen {
   async visitas(): Promise<Visita[]> {
     const filas = await this.conexion().getRepository(VisitaEntidad).find({ order: { orden: "ASC" } });
     return filas.map(({ id_visita, id_inmueble, funcionario, fecha, estado_estructural, observaciones }) => ({ id_visita, id_inmueble, funcionario, fecha: fecha.toISOString(), estado_estructural, observaciones }));
+  }
+
+  async guardarProgramada(p: ProgramadaGuardada): Promise<void> {
+    await this.conexion().getRepository(ProgramadaEntidad).insert({ ...p, creada: new Date(p.creada) });
+  }
+
+  async programadas(): Promise<ProgramadaGuardada[]> {
+    const filas = await this.conexion().getRepository(ProgramadaEntidad).find({ order: { creada: "ASC" } });
+    return filas.map(({ creada, ...resto }) => ({ ...resto, creada: creada.toISOString() }));
+  }
+
+  async quitarProgramada(id_programada: string): Promise<void> {
+    await this.conexion().getRepository(ProgramadaEntidad).delete({ id_programada });
   }
 
   /** Un punto por inmueble, en EPSG:4326 (TypeORM lo escribe con ST_GeomFromGeoJSON). */

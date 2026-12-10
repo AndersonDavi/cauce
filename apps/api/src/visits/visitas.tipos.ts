@@ -16,3 +16,16 @@ export const EsquemaVisita = z.object({
 
 /** Filtro de GET /visitas. Un filtro vacío cuenta como no enviado. */
 export const EsquemaFiltroVisitas = z.object({ funcionario: z.string().trim().max(100).optional() });
+
+/** Cuerpo de POST /visitas/agenda. */
+export const EsquemaProgramar = z.object({
+  id_inmueble: z.string().trim().min(1).max(40),
+  fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  funcionario: z.string().trim().min(1).max(100).optional(),
+});
+
+/** Hasta cuántos días adelante se programa. */
+export const DIAS_AGENDA = 60;
+
+/** Hoy en Colombia, AAAA-MM-DD (la agenda es por días de allá, no del servidor). */
+export const hoyColombia = (ahora = new Date()) => new Date(ahora.getTime() - 5 * 3600_000).toISOString().slice(0, 10);

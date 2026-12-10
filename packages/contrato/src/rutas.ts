@@ -29,6 +29,8 @@ import type {
   VerificacionSegundoFactor,
   Usuario,
   Visita,
+  VisitaProgramada,
+  NuevaVisitaProgramada,
 } from "./operacion.js";
 import type { ParametrosPlan, Plan } from "./plan.js";
 
@@ -140,6 +142,9 @@ export const RUTAS = {
   // Campo
   visitas: ruta<{ funcionario?: string }, Visita[]>("GET", "/visitas", ["campo", "planeacion"]),
   registrarVisita: ruta<Omit<Visita, "id_visita" | "fecha">, Visita>("POST", "/visitas", ["campo"]),
+  agendaVisitas: ruta<{ funcionario?: string }, VisitaProgramada[]>("GET", "/visitas/agenda", ["campo", "planeacion"]),
+  programarVisita: ruta<NuevaVisitaProgramada, VisitaProgramada>("POST", "/visitas/agenda", ["campo", "planeacion"]),
+  quitarVisitaProgramada: ruta<void, void>("DELETE", "/visitas/agenda/:id", ["campo", "planeacion"]),
 
   // IA (QVAC): redacta a partir de datos ya calculados
   redactar: ruta<{ tipo: "zona" | "mensaje"; id: string; canal?: string }, { texto: string; fuente: "qvac" | "plantilla" }>("POST", "/ia/redactar", ["planeacion", "campo"]),

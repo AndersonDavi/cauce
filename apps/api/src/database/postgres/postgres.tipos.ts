@@ -114,3 +114,13 @@ export interface FilaVigente {
   desde: Date;
   carga?: FilaCarga;
 }
+
+export interface FilaProgramada {
+  id_programada: string;
+  id_inmueble: string;
+  funcionario: string;
+  /** AAAA-MM-DD. */
+  fecha: string;
+  programada_por: string;
+  creada: Date;
+}

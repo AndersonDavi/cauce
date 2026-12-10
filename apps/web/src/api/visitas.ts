@@ -4,7 +4,7 @@
 // En terreno la señal se cae: si al guardar no hay conexión, la visita queda en el celular (cola) y se envía sola cuando
 // vuelve. Solo se encola un fallo de red; un error de la API (datos inválidos, sin permiso) se muestra y no se guarda.
 
-import { PREFIJO_API, type Visita } from "@cauce/contrato";
+import { PREFIJO_API, type NuevaVisitaProgramada, type Visita, type VisitaProgramada } from "@cauce/contrato";
 import { MODO } from "./cliente";
 
 export type NuevaVisita = Pick<Visita, "id_inmueble" | "estado_estructural" | "observaciones">;
@@ -24,7 +24,7 @@ const CLAVE_COLA = "cauce.visitas.pendientes";
 const leer = <T>(clave: string): T[] => JSON.parse(localStorage.getItem(clave) ?? "[]") as T[];
 const escribir = (clave: string, v: unknown[]) => localStorage.setItem(clave, JSON.stringify(v));
 
-async function pedir<T>(metodo: "GET" | "POST", ruta: string, cuerpo?: unknown): Promise<T> {
+async function pedir<T>(metodo: "GET" | "POST" | "DELETE", ruta: string, cuerpo?: unknown): Promise<T> {
   const token = localStorage.getItem("cauce.token");
   const r = await fetch(`${PREFIJO_API}${ruta}`, {
     method: metodo,
@@ -35,7 +35,7 @@ async function pedir<T>(metodo: "GET" | "POST", ruta: string, cuerpo?: unknown):
     const e = (await r.json().catch(() => null)) as { error?: string } | null;
     throw new ErrorApiVisitas(e?.error ?? `${r.status} en ${ruta}`);
   }
-  return (await r.json()) as T;
+  return (r.status === 204 ? undefined : await r.json()) as T;
 }
 
 /** Error que devolvió la API (no de red): no se reintenta. */
@@ -106,3 +106,42 @@ export async function enviarPendientes(): Promise<{ enviadas: number; rechazadas
 
 /** Enlace de "Cómo llegar" para el celular: abre la app de mapas con la ruta hasta el punto. */
 export const comoLlegar = (lat: number, lon: number) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`;
+
+// ---------- Agenda ----------
+// Con la API: GET, POST y DELETE /visitas/agenda. Con los datos de ejemplo, en localStorage, con las mismas reglas.
+
+const CLAVE_AGENDA = "cauce.agenda";
+
+/** Hoy en el reloj del celular, AAAA-MM-DD. */
+export const hoyLocal = (desfaseDias = 0) => new Date(Date.now() + desfaseDias * 86_400_000).toLocaleDateString("en-CA");
+
+/** La agenda por día; cada programada dice si ya se hizo. Con `funcionario`, solo la suya. */
+export async function listarAgenda(funcionario?: string): Promise<VisitaProgramada[]> {
+  if (MODO === "real") return pedir<VisitaProgramada[]>("GET", `/visitas/agenda${funcionario ? `?funcionario=${encodeURIComponent(funcionario)}` : ""}`);
+  const visitas = leer<Visita>(CLAVE_MOCK);
+  const usadas = new Set<string>();
+  return leer<Omit<VisitaProgramada, "id_visita">>(CLAVE_AGENDA)
+    .filter((p) => !funcionario || p.funcionario.toLowerCase() === funcionario.toLowerCase())
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.creada.localeCompare(b.creada))
+    .map((p) => {
+      const hecha = visitas.find((v) => !usadas.has(v.id_visita) && v.id_inmueble === p.id_inmueble && v.funcionario.toLowerCase() === p.funcionario.toLowerCase() && v.fecha >= p.creada);
+      if (hecha) usadas.add(hecha.id_visita);
+      return { ...p, id_visita: hecha?.id_visita ?? null };
+    });
+}
+
+/** Programa una visita. `quien` es quien tiene la sesión: en los datos de ejemplo, el funcionario si no se indica otro. */
+export async function programarVisita(n: NuevaVisitaProgramada, quien: string): Promise<VisitaProgramada> {
+  if (MODO === "real") return pedir<VisitaProgramada>("POST", "/visitas/agenda", n);
+  const funcionario = n.funcionario ?? quien;
+  if (n.fecha < hoyLocal()) throw new Error("La fecha ya pasó: programa para hoy o un día siguiente");
+  if ((await listarAgenda(funcionario)).some((p) => p.id_inmueble === n.id_inmueble && !p.id_visita)) throw new Error(`${n.id_inmueble} ya está en la agenda de ${funcionario}`);
+  const p = { id_programada: `AGE-${Date.now().toString(16)}`, id_inmueble: n.id_inmueble, funcionario, fecha: n.fecha, programada_por: quien, creada: new Date().toISOString() };
+  escribir(CLAVE_AGENDA, [...leer(CLAVE_AGENDA), p]);
+  return { ...p, id_visita: null };
+}
+
+export async function quitarProgramada(id: string): Promise<void> {
+  if (MODO === "real") return pedir<void>("DELETE", `/visitas/agenda/${encodeURIComponent(id)}`);
+  escribir(CLAVE_AGENDA, leer<VisitaProgramada>(CLAVE_AGENDA).filter((p) => p.id_programada !== id));
+}
