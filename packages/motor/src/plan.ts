@@ -213,11 +213,46 @@ export function pesos(cop: number): string {
 }
 const millones = pesos;
 
+/** «1 inmueble», «3 inmuebles»; «la vivienda», «las 3 viviendas». */
+const cuantos = (n: number, singular: string, plural: string) => `${n} ${n === 1 ? singular : plural}`;
+
+/** Qué se propone hacer, dicho como lo diría un funcionario: sale de la medida y de la regla que la eligió. */
+function queSeHace(g: Pick<PlanZona, "medida" | "regla" | "inmuebles">): string {
+  const n = g.inmuebles.length;
+  const regla = g.regla.split(" · ")[0];
+  const inmuebles = cuantos(n, "inmueble", "inmuebles");
+  const viviendas = cuantos(n, "vivienda", "viviendas");
+  switch (g.medida) {
+    case "reubicar":
+      return `lo más seguro es reubicar a las familias de ${viviendas} en ladera con amenaza alta: son tan frágiles que una obra no garantiza su seguridad.`;
+    case "mitigar_obra":
+      if (regla === "R2") return `conviene canalizar el tramo del cauce que pasa junto a ${inmuebles}.`;
+      if (regla === "R3") return `conviene construir muros de contención y drenaje en la ladera donde están ${inmuebles}.`;
+      return `conviene abrir una franja cortafuego entre la vegetación y ${inmuebles} que están cerca.`;
+    case "mitigar_mejoramiento":
+      return `conviene reforzar ${n === 1 ? "la vivienda" : `las ${viviendas}`}: el riesgo viene sobre todo de lo frágil de la construcción.`;
+    case "vigilar":
+      return regla === "R6" && /Construcción nueva/.test(g.regla)
+        ? `hay que visitar ${inmuebles} construidos hace poco en zona de amenaza y controlar que la ocupación no siga creciendo.`
+        : `basta con una visita técnica y seguimiento a ${inmuebles}: las viviendas son resistentes.`;
+    case "comunicar":
+      return `lo que más ayuda es hablar con las familias de ${inmuebles} y hacer un simulacro: saber qué hacer baja el riesgo.`;
+  }
+}
+
 function justificar(g: Omit<PlanZona, "orden" | "justificacion" | "dentro_presupuesto">, nombreZona: string): string {
   // Sin personas ni vulnerables: una intervención puede cubrir un solo inmueble y la cifra señalaría esa casa.
   const bajan = g.criticos_antes - g.criticos_despues;
-  const efecto = g.criticos_antes ? `${bajan} de ${g.criticos_antes} inmuebles críticos bajan de nivel` : "Sin inmuebles críticos: reduce el riesgo de los que están en alto o medio";
-  return `${ETIQUETA_MEDIDA[g.medida]} en ${nombreZona}: ${g.inmuebles.length} inmuebles. ${g.regla.split(" · ")[1]}. ${efecto}. Costo estimado ${millones(g.costo_cop)}.`;
+  const efecto = !g.criticos_antes
+    ? "No hay inmuebles críticos: reduce el riesgo de los que están en alto o medio."
+    : bajan === g.criticos_antes
+      ? g.criticos_antes === 1
+        ? "Con eso, su inmueble crítico baja de nivel."
+        : `Con eso, sus ${g.criticos_antes} inmuebles críticos bajan de nivel.`
+      : bajan > 0
+        ? `Con eso, ${bajan} de sus ${g.criticos_antes} inmuebles críticos bajan de nivel.`
+        : `No alcanza para bajar de nivel a ${g.criticos_antes === 1 ? "su inmueble crítico" : `sus ${g.criticos_antes} críticos`}, pero reduce su riesgo.`;
+  return `En ${nombreZona}, ${queSeHace(g)} ${efecto} Cuesta unos ${millones(g.costo_cop)}.`;
 }
 
 export interface ResultadoPlan {
