@@ -13,6 +13,7 @@ import {
   IconoMapa,
   IconoPublico,
   IconoSalir,
+  IconoVisitas,
   IconoSistema,
   IconoSol,
   Leyenda,
@@ -47,6 +48,7 @@ import { Cargas } from "./vistas/Cargas";
 import { FichaPublica } from "./ficha/FichaPublica";
 import { useCodigoFicha } from "./ficha/estado";
 import { Avisos } from "./vistas/Avisos";
+import { Visitas } from "./vistas/Visitas";
 import "./vistas/app.css";
 
 type Pestana = "prioridad" | "plan" | "datos";
@@ -58,6 +60,7 @@ const TITULO: Record<Ruta, string> = {
   publico: "Consulta pública",
   cargas: "Cargar datos",
   avisos: "Avisos",
+  visitas: "Visitas de campo",
   sistema: "Design system",
   perfil: "Mi perfil",
 };
@@ -291,6 +294,7 @@ export function App() {
   if (!c.sesion) return <Login />;
 
   const soloPublico = c.sesion.rol === "publico";
+  const conVisitas = c.sesion.rol === "campo" || c.sesion.rol === "planeacion";
   const vista: Ruta = soloPublico && ruta !== "sistema" && ruta !== "perfil" ? "publico" : ruta;
 
   return (
@@ -305,9 +309,13 @@ export function App() {
         }}
         items={[
           ...(soloPublico ? [] : [{ id: "territorio", etiqueta: "Territorio", icono: <IconoMapa /> }]),
+          // El funcionario de campo trabaja en Visitas: va de segunda, a la vista en la barra del celular.
+          ...(c.sesion.rol === "campo" ? [{ id: "visitas", etiqueta: "Visitas", icono: <IconoVisitas /> }] : []),
           { id: "publico", etiqueta: "Consulta pública", corta: "Consulta", icono: <IconoPublico /> },
           ...(soloPublico ? [] : [{ id: "cargas", etiqueta: "Cargar datos", corta: "Cargar", icono: <IconoCargar /> }]),
           ...(soloPublico ? [] : [{ id: "avisos", etiqueta: "Avisos", icono: <IconoAvisos /> }]),
+          // Visitas de campo: las registra el funcionario de campo y las consulta planeación (como en la API).
+          ...(conVisitas && c.sesion.rol !== "campo" ? [{ id: "visitas", etiqueta: "Visitas", icono: <IconoVisitas /> }] : []),
           { id: "sistema", etiqueta: "Design system", icono: <IconoSistema /> },
         ]}
         pie={
@@ -368,6 +376,10 @@ export function App() {
         ) : vista === "avisos" ? (
           <div className="ui-pagina">
             <Avisos />
+          </div>
+        ) : vista === "visitas" && conVisitas ? (
+          <div className="ui-pagina">
+            <Visitas />
           </div>
         ) : (
           <Territorio publico={vista === "publico"} />

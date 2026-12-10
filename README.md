@@ -66,6 +66,8 @@ El plan atiende 14 zonas por $9.987 M, en orden y con el porqué de cada una.
    una.
 4. **Avisa con aprobación.** Alertas por lluvia, borradores redactados por la IA local, aprobación de planeación y
    envío por el canal que cada hogar prefiere, solo si aceptó recibir avisos.
+5. **Visitas desde el celular.** El funcionario de campo ve qué inmuebles visitar primero, llega con «Cómo llegar» y
+   registra el estado que vio; sin señal, la visita queda en el celular y se envía sola al volver. Planeación las consulta.
 
 ## Entregables
 

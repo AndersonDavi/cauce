@@ -84,6 +84,15 @@ export const IconoAvisos = () => (
   </Icono>
 );
 
+/** Visitas de campo: tablero con una marca de revisado. */
+export const IconoVisitas = () => (
+  <Icono>
+    <rect x="5" y="4" width="14" height="17" rx="2" />
+    <path d="M9 4V3h6v1" />
+    <path d="m9 13 2 2 4-4" />
+  </Icono>
+);
+
 export const IconoSistema = () => (
   <Icono>
     <rect x="4" y="4" width="7" height="7" rx="2" />
