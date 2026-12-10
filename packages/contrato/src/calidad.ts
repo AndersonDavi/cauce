@@ -45,6 +45,11 @@ export interface Carga {
   conjunto?: ConjuntoDatos;
   /** Registros válidos de la versión (inmuebles, hogares, elementos de zona, eventos o costos). */
   registros?: number;
+  /**
+   * true si es la versión en uso de su conjunto. Lo dicen `GET /cargas`, `GET /cargas/:id` y `POST /cargas/:id/usar`.
+   * La vigente es la última versión lista que se subió, o la que se eligió después con `POST /cargas/:id/usar`.
+   */
+  vigente?: boolean;
 }
 
 /** Diferencias entre dos versiones, para el historial. */

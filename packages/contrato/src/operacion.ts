@@ -167,6 +167,6 @@ export interface Visita {
 export interface EntradaAuditoria {
   fecha: string;
   usuario: string;
-  accion: "carga" | "cambio_pesos" | "plan_guardado" | "plan_aprobado" | "notificacion" | "visita";
+  accion: "carga" | "uso_carga" | "cambio_pesos" | "plan_guardado" | "plan_aprobado" | "notificacion" | "visita";
   detalle: string;
 }
