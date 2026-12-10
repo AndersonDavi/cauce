@@ -441,11 +441,18 @@ export function App() {
 
   const tokenInvitacion = useInvitacion();
 
+  // Enlace directo a la consulta pública (un QR, un afiche): #/publico entra sin cuenta, sin pasar por el ingreso.
+  const directoPublico = !c.sesion && ruta === "publico" && !codigoFicha && !tokenInvitacion;
+  const { iniciarSesion } = c;
+  useEffect(() => {
+    if (directoPublico) iniciarSesion({ usuario: "", rol: "publico" });
+  }, [directoPublico, iniciarSesion]);
+
   // La ficha para la familia es pública: se abre sin cuenta y sin el marco de la app.
   if (codigoFicha) return <FichaPublica codigo={codigoFicha} />;
   // El enlace del correo de invitación: el gestor nuevo elige su clave en la pantalla del ingreso.
   if (tokenInvitacion) return <Login invitacion={tokenInvitacion} />;
-  if (!c.sesion) return <Login />;
+  if (!c.sesion) return directoPublico ? null : <Login />;
 
   const soloPublico = c.sesion.rol === "publico";
   const conVisitas = c.sesion.rol === "campo" || c.sesion.rol === "planeacion" || c.sesion.rol === "superadmin";
