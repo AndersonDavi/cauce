@@ -168,7 +168,17 @@ function costoGrupo(medida: Medida, inmuebles: Inmueble[], id_zona: string, geo:
 
 // ---------- Plan ----------
 
-const millones = (cop: number) => `$${Math.round(cop / 1_000_000).toLocaleString("es-CO")} M`;
+/**
+ * Pesos colombianos para leer de un vistazo: en millones desde $1 M ($10.000 M, $2,4 M) y en pesos por debajo
+ * ($350.000), para que una visita no aparezca como "$0 M". Lo usan el plan, la app y el documento del plan.
+ */
+export function pesos(cop: number): string {
+  const n = Math.round(cop);
+  if (Math.abs(n) < 1_000_000) return `$${n.toLocaleString("es-CO")}`;
+  const m = n / 1_000_000;
+  return `$${m.toLocaleString("es-CO", { maximumFractionDigits: Math.abs(m) < 10 ? 1 : 0 })} M`;
+}
+const millones = pesos;
 
 function justificar(g: Omit<PlanZona, "orden" | "justificacion" | "dentro_presupuesto">, nombreZona: string): string {
   const partes = [

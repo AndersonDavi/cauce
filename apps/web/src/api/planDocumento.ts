@@ -4,7 +4,7 @@
 // de un hogar.
 
 import type { Plan } from "@cauce/contrato";
-import { ETIQUETA_MEDIDA } from "@cauce/motor";
+import { ETIQUETA_MEDIDA, pesos } from "@cauce/motor";
 
 export interface ContextoDocumento {
   nombreZona: ReadonlyMap<string, string>;
@@ -13,7 +13,7 @@ export interface ContextoDocumento {
 }
 
 const num = (n: number) => n.toLocaleString("es-CO");
-const millones = (cop: number) => `$${Math.round(cop / 1_000_000).toLocaleString("es-CO")} M`;
+const millones = pesos;
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : "0 %");
 const fechaLarga = (iso: string) => new Date(iso).toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
 
