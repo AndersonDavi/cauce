@@ -197,6 +197,34 @@ export function registrosDe(v: VersionCarga): number {
 }
 
 /**
+ * Clave olvidada, paso 1: POST /auth/recuperar. La API manda un código de 6 dígitos al correo de la cuenta y responde
+ * 204 exista o no (para no revelar qué correos tienen cuenta), así que aquí no hay "correo no encontrado".
+ */
+export async function pedirCodigo(correo: string): Promise<void> {
+  const r = await fetch(`${PREFIJO_API}/auth/recuperar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ correo: correo.trim() }) });
+  if (!r.ok) {
+    const cuerpo = (await r.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(r.status === 429 ? "Pediste demasiados códigos. Espera unos minutos y vuelve a intentar." : (cuerpo?.error ?? `${r.status} al pedir el código`));
+  }
+}
+
+/** Clave olvidada, paso 2: POST /auth/recuperar/confirmar. Cambia la clave y abre la sesión, como el ingreso. */
+export async function confirmarCodigo(correo: string, codigo: string, nueva: string): Promise<{ usuario: string; rol: "planeacion" | "campo" | "admin_datos" }> {
+  const r = await fetch(`${PREFIJO_API}/auth/recuperar/confirmar`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ correo: correo.trim(), codigo: codigo.trim(), nueva }),
+  });
+  if (!r.ok) {
+    const cuerpo = (await r.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(cuerpo?.error ?? `${r.status} al cambiar la clave`);
+  }
+  const d = (await r.json()) as { token: string; usuario: { rol: "planeacion" | "campo" | "admin_datos"; correo?: string } };
+  localStorage.setItem("cauce.token", d.token);
+  return { usuario: correo.trim(), rol: d.usuario.rol };
+}
+
+/**
  * Vuelve a una versión anterior de un conjunto (POST /cargas/:id/usar, issue #54). Mientras la API no tenga la ruta
  * (404) se dice claro, en vez de cambiar solo la etiqueta de la versión.
  */
