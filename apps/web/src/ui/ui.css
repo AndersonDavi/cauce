@@ -1824,18 +1824,38 @@ button.ui-insignia-ia:hover {
   .ui-asistente__boton[aria-expanded="true"] {
     display: none;
   }
+  /* Cajón que sube desde abajo, pegado a la barra de navegación (top: auto: el de escritorio lo dejaba arriba con
+     un hueco debajo). La agarradera de arriba dice que es una hoja. */
   .ui-asistente {
+    top: auto;
     right: 0;
     left: 0;
     bottom: calc(72px + env(safe-area-inset-bottom));
     width: auto;
-    height: min(78dvh, calc(100dvh - 140px));
+    height: min(82dvh, calc(100dvh - 120px));
+    border-width: 1px 0 0;
     border-radius: var(--radio-l) var(--radio-l) 0 0;
+    box-shadow: 0 -16px 48px -12px rgba(9, 9, 11, 0.55);
     transform-origin: bottom center;
-    animation: ui-asistente-abrir var(--medio) var(--curva);
+    animation: ui-asistente-subir 320ms var(--curva);
+  }
+  .ui-asistente::before {
+    content: "";
+    flex: none;
+    align-self: center;
+    width: 40px;
+    height: 4px;
+    margin-top: 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--texto) 25%, transparent);
   }
   .ui-asistente--saliendo {
-    animation: ui-asistente-abrir 200ms var(--curva) reverse forwards;
+    animation: ui-asistente-subir 220ms var(--curva) reverse forwards;
+  }
+}
+@keyframes ui-asistente-subir {
+  from {
+    transform: translateY(100%);
   }
 }
 @media (prefers-reduced-motion: reduce) {
