@@ -746,7 +746,18 @@ export function Chip({ color, icono, children }: { color: string; icono?: ReactN
 
 // ---------- Campo de texto ----------
 
-export function CampoTexto({ etiqueta, valor, onCambio, tipo = "text", obligatorio, error, placeholder, autoComplete, id, ayuda }: {
+/** Una opción de la lista de sugerencias de `CampoTexto`. */
+export interface Sugerencia {
+  id: string;
+  texto: string;
+  /** Línea chica debajo: qué es (barrio, zona, lugar…). */
+  detalle?: string;
+}
+
+export function CampoTexto({ etiqueta, valor, onCambio, tipo = "text", obligatorio, error, placeholder, autoComplete, id, ayuda, sugerencias, onElegir }: {
+  /** Opciones que se muestran bajo el campo mientras se escribe; flechas, Enter y Escape las manejan. */
+  sugerencias?: Sugerencia[];
+  onElegir?: (s: Sugerencia) => void;
   /** Línea bajo el campo cuando no hay error: una pista o el resultado de una comprobación (`Comprobacion`). */
   ayuda?: ReactNode;
   etiqueta: string;
@@ -759,23 +770,83 @@ export function CampoTexto({ etiqueta, valor, onCambio, tipo = "text", obligator
   autoComplete?: string;
   id?: string;
 }) {
+  const lista = useId();
+  const [abierta, setAbierta] = useState(false);
+  const [activa, setActiva] = useState(-1);
+  const opciones = sugerencias ?? [];
+  const ver = abierta && opciones.length > 0;
+  // Al cambiar las opciones (no solo el arreglo, que llega nuevo en cada render) no queda ninguna marcada.
+  const claveOpciones = opciones.map((o) => o.id).join("|");
+  useEffect(() => setActiva(-1), [claveOpciones]);
+  const elegir = (s: Sugerencia) => {
+    setAbierta(false);
+    onElegir?.(s);
+  };
+  const teclas = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (!opciones.length) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      setAbierta(true);
+      const n = opciones.length;
+      setActiva((a) => (e.key === "ArrowDown" ? (a + 1) % n : (a - 1 + n) % n));
+    } else if (e.key === "Enter" && ver && activa >= 0) {
+      e.preventDefault(); // elige la sugerencia en vez de enviar el formulario
+      elegir(opciones[activa]!);
+    } else if (e.key === "Escape" && ver) {
+      e.preventDefault();
+      setAbierta(false);
+    }
+  };
   return (
     <label className={clases("ui-campo", error && "ui-campo--error")}>
       <span className="ui-campo__etiqueta">
         {etiqueta}
         {obligatorio && <span className="ui-campo__obligatorio"> *</span>}
       </span>
-      <input
-        id={id}
-        className="ui-input"
-        type={tipo}
-        value={valor}
-        placeholder={placeholder}
-        autoComplete={autoComplete}
-        onChange={(e) => onCambio(e.target.value)}
-        aria-invalid={!!error}
-        aria-required={obligatorio}
-      />
+      <span className="ui-campo__control">
+        <input
+          id={id}
+          className="ui-input"
+          type={tipo}
+          value={valor}
+          placeholder={placeholder}
+          autoComplete={sugerencias ? "off" : autoComplete}
+          onChange={(e) => {
+            onCambio(e.target.value);
+            setAbierta(true);
+          }}
+          onKeyDown={sugerencias ? teclas : undefined}
+          onFocus={() => setAbierta(true)}
+          onBlur={() => setAbierta(false)}
+          aria-invalid={!!error}
+          aria-required={obligatorio}
+          {...(sugerencias
+            ? { role: "combobox", "aria-expanded": ver, "aria-controls": lista, "aria-autocomplete": "list" as const, "aria-activedescendant": ver && activa >= 0 ? `${lista}-${activa}` : undefined }
+            : {})}
+        />
+        {ver && (
+          <ul className="ui-sugerencias" id={lista} role="listbox">
+            {opciones.map((s, i) => (
+              <li
+                key={s.id}
+                id={`${lista}-${i}`}
+                role="option"
+                aria-selected={i === activa}
+                className={clases("ui-sugerencias__opcion", i === activa && "ui-sugerencias__opcion--activa")}
+                // mousedown y no click: el clic le quitaría el foco al campo y la lista se cerraría antes.
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  elegir(s);
+                }}
+                onMouseEnter={() => setActiva(i)}
+              >
+                <span className="ui-sugerencias__texto">{s.texto}</span>
+                {s.detalle && <span className="ui-sugerencias__detalle">{s.detalle}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </span>
       {error ? <span className="ui-campo__error">{error}</span> : ayuda && <span className="ui-campo__ayuda">{ayuda}</span>}
     </label>
   );

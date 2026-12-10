@@ -3,7 +3,7 @@
 // alertas. La dirección se ubica en el navegador y no se manda a ningún lado (Ley 1581).
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Boton, BotonEnlace, CampoTexto, ChipNivel, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, IconoCandado, IconoHecha, numero } from "../ui";
+import { Boton, BotonEnlace, CampoTexto, ChipNivel, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, IconoCandado, IconoHecha, numero, type Sugerencia } from "../ui";
 import type { NivelRiesgo } from "@cauce/contrato";
 import { useCauce } from "../estado/cauce";
 import { useResumenPublico } from "../vistas/Publico";
@@ -26,6 +26,23 @@ const cargarBarrios = () =>
   (barrios ??= fetch(`${base}barrios.geojson`)
     .then((r) => r.json() as Promise<{ features: { properties: { nombre: string }; geometry: { coordinates: [number, number] } }[] }>)
     .then((g) => g.features.map((f) => ({ nombre: f.properties.nombre, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }))));
+
+/** Lugares conocidos de OpenStreetMap (scripts/lugares-osm.mjs): [nombre, tipo, lon, lat]. Si el archivo no está, no hay. */
+type LugarConocido = [string, string, number, number];
+let lugares: Promise<LugarConocido[]> | null = null;
+const cargarLugares = () =>
+  (lugares ??= fetch(`${base}lugares.json`)
+    .then((r) => (r.ok ? (r.json() as Promise<LugarConocido[]>) : []))
+    .catch(() => []));
+const TIPO_LUGAR: Record<string, string> = { comercio: "Centro comercial o mercado", salud: "Salud", estudio: "Universidad", parque: "Parque o estadio", transporte: "Transporte", lugar: "Lugar conocido" };
+
+/** Puntaje de una sugerencia: empieza igual (mejor), una palabra empieza igual, o lo contiene. -1 si no sirve. */
+function parecido(nombre: string, q: string): number {
+  const n = sinTildes(nombre);
+  if (n.startsWith(q)) return 0;
+  if (n.split(/[\s-]+/).some((p) => p.startsWith(q))) return 1;
+  return n.includes(q) ? 2 : -1;
+}
 
 const NO_ENCONTRADA = "No encontramos esa dirección. Escríbela como «Calle 72 # 41C-64», prueba con el nombre de tu barrio o toca el mapa donde vives.";
 
@@ -51,6 +68,39 @@ export function useBuscador(alEncontrar?: () => void) {
   const [error, setError] = useState("");
   const [buscando, setBuscando] = useState<"" | "texto" | "gps">("");
   const campo = useRef<HTMLDivElement>(null);
+  // Lo que se sugiere mientras se escribe. Se carga al primer tecleo, no antes.
+  const [listaBarrios, setListaBarrios] = useState<BarrioPunto[]>([]);
+  const [listaLugares, setListaLugares] = useState<LugarConocido[]>([]);
+  const [elegido, setElegido] = useState("");
+  const sugerencias = useMemo<(Sugerencia & { punto?: [number, number] })[]>(() => {
+    const q = sinTildes(texto.trim()).replace(/^barrio\s+/, "");
+    if (q.length < 2 || texto === elegido || leerDireccion(texto)) return [];
+    const centros = zonasGeo ? centrosZonas(zonasGeo).features : [];
+    const todas = [
+      ...resumen.map((z) => {
+        const c = centros.find((f) => f.properties.id_zona === z.id_zona)?.geometry.coordinates;
+        return { id: `z-${z.id_zona}`, texto: z.nombre_zona, detalle: `Zona de riesgo · ${ETIQUETA_AMENAZA[z.tipo_amenaza]}`, punto: c ? ([c[0]!, c[1]!] as [number, number]) : undefined, p: parecido(z.nombre_zona, q) };
+      }),
+      ...listaBarrios.map((b) => ({ id: `b-${b.nombre}`, texto: b.nombre, detalle: "Barrio", p: parecido(b.nombre, q) })),
+      ...listaLugares.map(([nombre, tipo, lon, lat]) => ({ id: `l-${nombre}-${lon}`, texto: nombre, detalle: TIPO_LUGAR[tipo] ?? "Lugar conocido", punto: [lon, lat] as [number, number], p: parecido(nombre, q) })),
+    ];
+    return todas
+      .filter((s) => s.p >= 0)
+      .sort((a, b) => a.p - b.p || a.texto.length - b.texto.length)
+      .slice(0, 6)
+      .map(({ p: _p, ...s }) => s);
+  }, [texto, elegido, resumen, zonasGeo, listaBarrios, listaLugares]);
+
+  async function elegir(s: Sugerencia & { punto?: [number, number] }) {
+    setTexto(s.texto);
+    setElegido(s.texto);
+    setError("");
+    // Un barrio se ubica igual que si se buscara (los de una zona van a su zona); una zona o un lugar, en su punto.
+    const encontrado = s.punto ? { lon: s.punto[0], lat: s.punto[1], descripcion: s.detalle === "Barrio" ? `barrio ${s.texto}` : s.texto, exacto: false } : await ubicar(s.texto);
+    if (!encontrado) return setError(NO_ENCONTRADA);
+    ponerLugar({ ...encontrado, volar: true });
+    alEncontrar?.();
+  }
 
   const enfocarCampo = () => campo.current?.querySelector("input")?.focus();
 
@@ -117,15 +167,17 @@ export function useBuscador(alEncontrar?: () => void) {
   const cambiar = (v: string) => {
     setTexto(v);
     if (error) setError("");
+    if (!listaBarrios.length) cargarBarrios().then(setListaBarrios, () => {});
+    if (!listaLugares.length) cargarLugares().then(setListaLugares);
   };
-  return { texto, cambiar, error, buscando, campo, buscar, miUbicacion };
+  return { texto, cambiar, error, buscando, campo, buscar, miUbicacion, sugerencias, elegir };
 }
 
 export function MiZona() {
   const { datos, publico } = useCauce();
   const zonasGeo = datos?.zonas ?? publico?.zonas ?? null;
   const lugar = useLugarPublico();
-  const { texto, cambiar, error, buscando, campo, buscar, miUbicacion } = useBuscador();
+  const { texto, cambiar, error, buscando, campo, buscar, miUbicacion, sugerencias, elegir } = useBuscador();
 
   return (
     <section className="mi-zona" aria-label="¿Tu casa está en una zona de riesgo?">
@@ -136,11 +188,13 @@ export function MiZona() {
             etiqueta="Tu dirección o tu barrio"
             valor={texto}
             onCambio={cambiar}
-            placeholder="Calle 72 # 41C-64 o Rebolo"
+            placeholder="Calle 72 # 41C-64, tu barrio o un lugar"
             autoComplete="street-address"
             obligatorio
             error={error}
             ayuda="O toca el mapa donde vives."
+            sugerencias={sugerencias}
+            onElegir={elegir}
           />
         </div>
         <div className="mi-zona__acciones">

@@ -256,7 +256,7 @@ nunca recibe datos de un hogar. Detalles en el [documento de integración](docs/
 - Nombres de barrios: «Barrios de Barranquilla según POT», Alcaldía de Barranquilla, [datos.gov.co](https://www.datos.gov.co/d/qui6-qeux) (CC BY-SA 4.0), procesados con `apps/web/scripts/barrios-pot.mjs`.
 - Mapa base: [OpenFreeMap](https://openfreemap.org) y © [OpenStreetMap](https://www.openstreetmap.org/copyright); relieve: Terrain Tiles (AWS Open Data).
 - Guía de uso: [driver.js](https://driverjs.com) (MIT).
-- Estilo visual inspirado en Paradero (MIT).
+- Estilo visual inspirado en Paradero (MIT). De Paradero vienen también las ideas de ubicar la dirección en el teléfono con las esquinas de OpenStreetMap (`apps/web/scripts/esquinas-osm.mjs`) y de sugerir lugares conocidos al buscar (`apps/web/scripts/lugares-osm.mjs`, que genera `apps/web/public/lugares.json`), reescritas aquí.
 
 ## Licencia
 

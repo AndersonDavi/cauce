@@ -165,6 +165,55 @@
   font-weight: 600;
   color: var(--apagado);
 }
+/* El campo con su lista de sugerencias, que flota justo debajo. */
+.ui-campo__control {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.ui-sugerencias {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 264px;
+  overflow-y: auto;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-s);
+  background: var(--elevada);
+  box-shadow: 0 14px 32px -12px rgba(9, 9, 11, 0.5);
+  animation: ui-sugerencias-abrir 140ms var(--curva);
+}
+.ui-sugerencias__opcion {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.ui-sugerencias__opcion--activa {
+  background: var(--relleno);
+}
+.ui-sugerencias__texto {
+  font-size: var(--texto-s);
+  font-weight: 600;
+  color: var(--texto);
+}
+.ui-sugerencias__detalle {
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+@keyframes ui-sugerencias-abrir {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
 .ui-campo__obligatorio {
   color: var(--senal-alerta);
 }

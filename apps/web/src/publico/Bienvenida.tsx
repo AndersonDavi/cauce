@@ -44,7 +44,7 @@ export function Bienvenida() {
   );
 }
 
-function Buscar({ cerrar, texto, cambiar, error, buscando, campo, buscar, miUbicacion }: { cerrar: () => void } & ReturnType<typeof useBuscador>) {
+function Buscar({ cerrar, texto, cambiar, error, buscando, campo, buscar, miUbicacion, sugerencias, elegir }: { cerrar: () => void } & ReturnType<typeof useBuscador>) {
   return (
     <div className="bienvenida">
       <div className="bienvenida__sello" aria-hidden>
@@ -63,7 +63,7 @@ function Buscar({ cerrar, texto, cambiar, error, buscando, campo, buscar, miUbic
       <p className="bienvenida__texto">Escribe tu dirección y te lo decimos al instante.</p>
       <form className="bienvenida__buscar" onSubmit={buscar} noValidate>
         <div ref={campo}>
-          <CampoTexto etiqueta="Tu dirección o tu barrio" valor={texto} onCambio={cambiar} placeholder="Calle 72 # 41C-64 o Rebolo" autoComplete="street-address" obligatorio error={error} />
+          <CampoTexto etiqueta="Tu dirección o tu barrio" valor={texto} onCambio={cambiar} placeholder="Calle 72 # 41C-64, tu barrio o un lugar" autoComplete="street-address" obligatorio error={error} sugerencias={sugerencias} onElegir={elegir} />
         </div>
         <Boton type="submit" variante="primario" bloque disabled={!!buscando}>
           {buscando === "texto" ? "Buscando…" : "Buscar mi casa"}
