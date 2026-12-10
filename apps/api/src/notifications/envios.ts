@@ -17,15 +17,6 @@ export class Envios {
 
   constructor(private readonly config: Pick<Config, "telegram" | "whatsapp" | "correo">) {}
 
-  /** Canales que salen de verdad con la configuración actual. */
-  canalesReales(): ("telegram" | "whatsapp" | "correo")[] {
-    return [
-      ...(this.config.telegram ? (["telegram"] as const) : []),
-      ...(this.config.whatsapp ? (["whatsapp"] as const) : []),
-      ...(this.config.correo?.destino ? (["correo"] as const) : []),
-    ];
-  }
-
   async enviar(n: Notificacion, datos: DatosEnvio): Promise<ResultadoEnvio> {
     if (n.tipo !== "alerta_zona") return "simulada";
     if (n.canal === "telegram" && this.config.telegram) return this.telegram(n, this.config.telegram);

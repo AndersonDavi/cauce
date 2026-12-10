@@ -27,22 +27,24 @@ describe("bandeja de avisos con canales simulados", () => {
   });
   afterAll(() => prueba.app.close());
 
-  it("cada alerta de lluvia deja borradores por SMS y WhatsApp, una sola vez", async () => {
+  it("cada alerta de lluvia deja un borrador por WhatsApp, con el texto largo, una sola vez", async () => {
     const lista: Notificacion[] = (await prueba.como("campo").get("/api/v1/notificaciones").expect(200)).body;
-    expect(lista).toHaveLength(20);
+    expect(lista).toHaveLength(10);
     expect(lista.every((n) => n.estado === "borrador" && n.origen === "alerta_lluvia" && n.tipo === "alerta_zona" && n.destino_enmascarado === "Toda la zona")).toBe(true);
-    expect(new Set(lista.map((n) => n.canal))).toEqual(new Set(["sms", "whatsapp"]));
+    expect(new Set(lista.map((n) => n.canal))).toEqual(new Set(["whatsapp"]));
     expect(new Set(lista.map((n) => n.id_alerta)).size).toBe(10);
     const zi01 = lista.find((n) => n.id_zona === "ZI-01")!;
     expect(zi01.mensaje).toMatch(/San Isidro/);
+    // Sin SMS, el texto es el largo: dice qué estación midió cuánta lluvia y contra qué umbral.
+    expect(zi01.mensaje).toMatch(/midió .+ mm\/h de lluvia, por encima del umbral de .+ mm\/h/);
     expect(zi01.fecha).toBe("2026-09-16T14:00:00");
     // Pedir la bandeja otra vez no repite los borradores.
-    expect(await bandeja()).toHaveLength(20);
+    expect(await bandeja()).toHaveLength(10);
   });
 
   it("un aviso a la zona escrito a mano queda como borrador", async () => {
     const r = await planeacion().post("/api/v1/notificaciones").send({ tipo: "alerta_zona", canal: "telegram", id_zona: "ZD-02", mensaje: "Simulacro de evacuación el sábado" }).expect(201);
-    expect(r.body).toMatchObject({ id_notificacion: "NOT-00021", tipo: "alerta_zona", canal: "telegram", id_zona: "ZD-02", id_hogar: null, estado: "borrador", origen: "manual", destino_enmascarado: "Toda la zona" });
+    expect(r.body).toMatchObject({ id_notificacion: "NOT-00011", tipo: "alerta_zona", canal: "telegram", id_zona: "ZD-02", id_hogar: null, estado: "borrador", origen: "manual", destino_enmascarado: "Toda la zona" });
   });
 
   it("un aviso a hogares va solo a los que aceptaron y prefieren ese canal, con el teléfono enmascarado", async () => {
@@ -65,7 +67,7 @@ describe("bandeja de avisos con canales simulados", () => {
   });
 
   it("aprobar envía (aquí simulado), guarda quién y cuándo, y no se aprueba dos veces", async () => {
-    const borrador = (await bandeja()).find((n) => n.id_zona === "ZI-01" && n.canal === "sms" && n.origen === "alerta_lluvia")!;
+    const borrador = (await bandeja()).find((n) => n.id_zona === "ZI-01" && n.canal === "whatsapp" && n.origen === "alerta_lluvia")!;
     const r = await planeacion().post(`/api/v1/notificaciones/${borrador.id_notificacion}/aprobar`).send({ mensaje: "  Texto corregido para San Isidro  " }).expect(200);
     expect(r.body).toMatchObject({ id_notificacion: borrador.id_notificacion, estado: "simulada", mensaje: "Texto corregido para San Isidro", aprobada_por: "Planeación (demo)" });
     expect(Number.isNaN(Date.parse(r.body.fecha_aprobacion))).toBe(false);
@@ -87,8 +89,8 @@ describe("bandeja de avisos con canales simulados", () => {
     const avisos = auditoria.filter((e) => e.accion === "notificacion");
     expect(avisos.map((e) => e.detalle)).toEqual([
       expect.stringMatching(/^NOT-\d{5} descartada: a toda la zona ZI-04 por whatsapp$/),
-      expect.stringMatching(/^NOT-\d{5} aprobada: a toda la zona ZI-01 por sms, simulada$/),
-      "20 borradores por 10 alertas de lluvia, por aprobar",
+      expect.stringMatching(/^NOT-\d{5} aprobada: a toda la zona ZI-01 por whatsapp, simulada$/),
+      "10 borradores por 10 alertas de lluvia, por aprobar",
     ]);
     expect(avisos.at(-1)!.usuario).toBe("sistema");
     expect(JSON.stringify(auditoria)).not.toMatch(/HOG-|\*\*\*/);
@@ -117,13 +119,14 @@ describe("Telegram y correo reales", () => {
     await prueba.app.close();
   });
 
+  /** Telegram, correo y SMS ya no salen de las alertas: se prueban con un aviso a la zona escrito a mano. */
   const borradorDe = async (canal: string): Promise<Notificacion> =>
-    ((await prueba.como("planeacion").get("/api/v1/notificaciones").expect(200)).body as Notificacion[]).find((n) => n.canal === canal && n.estado === "borrador")!;
+    (await prueba.como("planeacion").post("/api/v1/notificaciones").send({ tipo: "alerta_zona", canal, id_zona: "ZI-01", mensaje: `Aviso de prueba por ${canal}` }).expect(201)).body;
 
-  it("las alertas suman borradores por Telegram y correo", async () => {
+  it("aunque Telegram y correo estén configurados, las alertas dejan solo borradores de WhatsApp", async () => {
     const lista: Notificacion[] = (await prueba.como("planeacion").get("/api/v1/notificaciones").expect(200)).body;
-    expect(lista).toHaveLength(40);
-    expect(new Set(lista.map((n) => n.canal))).toEqual(new Set(["sms", "whatsapp", "telegram", "correo"]));
+    expect(lista).toHaveLength(10);
+    expect(new Set(lista.map((n) => n.canal))).toEqual(new Set(["whatsapp"]));
   });
 
   it("Telegram sale al chat configurado con el texto aprobado", async () => {
@@ -190,8 +193,8 @@ describe("WhatsApp real (Cloud API de Meta)", () => {
 
   it("cada alerta deja un solo borrador de WhatsApp, aunque el canal salga de verdad", async () => {
     const lista = await bandeja();
-    expect(lista).toHaveLength(20);
-    expect(lista.filter((n) => n.canal === "whatsapp")).toHaveLength(10);
+    expect(lista).toHaveLength(10);
+    expect(lista.every((n) => n.canal === "whatsapp")).toBe(true);
   });
 
   it("sale a cada número de prueba, con el asunto en negrita y sin el token en la respuesta", async () => {
