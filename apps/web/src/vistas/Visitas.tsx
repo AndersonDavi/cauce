@@ -102,6 +102,8 @@ export function Visitas() {
   const [zona, setZona] = useState("");
   const [soloNunca, setSoloNunca] = useState(false);
   const [mostrar, setMostrar] = useState(PAGINA);
+  // Planeación arranca con los 8 primeros (al lado de la agenda) y puede ir mostrando más.
+  const [mostrarPlan, setMostrarPlan] = useState(8);
 
   const cargar = useCallback(async () => {
     try {
@@ -292,7 +294,7 @@ export function Visitas() {
   );
 
   if (!esCampo) {
-    const primeros = porVisitar.slice(0, 8);
+    const primeros = porVisitar.slice(0, mostrarPlan);
     return (
       <div className="visitas">
         <div className="visitas__contenido visitas__contenido--ancho">
@@ -325,7 +327,12 @@ export function Visitas() {
                   <li key={p.inm.id_inmueble}>{tarjeta(p, "planeacion")}</li>
                 ))}
               </ul>
-              {porVisitar.length > primeros.length && <p className="visitas__nota">Y {numero(porVisitar.length - primeros.length)} más en la lista del funcionario de campo.</p>}
+              {porVisitar.length > primeros.length && (
+                <Boton bloque onClick={() => setMostrarPlan((m) => m + PAGINA)}>
+                  Mostrar {numero(Math.min(PAGINA, porVisitar.length - primeros.length))} más
+                  <span className="visitas__cuenta">· quedan {numero(porVisitar.length - primeros.length)}</span>
+                </Boton>
+              )}
             </section>
           </div>
         </div>
