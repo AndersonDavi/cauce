@@ -331,13 +331,10 @@
   .avisos__bandeja {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Angosto: los avisos van uno debajo del otro (nunca en carrusel de lado). */
   .avisos__items {
     position: static;
     max-height: none;
-    flex-direction: row;
-    overflow-x: auto;
-  }
-  .avisos__items li {
-    flex: 0 0 220px;
+    overflow: visible;
   }
 }

@@ -268,7 +268,7 @@ export function SistemaDiseno() {
             opciones={["inmuebles", "hogares", "zonas", "eventos", "costos"].map((v) => ({ valor: v, etiqueta: v[0]!.toUpperCase() + v.slice(1) }))}
           />
         </div>
-        <p className="sd__nota">Lleno: las opciones se reparten el ancho. Si no caben, se desplazan de lado (sin cortar el texto) y la elegida queda a la vista.</p>
+        <p className="sd__nota">Lleno: las opciones se reparten el ancho. Si no caben, bajan a otra fila (sin cortar el texto ni scroll de lado) y el indicador sigue a la elegida.</p>
       </Seccion>
 
       <Seccion titulo="Formularios" nombre="<CampoTexto> <Selector> <Deslizador>">

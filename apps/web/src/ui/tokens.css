@@ -97,6 +97,12 @@ body,
   height: 100%;
   margin: 0;
 }
+/* Regla de la app: nunca scroll horizontal. Lo que no quepa baja de fila o se achica; esto es la red de seguridad
+   (clip, no hidden: no crea un contenedor de scroll y no rompe position: sticky). */
+html,
+body {
+  overflow-x: clip;
+}
 
 body {
   background: var(--fondo);
