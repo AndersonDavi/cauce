@@ -168,6 +168,9 @@ export interface MensajeAsistente {
  * Respuesta del asistente. Las cifras salen de herramientas del motor (simular plan, indicadores, zonas); la IA solo
  * redacta. `herramientas` dice cuáles se usaron, para mostrarlo; `acciones` son atajos dentro de la app.
  */
+/** Nombre del asistente del chat: lo usan la web (cabecera, saludo, botón) y la API (cómo se presenta con QVAC). */
+export const NOMBRE_ASISTENTE = "Tino";
+
 export interface RespuestaAsistente {
   texto: string;
   fuente: "qvac" | "plantilla";

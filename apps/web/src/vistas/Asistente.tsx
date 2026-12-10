@@ -113,6 +113,7 @@ export function Asistente() {
         const r = await preguntar(texto, historial, vista, {
           simulacion: c.simulacion,
           presupuesto: c.presupuesto,
+          costoTotal: c.costoTotal,
           parametros: c.parametros,
           resultados: c.resultados,
           inmueblePorId: c.inmueblePorId,

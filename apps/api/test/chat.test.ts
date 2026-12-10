@@ -254,6 +254,35 @@ describe("una pregunta con consultas", () => {
   });
 });
 
+describe("presupuesto y nombre del asistente", () => {
+  it("se presenta como Tino, el asistente de Cauce", async () => {
+    await preguntar("Hola").expect(200);
+    expect(qvac.peticiones[0]!.messages[0]!.content).toMatch(/^Eres Tino, el asistente de Cauce/);
+  });
+
+  it("una pregunta de presupuesto empieza consultando el plan, que dice cuánto se invierte y cuánto costaría todo", async () => {
+    qvac.guion = [
+      { consultas: [["simular_plan", {}]] },
+      (peticion) => {
+        const [plan] = resultados(peticion);
+        return { texto: `El plan usa ${plan.presupuesto_millones_cop} millones y atender todo costaría ${plan.costo_de_atender_todo_millones_cop} millones.` };
+      },
+    ];
+    const r = await preguntar("Cuanto presupuesto hay").expect(200);
+    expect(qvac.peticiones[0]!.tool_choice).toBe("required");
+    expect(r.body.fuente).toBe("qvac");
+    expect(r.body.herramientas.map((h: { nombre: string }) => h.nombre)).toEqual(["simular_plan"]);
+    const [plan] = resultados(qvac.peticiones[1]!);
+    expect(plan.costo_total_millones_cop).toBeLessThanOrEqual(plan.presupuesto_millones_cop);
+    expect(plan.costo_de_atender_todo_millones_cop).toBeGreaterThan(plan.presupuesto_millones_cop);
+  });
+
+  it("las demás preguntas no obligan a consultar", async () => {
+    await preguntar("¿Cómo se calcula el riesgo?").expect(200);
+    expect(qvac.peticiones[0]!.tool_choice).toBe("auto");
+  });
+});
+
 describe("una respuesta no puede traer datos de las personas de un inmueble, ni inventados", () => {
   const SOLO_INMUEBLE: Paso = { consultas: [["explicar_inmueble", { id_inmueble: "INM-00001" }]] };
 
@@ -444,6 +473,11 @@ describe("sin el modelo", () => {
     expect(plan.body.fuente).toBe("plantilla");
     expect(plan.body.texto).toContain(`de ${criticos} inmuebles críticos bajan de nivel**`);
     expect(plan.body.acciones).toEqual([{ etiqueta: "Ver el plan", ruta: "#/territorio?pestana=plan" }]);
+
+    const plata = await sinQvac.como("planeacion").post(RUTA).send({ pregunta: "¿Cuánto presupuesto hay?", historial: [] }).expect(200);
+    expect(plata.body.fuente).toBe("plantilla");
+    expect(plata.body.texto).toMatch(/^El plan se simula con un presupuesto de \*\*\$[\d.]+ M\*\*: .* Atender todo costaría \$[\d.]+ M\./);
+    expect(plata.body.herramientas.map((h: { nombre: string }) => h.nombre)).toEqual(["simular_plan"]);
 
     const otra = await sinQvac.como("planeacion").post(RUTA).send({ pregunta: "Cuéntame algo", historial: [] }).expect(200);
     expect(otra.body.fuente).toBe("plantilla");
