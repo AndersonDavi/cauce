@@ -950,8 +950,10 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+  margin-top: 6px;
 }
 .plan__opcion {
+  position: relative;
   display: grid;
   gap: 2px;
   padding: 10px 12px;
@@ -963,11 +965,24 @@
   border-color: var(--texto);
 }
 .plan__opcion-nombre {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
   font-size: var(--texto-xs);
+}
+/* La elegida lleva su marca en la esquina, montada sobre el borde, en vez de un chip junto al nombre. */
+.plan__opcion-marca {
+  position: absolute;
+  top: 0;
+  right: 10px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  background: var(--tinta);
+  color: var(--sobre-tinta);
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 /* Abajo al centro: arriba están los controles del mapa y se montaban encima. */
