@@ -37,13 +37,20 @@ export interface RegistroFicha {
 export const ALMACEN = Symbol("ALMACEN");
 
 export interface Almacen {
-  /** Las versiones no se modifican ni se borran: son el rastro de auditoría. */
+  /**
+   * Las versiones no se modifican ni se borran: son el rastro de auditoría. Una versión lista (con datos) queda como la
+   * vigente de su conjunto.
+   */
   guardarVersion(version: Version): Promise<void>;
   /** Historial completo, de la más antigua a la más reciente. */
   cargas(): Promise<Carga[]>;
   version(id_carga: string): Promise<Version | null>;
-  /** Versión vigente de un conjunto: la última carga lista. */
+  /** Versión vigente de un conjunto: la última lista que se subió o la que se eligió con `usarVersion`. */
   vigente<C extends ConjuntoDatos>(conjunto: C): Promise<{ carga: Carga; datos: DatosConjunto[C] } | null>;
+  /** id de la versión vigente de cada conjunto que tenga una. */
+  idsVigentes(): Promise<Partial<Record<ConjuntoDatos, string>>>;
+  /** Deja una versión lista como la vigente de su conjunto. Quien llama ya comprobó que existe y que está lista. */
+  usarVersion(conjunto: ConjuntoDatos, id_carga: string): Promise<void>;
   totalCargas(): Promise<number>;
   /** Pesos y cortes del modelo que guardó planeación; null si nadie los ha cambiado (se usan los de por defecto). */
   parametros(): Promise<ParametrosModelo | null>;

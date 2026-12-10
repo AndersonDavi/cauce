@@ -24,12 +24,19 @@ La lista completa, con roles y tipos, está en `packages/contrato/src/rutas.ts`.
 | Perfil propio | `PATCH /auth/yo` (nombre, correo), `PUT`/`DELETE /auth/yo/foto` (multipart `foto`), `POST /auth/yo/clave` (actual y nueva) | funcionarios |
 | Pública | `GET /publico/zonas`, `GET /publico/zonas.geojson`, `GET /alertas` | sin login (solo agregados) |
 | Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` | funcionarios |
-| Cargas | `POST /cargas`, `GET /cargas`, `GET /cargas/:id`, `GET /cargas/diferencia` | admin de datos y planeación suben; funcionarios consultan |
+| Cargas | `POST /cargas`, `GET /cargas`, `GET /cargas/:id`, `GET /cargas/diferencia`, `POST /cargas/:id/usar` | admin de datos y planeación suben y eligen la versión en uso; funcionarios consultan |
 
 `POST /cargas` recibe `multipart/form-data` con tres campos: `archivo`, `conjunto` (`inmuebles`, `hogares`, `zonas`,
 `eventos` o `costos`; las zonas van en GeoJSON, el resto en CSV o XLSX) y `modo`:
 `completo` (es el inventario entero; lo que no venga queda retirado) o `cambios` (solo nuevos o corregidos; se mezclan
-con la versión vigente y no se retira ninguno). Devuelve la `Carga` con su reporte. La limpieza de referencia, con las
+con la versión vigente y no se retira ninguno). Devuelve la `Carga` con su reporte.
+
+Versión en uso: una carga `lista` queda como la vigente de su conjunto apenas se sube. `POST /cargas/:id/usar` vuelve
+a una versión anterior (solo `lista` y del mismo conjunto; 409 si tiene errores o ya es la vigente): los resultados, el
+plan y los avisos se recalculan con ella y el cambio queda en la auditoría (`uso_carga`). Devuelve la `Carga`.
+`GET /cargas` marca con `vigente: true` la versión en uso de cada conjunto.
+
+La limpieza de referencia, con las
 mismas reglas y tests, está en `apps/web/src/carga/limpieza.ts`: columnas sin importar mayúsculas, tildes ni separador,
 números con coma decimal, valores ilegibles imputados con la zona (hallazgo `valor_corregido`) y el nivel de amenaza por
 el polígono donde cae el punto. Los demás conjuntos están en `apps/web/src/carga/conjuntos.ts` (hogares de inmuebles que

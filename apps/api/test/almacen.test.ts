@@ -120,6 +120,22 @@ function contratoDeAlmacen(abrir: () => Promise<Almacen>): void {
     expect(await almacen.vigente("zonas")).toBeNull();
   });
 
+  it("usar una versión anterior la deja vigente hasta que llegue otra lista", async () => {
+    await almacen.guardarVersion(versionCostos("carga-001", 1));
+    await almacen.guardarVersion(versionCostos("carga-002", 2));
+    expect(await almacen.idsVigentes()).toEqual({ costos: "carga-002" });
+
+    await almacen.usarVersion("costos", "carga-001");
+    expect((await almacen.vigente("costos"))?.datos).toEqual(costos(1));
+    expect(await almacen.idsVigentes()).toEqual({ costos: "carga-001" });
+
+    // Una carga con errores no la mueve; una lista nueva, sí.
+    await almacen.guardarVersion(versionConErrores("carga-003", "costos"));
+    expect((await almacen.vigente("costos"))?.carga.id_carga).toBe("carga-001");
+    await almacen.guardarVersion(versionCostos("carga-004", 4));
+    expect((await almacen.vigente("costos"))?.carga.id_carga).toBe("carga-004");
+  });
+
   it("guardar una versión nueva no cambia las anteriores", async () => {
     const primera = versionCostos("carga-001", 1);
     await almacen.guardarVersion(primera);
@@ -277,11 +293,34 @@ describe.skipIf(!URL_PRUEBA)("AlmacenPostgres", () => {
     const almacen = await abrir();
     // Si alguien cambia entidades.ts sin escribir la migración, aquí aparecen las consultas que faltan.
     expect(await almacen.diferenciasDeEsquema()).toEqual([]);
-    const corridas = [{ name: "Inicial1765317600000" }, { name: "PlanesAuditoria1765321200000" }, { name: "Notificaciones1765324800000" }, { name: "FichasVisitas1765328400000" }];
+    const corridas = [{ name: "Inicial1765317600000" }, { name: "PlanesAuditoria1765321200000" }, { name: "Notificaciones1765324800000" }, { name: "FichasVisitas1765328400000" }, { name: "Vigentes1765332000000" }];
     expect(await consultar<{ name: string }>("SELECT name FROM migraciones ORDER BY id")).toEqual(corridas);
     // Abrirla otra vez no vuelve a correr nada.
     await abrir();
     expect(await consultar("SELECT name FROM migraciones")).toHaveLength(corridas.length);
+  });
+
+  it("la versión elegida sigue en uso al abrir otra instancia", async () => {
+    const primera = await abrir();
+    await primera.guardarVersion(versionCostos("carga-001", 1));
+    await primera.guardarVersion(versionCostos("carga-002", 2));
+    await primera.usarVersion("costos", "carga-001");
+    await primera.cerrar();
+    expect((await (await abrir()).vigente("costos"))?.carga.id_carga).toBe("carga-001");
+  });
+
+  it("al migrar una base que ya tenía cargas, cada conjunto queda con su última versión lista", async () => {
+    const almacen = await abrir();
+    await almacen.guardarVersion(versionCostos("carga-001", 1));
+    await almacen.guardarVersion(versionCostos("carga-002", 2));
+    await almacen.guardarVersion(versionConErrores("carga-003", "costos"));
+    await almacen.guardarVersion(versionConErrores("carga-004", "hogares"));
+    await almacen.cerrar();
+    // Como estaba la base antes de esta migración.
+    await consultar(`DROP TABLE vigentes; DELETE FROM migraciones WHERE name = 'Vigentes1765332000000'`);
+
+    const migrada = await abrir();
+    expect(await migrada.idsVigentes()).toEqual({ costos: "carga-002" });
   });
 
   it("no acepta dos cargas con el mismo id y no deja nada a medias", async () => {

@@ -54,12 +54,40 @@ export class CargasService implements OnApplicationBootstrap {
     }
   }
 
-  listar(): Promise<Carga[]> {
-    return this.almacen.cargas();
+  /** Historial con la marca de la versión en uso de cada conjunto. */
+  async listar(): Promise<Carga[]> {
+    const [cargas, enUso] = await Promise.all([this.almacen.cargas(), this.idsEnUso()]);
+    return cargas.map((c) => ({ ...c, vigente: enUso.has(c.id_carga) }));
   }
 
   async obtener(id_carga: string): Promise<Carga> {
-    return (await this.versionDe(id_carga)).carga;
+    const [{ carga }, enUso] = await Promise.all([this.versionDe(id_carga), this.idsEnUso()]);
+    return { ...carga, vigente: enUso.has(carga.id_carga) };
+  }
+
+  /**
+   * Vuelve a usar una versión anterior de su conjunto. Los resultados y el plan se recalculan solos: el modelo guarda
+   * sus cálculos por las versiones vigentes, y con otra versión en uso calcula de nuevo. Pasa por la misma fila que las
+   * cargas, para que una carga en curso no parta de una versión que está cambiando.
+   */
+  usar(id_carga: string, usuario: string): Promise<Carga> {
+    const turno = this.cola.then(() => this.cambiarVigente(id_carga, usuario));
+    this.cola = turno.catch(() => undefined);
+    return turno;
+  }
+
+  private async cambiarVigente(id_carga: string, usuario: string): Promise<Carga> {
+    const { conjunto, carga, datos } = await this.versionDe(id_carga);
+    if (carga.estado !== "lista" || datos === null) throw new ErrorApi(409, `La carga ${id_carga} quedó con errores: no tiene datos para usar`);
+    const anterior = (await this.almacen.idsVigentes())[conjunto];
+    if (anterior === id_carga) throw new ErrorApi(409, `La carga ${id_carga} ya es la versión en uso de ${conjunto}`);
+    await this.almacen.usarVersion(conjunto, id_carga);
+    await this.auditoria.registrar(usuario, "uso_carga", `${id_carga} queda en uso para ${conjunto}${anterior ? ` (antes ${anterior})` : ""}`);
+    return { ...carga, vigente: true };
+  }
+
+  private async idsEnUso(): Promise<Set<string>> {
+    return new Set(Object.values(await this.almacen.idsVigentes()));
   }
 
   subir(archivo: ArchivoSubido, conjunto: ConjuntoDatos, modo: ModoCarga, usuario: string): Promise<Carga> {
@@ -124,7 +152,7 @@ export class CargasService implements OnApplicationBootstrap {
       "carga",
       `${carga.id_carga} de ${conjunto} (${modo === "cambios" ? "solo cambios" : "completo"}, archivo ${archivo.nombre}): ${carga.estado === "lista" ? "lista" : "con errores"}, ${carga.registros} registros`,
     );
-    return carga;
+    return { ...carga, vigente: carga.estado === "lista" };
   }
 
   /** Limpia el archivo según su conjunto y, en modo "cambios", lo mezcla con la versión vigente. */
