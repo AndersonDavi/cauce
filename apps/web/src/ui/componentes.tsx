@@ -8,7 +8,8 @@ const clases = (...c: (string | false | undefined | null)[]) => c.filter(Boolean
 // ---------- Botón ----------
 
 export interface BotonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variante?: "primario" | "secundario" | "fantasma";
+  /** `peligro`: acciones destructivas (quitar un acceso, borrar…), en rojo. */
+  variante?: "primario" | "secundario" | "fantasma" | "peligro";
   tamano?: "m" | "s";
   /** Ocupa todo el ancho (formularios). */
   bloque?: boolean;

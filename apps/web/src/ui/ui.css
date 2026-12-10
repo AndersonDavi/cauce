@@ -27,6 +27,13 @@
   background: var(--tinta);
   color: var(--sobre-tinta);
 }
+.ui-boton--peligro {
+  background: var(--senal-alerta);
+  color: #fff;
+}
+.ui-boton--peligro:hover {
+  filter: brightness(1.08);
+}
 .ui-boton--secundario {
   background: var(--elevada);
   border-color: var(--borde);
