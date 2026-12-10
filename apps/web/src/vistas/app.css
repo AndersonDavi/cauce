@@ -1846,6 +1846,13 @@
   align-items: flex-start;
   gap: 6px;
 }
+.mi-zona__detalle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
 .mi-zona__quitar {
   padding: 0;
   border: 0;
