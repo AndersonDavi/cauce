@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Gestor, RolGestor } from "@cauce/contrato";
-import { Aviso, Boton, CampoTexto, Chip, COLOR_ESTADO_CUENTA, Comprobacion, DialogoConfirmar, Esqueleto, IconoEditar, Selector, Tarjeta, fechaLarga, numero } from "../ui";
+import { Aviso, Boton, CampoTexto, Chip, COLOR_ESTADO_CUENTA, Comprobacion, DialogoConfirmar, Esqueleto, IconoEditar, Segmentado, Selector, Tarjeta, fechaLarga, numero } from "../ui";
 import { useCauce } from "../estado/cauce";
 import { cambiarRolGestor, desactivarGestor, ErrorGestores, invitarGestor, listarGestores, reactivarGestor, reenviarInvitacion } from "../api/gestores";
 import "./gestores.css";
@@ -26,7 +26,7 @@ export function Gestores() {
   const [gestores, setGestores] = useState<Gestor[] | null>(null);
   const [cambiando, setCambiando] = useState<string | null>(null);
   // Cambiar el rol y quitar el acceso se confirman en una ventana: nada cambia con un solo clic.
-  const [accion, setAccion] = useState<{ tipo: "rol" | "quitar"; g: Gestor } | null>(null);
+  const [accion, setAccion] = useState<{ tipo: "rol" | "quitar" | "devolver"; g: Gestor } | null>(null);
   const [rolNuevo, setRolNuevo] = useState<RolGestor | "">("");
   const [errorLista, setErrorLista] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
@@ -75,8 +75,21 @@ export function Gestores() {
     }
   };
 
-  const invitados = gestores?.filter((g) => g.estado === "invitado").length ?? 0;
   const correosUsados = useMemo(() => gestores?.map((g) => g.correo.toLowerCase()) ?? null, [gestores]);
+
+  // Buscar por nombre o correo y filtrar por estado: con muchas cuentas, la lista se recorre rápido.
+  const [buscar, setBuscar] = useState("");
+  const [filtro, setFiltro] = useState<"todas" | Gestor["estado"]>("todas");
+  const cuantas = (e: Gestor["estado"]) => gestores?.filter((g) => g.estado === e).length ?? 0;
+  const visibles = useMemo(() => {
+    const t = buscar
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "");
+    const sinTildes = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+    return (gestores ?? []).filter((g) => (filtro === "todas" || g.estado === filtro) && (!t || sinTildes(g.nombre).includes(t) || g.correo.toLowerCase().includes(t)));
+  }, [gestores, buscar, filtro]);
 
   return (
     <div className="gestores">
@@ -88,6 +101,9 @@ export function Gestores() {
           </p>
         </div>
 
+        {/* Dos columnas: el formulario a un lado (fijo al bajar) y la lista al otro. En angosto, una sola. */}
+        <div className="gestores__columnas">
+        <aside className="gestores__lado">
         <NuevaCuenta
           correosUsados={correosUsados}
           onCreada={(g) => {
@@ -95,22 +111,34 @@ export function Gestores() {
             void cargar();
           }}
         />
-
-        {aviso && <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso>}
-        {errorLista && <Aviso tipo="error">{errorLista}</Aviso>}
+        </aside>
 
         <section className="gestores__lista-seccion" aria-label="Cuentas">
-          <h3 className="gestores__subtitulo">
-            {gestores ? `${numero(gestores.length)} cuenta${gestores.length === 1 ? "" : "s"}` : "Cuentas"}
-            {invitados > 0 && <span className="gestores__nota"> · {numero(invitados)} esperando su clave</span>}
-          </h3>
+          {aviso && <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso>}
+          {errorLista && <Aviso tipo="error">{errorLista}</Aviso>}
+          <div className="gestores__herramientas">
+            <CampoTexto id="gestores-buscar" etiqueta="Buscar" valor={buscar} onCambio={setBuscar} placeholder="Nombre o correo" autoComplete="off" />
+            <Segmentado<"todas" | Gestor["estado"]>
+              etiqueta="Filtrar por estado"
+              valor={filtro}
+              onCambio={setFiltro}
+              opciones={[
+                { valor: "todas", etiqueta: `Todas (${numero(gestores?.length ?? 0)})` },
+                { valor: "activo", etiqueta: `Activas (${numero(cuantas("activo"))})` },
+                { valor: "invitado", etiqueta: `Esperando clave (${numero(cuantas("invitado"))})` },
+                { valor: "desactivada", etiqueta: `Sin acceso (${numero(cuantas("desactivada"))})` },
+              ]}
+            />
+          </div>
           {!gestores ? (
             <Esqueleto alto={140} />
           ) : gestores.length === 0 ? (
             <p className="gestores__nota">Todavía no hay cuentas.</p>
+          ) : visibles.length === 0 ? (
+            <p className="gestores__nota">Ninguna cuenta coincide con la búsqueda o el filtro.</p>
           ) : (
             <ul className="gestores__lista">
-              {gestores.map((g) => (
+              {visibles.map((g) => (
                 <li key={g.id_usuario}>
                   <Tarjeta className={g.estado === "desactivada" ? "gestores__tarjeta gestores__tarjeta--sin-acceso" : "gestores__tarjeta"}>
                     <div className="gestores__datos">
@@ -146,15 +174,7 @@ export function Gestores() {
                       )}
                       {g.rol !== "superadmin" && g.id_usuario !== yo && (
                         g.estado === "desactivada" ? (
-                          <Boton
-                            tamano="s"
-                            disabled={cambiando === g.id_usuario}
-                            onClick={() =>
-                              void cambiar(g, () => reactivarGestor(g.id_usuario), (n) =>
-                                n.estado === "invitado" ? `${n.nombre} tiene acceso de nuevo. Nunca eligió su clave: mándale otro enlace.` : `${n.nombre} tiene acceso de nuevo: ya puede ingresar.`,
-                              )
-                            }
-                          >
+                          <Boton tamano="s" onClick={() => setAccion({ tipo: "devolver", g })}>
                             Devolver acceso
                           </Boton>
                         ) : (
@@ -170,6 +190,7 @@ export function Gestores() {
             </ul>
           )}
         </section>
+        </div>
       </div>
 
       <DialogoConfirmar
@@ -185,6 +206,25 @@ export function Gestores() {
           ¿Quitar el acceso a <strong>{accion?.g.nombre}</strong> ({accion?.g.correo})?
         </p>
         <p>No podrá entrar ni recuperar la clave, y la sesión que tenga abierta se cierra. Se lo puedes devolver después.</p>
+      </DialogoConfirmar>
+
+      <DialogoConfirmar
+        abierto={accion?.tipo === "devolver"}
+        titulo="Devolver el acceso"
+        confirmar="Devolver acceso"
+        ocupado={!!cambiando}
+        onCerrar={() => setAccion(null)}
+        onConfirmar={() =>
+          accion &&
+          void cambiar(accion.g, () => reactivarGestor(accion.g.id_usuario), (n) =>
+            n.estado === "invitado" ? `${n.nombre} tiene acceso de nuevo. Nunca eligió su clave: mándale otro enlace.` : `${n.nombre} tiene acceso de nuevo: ya puede ingresar.`,
+          )
+        }
+      >
+        <p>
+          ¿Devolver el acceso a <strong>{accion?.g.nombre}</strong> ({accion?.g.correo})?
+        </p>
+        <p>Podrá ingresar otra vez con su clave y con el rol que tenía ({ETIQUETA_ROL[accion?.g.rol ?? ""]}).</p>
       </DialogoConfirmar>
 
       <DialogoConfirmar
@@ -326,7 +366,7 @@ function NuevaCuenta({ correosUsados, onCreada }: { correosUsados: string[] | nu
           </div>
         </div>
         {general && <Aviso tipo="error">{general}</Aviso>}
-        <Boton variante="primario" type="submit" disabled={enviando}>
+        <Boton variante="primario" type="submit" bloque disabled={enviando}>
           {enviando ? "Enviando la invitación…" : "Crear cuenta y enviar invitación"}
         </Boton>
       </form>
