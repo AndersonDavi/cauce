@@ -1827,6 +1827,8 @@ a.ui-boton--primario {
 }
 .ui-opciones__atajos {
   display: flex;
+  /* En un menú angosto (celular) los atajos pasan a otra línea en vez de cortarse. */
+  flex-wrap: wrap;
   gap: 4px;
   margin-top: 6px;
   padding-top: 6px;
@@ -2061,4 +2063,92 @@ a.ui-boton--primario {
 }
 .ui-personas--error .ui-persona {
   border-color: var(--senal-alerta);
+}
+
+/* Calendario (Calendario): mes en rejilla de 7; hoy con borde, el elegido en tinta y los días con marca con su número. */
+.ui-calendario {
+  display: grid;
+  gap: 6px;
+  user-select: none;
+}
+.ui-calendario__cabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ui-calendario__mes {
+  font-size: var(--texto-s);
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.ui-calendario__mes-boton {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--texto);
+  font-size: 18px;
+  cursor: pointer;
+}
+.ui-calendario__mes-boton:hover:not(:disabled) {
+  background: var(--relleno);
+}
+.ui-calendario__mes-boton:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.ui-calendario__rejilla {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+.ui-calendario__semana {
+  text-align: center;
+  font-size: 11px;
+  color: var(--tenue);
+}
+.ui-calendario__dia {
+  position: relative;
+  height: 34px;
+  border: 1px solid transparent;
+  border-radius: var(--radio-s);
+  background: transparent;
+  color: var(--texto);
+  font-size: var(--texto-s);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.ui-calendario__dia:hover:not(:disabled) {
+  background: var(--relleno);
+}
+.ui-calendario__dia:disabled {
+  color: var(--tenue);
+  opacity: 0.45;
+  cursor: default;
+}
+.ui-calendario__dia--hoy {
+  border-color: var(--borde-fuerte, var(--apagado));
+}
+.ui-calendario__dia--marcado {
+  font-weight: 700;
+}
+.ui-calendario__dia--elegido,
+.ui-calendario__dia--elegido:hover:not(:disabled) {
+  background: var(--tinta);
+  color: var(--sobre-tinta);
+}
+.ui-calendario__marca {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--senal-alerta);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
 }

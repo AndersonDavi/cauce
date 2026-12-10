@@ -623,10 +623,10 @@
     left: var(--margen-mapa);
     right: 48px;
   }
-  /* El botón que abre la lista va a la derecha, donde queda el de plegarla: el dedo no cambia de sitio. */
+  /* El botón que abre la lista va justo después del selector de vista, en la misma fila (suelto a la derecha quedaba
+     pegado al asistente). */
   .mapa__abrir-panel {
     order: 99;
-    margin-left: auto;
   }
   /* Sin cuenta no está el botón del asistente abajo a la derecha: los controles llegan hasta el borde. */
   .app--publico .mapa__controles {
@@ -1346,11 +1346,27 @@
   font-size: var(--texto-s);
   font-weight: 700;
 }
-/* Título de la ruta entre las flechas de día anterior y siguiente. */
+/* Título de la ruta: un botón que abre el calendario de días con visitas. */
 .mapa__ruta-cabeza {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--esp-2);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mapa__ruta-cambiar {
+  flex: none;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--apagado);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .mapa__ruta-cabeza .mapa__ruta-titulo {
   flex: 1;
@@ -1420,12 +1436,49 @@
 }
 
 /* Celular: la ruta del día es un botón redondo en la columna derecha, bajo el zoom y la info; abre la tarjeta en un globo. */
-.mapa__ruta-flotante {
+/* Columna derecha del celular, bajo el zoom y la info: la ruta del día y las capas, cada una con su botón redondo. */
+.mapa__columna {
   position: absolute;
   top: calc(var(--margen-mapa) + 132px);
-  /* Centrado con la columna del zoom de MapLibre (29 px de ancho al margen del mapa). */
+  /* Centrada con la columna del zoom de MapLibre (29 px de ancho al margen del mapa). */
   right: calc(var(--margen-mapa) - 4px);
   z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+.mapa__ruta-flotante {
+  position: relative;
+}
+.mapa__columna .ui-opciones {
+  position: relative;
+}
+.mapa__columna .ui-opciones > .ui-boton {
+  width: 37px;
+  height: 37px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+  box-shadow: var(--sombra-suave);
+}
+/* El menú se abre a la izquierda del botón y no pasa del borde de la pantalla ni del alto disponible. */
+.mapa__columna .ui-opciones__menu {
+  top: 0;
+  left: auto;
+  right: 46px;
+  min-width: 0;
+  width: min(280px, calc(100vw - 72px));
+  max-height: calc(100dvh - 300px);
+  overflow-y: auto;
+  transform-origin: top right;
+}
+.mapa__columna .mapa__texto-control {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 .mapa__ruta-boton {
   position: relative;
@@ -1467,4 +1520,21 @@
 }
 .mapa__ruta-globo .mapa__ruta {
   width: 100%;
+}
+
+/* Celular, en Territorio: Tino se alinea con la fila de controles del mapa (no flota sobre la lista). Con la lista
+   abierta queda encima de ella, en el pie del mapa; plegada, sobre la barra de abajo. Sigue al panel al abrirlo. */
+@media (max-width: 900px) {
+  .app:has(.cuerpo) > .ui-asistente__boton {
+    /* Centro de la fila de controles: 72 px de barra + 10 de margen + 24 (mitad de 48), menos la mitad del botón (27). */
+    bottom: calc(79px + env(safe-area-inset-bottom));
+    transition: bottom var(--medio) var(--curva);
+  }
+  .app:has(.cuerpo:not(.cuerpo--plegado)) > .ui-asistente__boton {
+    bottom: calc(45vh + 79px + env(safe-area-inset-bottom));
+  }
+  /* Los controles dejan libre el sitio de Tino a la derecha. */
+  .mapa__controles {
+    right: 76px;
+  }
 }
