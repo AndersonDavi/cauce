@@ -55,25 +55,64 @@
 }
 .ficha__nivel {
   display: grid;
-  gap: var(--esp-2);
-  justify-items: start;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--esp-4);
   padding: var(--esp-4);
   border-radius: var(--radio-m);
-  border: 1px solid var(--borde);
+  border: 1px solid color-mix(in srgb, var(--color-nivel) 35%, var(--borde));
   border-left: 6px solid var(--color-nivel);
-  background: var(--superficie);
+  background: color-mix(in srgb, var(--color-nivel) 7%, var(--superficie));
+}
+.ficha__nivel-texto {
+  display: grid;
+  gap: var(--esp-2);
+  justify-items: start;
+}
+.ficha__nivel-titulo {
+  color: var(--color-nivel);
+  font-size: var(--texto-xl, 22px);
+  font-weight: 800;
+  line-height: 1.15;
+}
+/* La amenaza, como una ficha aparte con su ícono grande, a la derecha de la tarjeta. */
+.ficha__amenaza {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 96px;
+  padding: var(--esp-3);
+  border-radius: var(--radio-m);
+  background: var(--elevada);
+  border: 1px solid var(--borde);
+  text-align: center;
+}
+.ficha__amenaza-texto {
+  display: grid;
+  line-height: 1.2;
+}
+.ficha__amenaza-texto small {
+  color: var(--apagado);
+  font-size: var(--texto-xs);
+}
+.ficha__amenaza-texto strong {
+  font-size: var(--texto-s);
+}
+@media (max-width: 520px) {
+  .ficha__nivel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ficha__amenaza {
+    grid-auto-flow: column;
+    justify-content: start;
+    justify-items: start;
+    text-align: left;
+  }
 }
 .ficha__frase {
   font-size: var(--texto-l);
   font-weight: 600;
   line-height: 1.3;
-}
-.ficha__amenaza {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--esp-2);
-  color: var(--apagado);
-  font-size: var(--texto-s);
 }
 .ficha__texto {
   color: var(--apagado);
@@ -100,22 +139,73 @@
 .ficha__lista li::marker {
   color: var(--tenue);
 }
+/* Recorrido vertical: un paso debajo del otro, con el dibujo a la izquierda y los pasos a la derecha. */
 .ficha__momentos {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--esp-3);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--esp-4);
 }
 .ficha__momento {
   display: grid;
-  align-content: start;
-  gap: var(--esp-2);
+  grid-template-columns: 170px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--esp-3);
   padding: var(--esp-3);
   border-radius: var(--radio-m);
   background: var(--superficie);
   font-size: var(--texto-s);
 }
 .ficha__momento h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
   font-size: var(--texto-m);
+}
+/* Recorrido: un número por paso y una línea que los une de Antes a Después. */
+.ficha__paso {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--tinta);
+  color: var(--sobre-tinta);
+  font-size: var(--texto-xs);
+  font-weight: 700;
+}
+.ficha__ilus {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.ficha__momento-texto {
+  display: grid;
+  align-content: start;
+  gap: var(--esp-2);
+}
+.ficha__momento {
+  position: relative;
+}
+.ficha__momento:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 85px;
+  height: var(--esp-4);
+  border-left: 2px dashed var(--tenue);
+}
+@media (max-width: 520px) {
+  .ficha__momento {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ficha__ilus {
+    max-width: 200px;
+    justify-self: center;
+  }
+  .ficha__momento:not(:last-child)::after {
+    left: 50%;
+  }
 }
 .ficha__contactos {
   display: grid;
@@ -261,9 +351,6 @@
   .ficha__frase {
     font-size: var(--texto-m);
   }
-  .ficha__momentos {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .ficha-pagina {
     padding: var(--esp-2);
   }
@@ -351,9 +438,17 @@
     gap: 2px;
     font-size: 8.5pt;
   }
+  /* En la hoja impresa los tres pasos van en columnas y sin dibujos, para que quepa en una sola página. */
   .ficha__momentos {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
+  }
+  .ficha__momento {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ficha__momento::after,
+  .ficha__ilus {
+    display: none;
   }
   .ficha__contactos {
     grid-template-columns: repeat(3, minmax(0, 1fr));
