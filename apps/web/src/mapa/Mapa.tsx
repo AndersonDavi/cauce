@@ -505,6 +505,20 @@ function aplicarModo(m: MapaML, p: MapaProps, base: Map<string, string>, animar:
   else m.jumpTo(camara);
 }
 
+/**
+ * Cuántos píxeles del borde derecho del mapa tapa la ficha del inmueble (la que va a la derecha en escritorio). Con eso
+ * el inmueble se centra en la parte que se ve y no detrás de la ficha. Cuando la ficha va a lo ancho (celular), 0.
+ * Usa offsetLeft/offsetWidth y no getBoundingClientRect: la ficha entra con una animación que la escala.
+ */
+function tapadoPorFicha(contenedor: HTMLElement | null): number {
+  const caja = contenedor?.closest<HTMLElement>(".mapa");
+  const ficha = caja?.querySelector<HTMLElement>(".detalle");
+  if (!caja || !ficha || ficha.offsetParent !== caja) return 0;
+  const ancho = caja.clientWidth;
+  if (ficha.offsetWidth > ancho * 0.8) return 0;
+  return ancho - ficha.offsetLeft;
+}
+
 export function Mapa(props: MapaProps) {
   const contenedor = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaML | null>(null);
@@ -703,7 +717,7 @@ export function Mapa(props: MapaProps) {
     if (!m?.getLayer("inmueble-foco")) return;
     m.setFilter("inmueble-foco", ["==", ["get", "id"], props.seleccion ?? ""]);
     const inm = props.inmuebles.find((i) => i.id_inmueble === props.seleccion);
-    if (inm) m.easeTo({ center: [inm.longitud, inm.latitud], zoom: Math.max(m.getZoom(), 16), duration: 800 });
+    if (inm) m.easeTo({ center: [inm.longitud, inm.latitud], zoom: Math.max(m.getZoom(), 16), duration: 800, offset: [-tapadoPorFicha(contenedor.current) / 2, 0] });
   }, [props.seleccion, props.inmuebles]);
 
   // Vista pública o filtro de zona: encuadrar.
