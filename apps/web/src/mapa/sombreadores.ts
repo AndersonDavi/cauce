@@ -60,13 +60,13 @@ void main() {
   float o1 = fbm(vec2(p.x * 0.045 - uT * 0.55, p.y * 0.08));
   float o2 = fbm(vec2(p.x * 0.11 - uT * 0.95, p.y * 0.16 + uT * 0.12));
   float onda = o1 * 0.6 + o2 * 0.4;
-  vec3 color = mix(vec3(0.07, 0.27, 0.66), vec3(0.24, 0.56, 0.94), onda);
+  vec3 color = mix(vec3(0.05, 0.22, 0.60), vec3(0.30, 0.62, 0.97), smoothstep(0.25, 0.75, onda));
   // Lo desbordado va más turbio que el cauce.
   float fuera = smoothstep(uBase, uBase + 25.0, vDist) * crecida;
   color = mix(color, vec3(0.36, 0.44, 0.50), fuera * 0.38);
   // Frentes que se alejan del cauce mientras el agua sube.
   float frente = 0.5 + 0.5 * sin(vDist * 0.22 - uT * 3.2 + o1 * 4.0);
-  color += vec3(0.10, 0.14, 0.16) * smoothstep(0.75, 1.0, frente) * uSube;
+  color += vec3(0.16, 0.20, 0.22) * smoothstep(0.6, 1.0, frente) * (0.35 + 0.65 * uSube);
   // Brillos.
   color += vec3(0.30) * smoothstep(0.70, 0.82, o2);
   // Espuma en la orilla.
