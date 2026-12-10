@@ -110,11 +110,16 @@
   display: flex;
   max-width: 100%;
 }
-/* Lleno: las opciones se reparten el ancho; si no caben, bajan a otra fila (nunca scroll de lado ni texto cortado). El
-   radio de media fila deja una píldora con una fila y un rectángulo redondeado con dos. */
+/* Lleno: las opciones se reparten el ancho; si no caben, la fila se desliza de lado (sin barra visible, nunca texto
+   cortado ni una segunda fila) y la elegida se trae a la vista. */
 .ui-segmentado--lleno {
-  flex-wrap: wrap;
-  border-radius: 18px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.ui-segmentado--lleno::-webkit-scrollbar {
+  display: none;
 }
 .ui-segmentado--lleno .ui-segmentado__opcion {
   flex: 1 0 auto;
@@ -2202,3 +2207,40 @@ a.ui-boton--primario {
   font-weight: 700;
   line-height: 14px;
 }
+
+/* Tirador de ancho: una franja angosta sobre el borde del panel; la línea se ilumina al pasar o al tenerlo con el
+   teclado. Mientras se arrastra, todo el documento muestra el cursor de cambiar ancho y no se selecciona texto. */
+.ui-tirador {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  z-index: 5;
+  cursor: col-resize;
+  touch-action: none;
+}
+.ui-tirador::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: transparent;
+  transition: background var(--rapido);
+}
+.ui-tirador:hover::after,
+.ui-tirador:focus-visible::after,
+.ui-arrastrando-ancho .ui-tirador::after {
+  background: var(--agua, #2f6fde);
+}
+.ui-tirador:focus-visible {
+  outline: none;
+}
+.ui-arrastrando-ancho,
+.ui-arrastrando-ancho * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+

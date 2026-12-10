@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useCallback, type CSSProperties } from "react";
 import {
   Boton,
   BotonRiel,
@@ -28,7 +28,7 @@ import {
   fechaHora,
   numero,
   RielNavegacion,
-  Segmentado, BotonEnlace, IconoRuta, useCelular, Calendario } from "./ui";
+  Segmentado, BotonEnlace, IconoRuta, useCelular, Calendario, TiradorAncho } from "./ui";
 import { useCauce } from "./estado/cauce";
 import { useRuta, type Ruta } from "./estado/ruta";
 import { MODO } from "./api/cliente";
@@ -57,6 +57,10 @@ import { tokenDeInvitacion } from "./api/gestores";
 import "./vistas/app.css";
 
 type Pestana = "prioridad" | "plan" | "datos";
+
+/** Ancho del panel en escritorio: el inicial (al que vuelve con doble clic en el tirador) y el mínimo. */
+const ANCHO_PANEL = 440;
+const ANCHO_PANEL_MIN = 320;
 
 const ROL: Record<string, string> = { planeacion: "Planeación", campo: "Funcionario de campo", admin_datos: "Administrador de datos", superadmin: "Superadministrador" };
 
@@ -160,6 +164,12 @@ function Territorio({ publico }: { publico: boolean }) {
     localStorage.setItem("cauce.panel", a ? "abierto" : "cerrado");
     setAbierto(a);
   };
+  // Ancho del panel en escritorio: se ajusta con el tirador de su borde y se recuerda entre visitas.
+  const [anchoPanel, setAnchoPanel] = useState(() => Number(localStorage.getItem("cauce.anchoPanel")) || ANCHO_PANEL);
+  const cambiarAnchoPanel = (ancho: number) => {
+    localStorage.setItem("cauce.anchoPanel", String(ancho));
+    setAnchoPanel(ancho);
+  };
 
   // Ruta del día: en escritorio, tarjeta en el pie del mapa; en el celular, un botón redondo bajo el de info que la
   // abre en un globo (la tarjeta fija le quitaba medio mapa y empujaba los controles).
@@ -241,7 +251,7 @@ function Territorio({ publico }: { publico: boolean }) {
   ) : null;
 
   return (
-    <main className={abierto ? "cuerpo" : "cuerpo cuerpo--plegado"}>
+    <main className={abierto ? "cuerpo" : "cuerpo cuerpo--plegado"} style={{ "--ancho-panel": `${anchoPanel}px` } as CSSProperties}>
       <section className="panel" aria-label="Panel" aria-hidden={!abierto} inert={!abierto}>
         <div className="panel__pestanas">
           {!publico ? (
@@ -271,6 +281,17 @@ function Territorio({ publico }: { publico: boolean }) {
           <div className="panel__contenido" key={publico ? "publico" : pestana}>
             {publico ? <Publico /> : pestana === "prioridad" ? <Prioridad /> : pestana === "plan" ? <Plan /> : <Datos />}
           </div>
+        )}
+        {abierto && (
+          <TiradorAncho
+            className="panel__tirador"
+            etiqueta="Ancho del panel"
+            valor={anchoPanel}
+            min={ANCHO_PANEL_MIN}
+            max={Math.max(ANCHO_PANEL_MIN, Math.round(innerWidth * 0.6))}
+            inicial={ANCHO_PANEL}
+            onCambio={cambiarAnchoPanel}
+          />
         )}
       </section>
 

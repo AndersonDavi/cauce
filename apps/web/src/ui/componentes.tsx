@@ -91,16 +91,18 @@ export function Segmentado<T extends string>({ opciones, valor, onCambio, lleno,
   const [indicador, setIndicador] = useState<CSSProperties>({ opacity: 0 });
   useLayoutEffect(() => {
     const medir = () => {
-      const activo = contenedor.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
-      // Si no caben en una fila, las opciones bajan a otra (nunca hay scroll de lado): el indicador sigue a la elegida.
-      if (activo)
-        setIndicador({ width: activo.offsetWidth, height: activo.offsetHeight, transform: `translate(${activo.offsetLeft - 3}px, ${activo.offsetTop - 3}px)`, left: 3, top: 3, opacity: 1 });
+      const c = contenedor.current;
+      const activo = c?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+      if (!c || !activo) return;
+      setIndicador({ width: activo.offsetWidth, height: activo.offsetHeight, transform: `translate(${activo.offsetLeft - 3}px, ${activo.offsetTop - 3}px)`, left: 3, top: 3, opacity: 1 });
+      // Lleno y sin espacio, la fila se desliza de lado: la elegida queda a la vista, centrada si se puede.
+      if (lleno && c.scrollWidth > c.clientWidth) c.scrollTo({ left: activo.offsetLeft - (c.clientWidth - activo.offsetWidth) / 2, behavior: "smooth" });
     };
     medir();
     const ro = new ResizeObserver(medir);
     if (contenedor.current) ro.observe(contenedor.current);
     return () => ro.disconnect();
-  }, [valor, opciones.length]);
+  }, [valor, opciones.length, lleno]);
   return (
     <div ref={contenedor} role="group" aria-label={etiqueta} className={clases("ui-segmentado", lleno && "ui-segmentado--lleno")}>
       <span className="ui-segmentado__indicador" style={indicador} aria-hidden />
@@ -110,6 +112,58 @@ export function Segmentado<T extends string>({ opciones, valor, onCambio, lleno,
         </button>
       ))}
     </div>
+  );
+}
+
+// ---------- Tirador de ancho ----------
+
+/**
+ * Franja para ajustar el ancho de un panel que crece hacia la derecha: se arrastra con el mouse o el dedo, o se mueve con
+ * las flechas (Shift para pasos largos, Inicio y Fin para los extremos); doble clic vuelve al ancho inicial. Quien lo
+ * usa lo ubica sobre el borde (className) y guarda el valor.
+ */
+export function TiradorAncho({ valor, min, max, inicial, onCambio, etiqueta, className }: { valor: number; min: number; max: number; inicial: number; onCambio: (ancho: number) => void; etiqueta: string; className?: string }) {
+  const arrastre = useRef<{ x: number; ancho: number } | null>(null);
+  const limitar = (n: number) => Math.round(Math.min(max, Math.max(min, n)));
+  const terminar = () => {
+    arrastre.current = null;
+    document.documentElement.classList.remove("ui-arrastrando-ancho");
+  };
+  useEffect(() => terminar, []);
+  const teclas = (e: KeyboardEvent<HTMLDivElement>) => {
+    const paso = e.shiftKey ? 80 : 20;
+    const destino = { ArrowLeft: valor - paso, ArrowRight: valor + paso, Home: min, End: max }[e.key];
+    if (destino === undefined) return;
+    e.preventDefault();
+    onCambio(limitar(destino));
+  };
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={etiqueta}
+      aria-valuenow={Math.round(valor)}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      tabIndex={0}
+      title="Arrastra para cambiar el ancho · doble clic: ancho inicial"
+      className={clases("ui-tirador", className)}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        arrastre.current = { x: e.clientX, ancho: valor };
+        document.documentElement.classList.add("ui-arrastrando-ancho");
+      }}
+      onPointerMove={(e) => {
+        const a = arrastre.current;
+        if (a) onCambio(limitar(a.ancho + e.clientX - a.x));
+      }}
+      onPointerUp={terminar}
+      onPointerCancel={terminar}
+      onKeyDown={teclas}
+      onDoubleClick={() => onCambio(limitar(inicial))}
+    />
   );
 }
 
