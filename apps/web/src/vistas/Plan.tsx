@@ -3,9 +3,31 @@
 import { useEffect, useMemo, useState } from "react";
 import { ETIQUETA_MEDIDA } from "@cauce/motor";
 import type { PlanZona } from "@cauce/contrato";
-import { Boton, Chip, COLOR_MEDIDA, COLOR_NIVEL, Deslizador, millones, numero, NumeroAnimado, porcentaje, Segmentado } from "../ui";
-import { FILTROS_VACIOS, useCauce, type VistaMapa } from "../estado/cauce";
+import { Boton, Chip, COLOR_MEDIDA, COLOR_NIVEL, Deslizador, millones, numero, NumeroAnimado, porcentaje, Segmentado, unDecimal } from "../ui";
+import { useCauce, type VistaMapa } from "../estado/cauce";
 import { planHtml } from "../api/planDocumento";
+
+/** Por qué una intervención va en su puesto: los puntos que suma y cuánto rinden por peso (el criterio del orden). */
+function PorQueElPuesto({ z }: { z: PlanZona }) {
+  const bajan = z.criticos_antes - z.criticos_despues;
+  if (z.puntos === undefined) return null; // plan guardado antes de que el plan trajera los puntos
+  if (!z.puntos) {
+    return <p className="plan__regla">Puesto {z.orden}: alivia el riesgo sin bajar críticos, así que va después de las que sí los bajan, en orden de cuánto baja el puntaje por peso.</p>;
+  }
+  const vulnerables = z.vulnerables_bajan ?? 0;
+  const puntos = (n: number) => (Number.isInteger(n) ? numero(n) : unDecimal(n));
+  return (
+    <p className="plan__regla">
+      Puesto {z.orden} por rendimiento:{" "}
+      {bajan === 1 ? "1 crítico baja de nivel (1 punto)" : `${numero(bajan)} críticos bajan de nivel (1 punto cada uno)`}
+      {vulnerables > 0
+        ? ` y ${bajan === 1 ? "en él" : "en ellos"} ${vulnerables === 1 ? "vive 1 persona vulnerable (0,5)" : `viven ${numero(vulnerables)} personas vulnerables (0,5 cada una)`}`
+        : ""}
+      : {puntos(z.puntos)} punto{z.puntos === 1 ? "" : "s"} con{" "}
+      {millones(z.costo_cop)}, o <strong>{unDecimal(z.puntos_por_mil_millones ?? 0)} puntos por cada $1.000 M</strong>.
+    </p>
+  );
+}
 
 /** Mitigar o reubicar: la medida elegida frente a la otra opción, con costo y críticos que bajan (bonus del reto). */
 function Comparacion({ z }: { z: PlanZona }) {
@@ -44,8 +66,10 @@ export function Plan() {
   // La intervención abierta se ve en el mapa: sus inmuebles, de cerca. Se compara por la lista de ids para no volver a
   // encuadrar cada vez que el plan se recalcula (mover el presupuesto no cambia qué inmuebles tiene la intervención).
   const { setIntervencion } = c;
-  const idsAbierta = c.simulacion?.plan.zonas.find((z) => z.orden === abierto)?.inmuebles.join(",") ?? "";
-  useEffect(() => setIntervencion(idsAbierta ? new Set(idsAbierta.split(",")) : null), [idsAbierta, setIntervencion]);
+  const elegida = c.simulacion?.plan.zonas.find((z) => z.orden === abierto);
+  const zonaAbierta = elegida?.id_zona ?? "";
+  const idsAbierta = elegida?.inmuebles.join(",") ?? "";
+  useEffect(() => setIntervencion(idsAbierta ? { id_zona: zonaAbierta, inmuebles: new Set(idsAbierta.split(",")) } : null), [zonaAbierta, idsAbierta, setIntervencion]);
   // Al salir de la pestaña Plan el mapa vuelve a mostrar todo.
   useEffect(() => () => setIntervencion(null), [setIntervencion]);
 
@@ -91,9 +115,12 @@ export function Plan() {
           <span className="plan__grupo-cifras">
             <strong>{millones(z.costo_cop)}</strong>
             {bajan > 0 ? (
-              <span style={{ color: COLOR_NIVEL.critico }}>
-                −{numero(bajan)} crítico{bajan === 1 ? "" : "s"}
-              </span>
+              <>
+                <span style={{ color: COLOR_NIVEL.critico }}>
+                  −{numero(bajan)} crítico{bajan === 1 ? "" : "s"}
+                </span>
+                <span className="plan__tenue">{millones(z.costo_cop / bajan)} c/u</span>
+              </>
             ) : (
               <span className="plan__tenue">alivia riesgo</span>
             )}
@@ -102,16 +129,9 @@ export function Plan() {
         {abiertoAqui && (
           <div className="plan__grupo-abierto ui-aparecer">
             <p>{z.justificacion}</p>
+            <PorQueElPuesto z={z} />
             <p className="plan__regla">{z.regla}</p>
             {z.alternativa && <Comparacion z={z} />}
-            <Boton
-              tamano="s"
-              onClick={() => {
-                c.setFiltros({ ...FILTROS_VACIOS, id_zona: z.id_zona });
-              }}
-            >
-              Ver la zona en el mapa
-            </Boton>
           </div>
         )}
       </li>
@@ -176,6 +196,9 @@ export function Plan() {
 
       <section className="plan__zonas">
         <span className="plan__pregunta">¿Qué zonas atiendo primero, con qué medida y por qué?</span>
+        <p className="plan__ayuda">
+          En orden de rendimiento: primero lo que baja más inmuebles críticos por cada peso, y cuentan más los inmuebles donde viven menores de 5 años, adultos mayores o personas con discapacidad. Después, lo que solo alivia el riesgo. El presupuesto se llena en ese orden y salta lo que no cabe.
+        </p>
         <h3 className="plan__bloque">Se atienden con {millones(c.presupuesto)}</h3>
         <ol className="plan__lista">{dentro.map(grupo)}</ol>
         {dentro.length === 0 && <p className="plan__ayuda">Con este presupuesto no alcanza para ninguna zona.</p>}

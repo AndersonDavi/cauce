@@ -115,7 +115,12 @@ function Territorio({ publico }: { publico: boolean }) {
   };
   const conPlan = !publico && c.vistaMapa === "despues";
   const { localidad, barrio, id_zona } = c.filtros;
-  const seleccionZona = useMemo(() => ({ localidad, barrio, id_zona }), [localidad, barrio, id_zona]);
+  // Con una intervención del plan abierta, el contorno marca su zona: los puntos se leen dentro de ella.
+  const zonaIntervencion = publico ? "" : (c.intervencion?.id_zona ?? "");
+  const seleccionZona = useMemo(
+    () => (zonaIntervencion ? { localidad: "", barrio: "", id_zona: zonaIntervencion } : { localidad, barrio, id_zona }),
+    [localidad, barrio, id_zona, zonaIntervencion],
+  );
   // Consulta pública: cada zona en el color de su riesgo agregado (en vez del mapa de calor por inmueble).
   const resumenPublico = useResumenPublico();
   const riesgoZona = useMemo(() => Object.fromEntries(resumenPublico.map((z) => [z.id_zona, COLOR_NIVEL[tramoZona(z).nivel]])), [resumenPublico]);
@@ -173,8 +178,8 @@ function Territorio({ publico }: { publico: boolean }) {
             inmuebles={c.datos?.inmuebles ?? []}
             resultadoPorId={conPlan ? c.despuesPorId : c.resultadoPorId}
             // Con una intervención del plan abierta, solo sus inmuebles se ven con fuerza; el resto queda tenue.
-            visibles={!publico && c.intervencion ? c.intervencion : c.visibles}
-            enfoque={publico ? null : c.intervencion}
+            visibles={!publico && c.intervencion ? c.intervencion.inmuebles : c.visibles}
+            enfoque={publico ? null : (c.intervencion?.inmuebles ?? null)}
             zonasVisibles={publico ? null : c.zonasVisibles}
             seleccion={c.seleccion}
             onSeleccion={c.seleccionar}
