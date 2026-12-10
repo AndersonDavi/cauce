@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type AnchorHTMLAtt
 import { createPortal } from "react-dom";
 import type { NivelRiesgo } from "@cauce/contrato";
 import { COLOR_NIVEL, ETIQUETA_NIVEL } from "./colores";
-import { numero, pesosEnPalabras } from "./formato";
+import { pesosEnPalabras } from "./formato";
 
 const clases = (...c: (string | false | undefined | null)[]) => c.filter(Boolean).join(" ");
 
@@ -603,32 +603,51 @@ export function Deslizador({ etiqueta, valor, min, max, paso, onCambio, formato 
 
 // ---------- Campo de dinero ----------
 
+/** «20000000» → «20.000.000», también con ceros a la izquierda («0000000» → «0.000.000»). */
+const conPuntos = (digitos: string) => digitos.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
 /**
  * Una cifra en pesos para escribir a mano: pone los puntos de miles mientras se escribe y debajo dice la cifra en
  * palabras («cien mil pesos», «12 mil 500 millones de pesos») para confirmar los ceros. Avisa el cambio al dejar de
  * escribir un momento, con Enter o al salir del campo.
  */
 export function CampoDinero({ etiqueta, valor, onCambio, espera = 500 }: { etiqueta: string; valor: number; onCambio: (v: number) => void; espera?: number }) {
-  const [texto, setTexto] = useState(() => (valor ? numero(valor) : ""));
+  const [texto, setTexto] = useState(() => (valor ? conPuntos(String(valor)) : ""));
+  const campo = useRef<HTMLInputElement>(null);
   const editando = useRef(false);
   const temporizador = useRef<number | undefined>(undefined);
+  /** Cuántos dígitos quedan a la izquierda del cursor: al volver a poner los puntos, el cursor no salta al final. */
+  const cursor = useRef<number | null>(null);
   const cifra = Number(texto.replace(/\D/g, "")) || 0;
 
   // Si el valor cambia desde fuera (el deslizador), el campo lo muestra; mientras se escribe, no se pisa.
   useEffect(() => {
-    if (!editando.current) setTexto(valor ? numero(valor) : "");
+    if (!editando.current) setTexto(valor ? conPuntos(String(valor)) : "");
   }, [valor]);
   useEffect(() => () => window.clearTimeout(temporizador.current), []);
+  useLayoutEffect(() => {
+    const el = campo.current;
+    if (cursor.current === null || !el) return;
+    let pos = 0;
+    for (let vistos = 0; pos < texto.length && vistos < cursor.current; pos++) if (/\d/.test(texto.charAt(pos))) vistos++;
+    el.setSelectionRange(pos, pos);
+    cursor.current = null;
+  }, [texto]);
 
   const enviar = (n: number) => {
     window.clearTimeout(temporizador.current);
     if (n !== valor) onCambio(n);
   };
-  const cambiar = (bruto: string) => {
-    const digitos = bruto.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 15);
-    const n = Number(digitos) || 0;
-    setTexto(digitos ? numero(n) : "");
+  const cambiar = (el: HTMLInputElement) => {
+    cursor.current = el.value.slice(0, el.selectionStart ?? el.value.length).replace(/\D/g, "").length;
+    // Los ceros de la izquierda se dejan mientras se edita: al borrar el 2 de 20.000.000 queda 0.000.000 y basta con
+    // escribir otro dígito, sin volver a teclear los ceros. Se limpian al salir del campo.
+    const digitos = el.value.replace(/\D/g, "").slice(0, 15);
+    setTexto(conPuntos(digitos));
     window.clearTimeout(temporizador.current);
+    // Con un cero adelante falta el dígito que se está cambiando: no se recalcula el plan con esa cifra a medias.
+    if (/^0\d/.test(digitos)) return;
+    const n = Number(digitos) || 0;
     temporizador.current = window.setTimeout(() => onCambio(n), espera);
   };
 
@@ -644,17 +663,24 @@ export function CampoDinero({ etiqueta, valor, onCambio, espera = 500 }: { etiqu
           inputMode="numeric"
           autoComplete="off"
           aria-label={etiqueta}
+          ref={campo}
           value={texto}
           placeholder="0"
           onFocus={() => (editando.current = true)}
-          onChange={(e) => cambiar(e.target.value)}
+          onChange={(e) => cambiar(e.currentTarget)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") enviar(cifra);
+            if (e.key === "Enter") return enviar(cifra);
+            // Borrar junto a un punto borra el dígito de al lado (el punto solo se vuelve a poner).
+            const el = e.currentTarget;
+            const pos = el.selectionStart;
+            if (pos === null || pos !== el.selectionEnd) return;
+            if (e.key === "Backspace" && texto[pos - 1] === ".") el.setSelectionRange(pos - 1, pos - 1);
+            if (e.key === "Delete" && texto[pos] === ".") el.setSelectionRange(pos + 1, pos + 1);
           }}
           onBlur={() => {
             editando.current = false;
             enviar(cifra);
-            setTexto(cifra ? numero(cifra) : "");
+            setTexto(cifra ? conPuntos(String(cifra)) : "");
           }}
         />
       </span>
