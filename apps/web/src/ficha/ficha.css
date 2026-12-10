@@ -358,6 +358,33 @@
   box-shadow: none;
 }
 
+/* Vista previa de impresión: la hoja sola sobre un fondo gris, como una página. */
+.ficha-previa {
+  display: grid;
+  gap: var(--esp-3);
+}
+.ficha-previa__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+.ficha-previa__nota {
+  margin-right: auto;
+  font-size: var(--texto-s);
+  color: var(--apagado);
+}
+.ficha-previa__papel {
+  padding: var(--esp-4);
+  border-radius: var(--radio-m);
+  background: #d4d4d8;
+}
+.ficha-previa__papel .ficha {
+  max-width: 816px;
+  margin: 0 auto;
+  box-shadow: 0 8px 28px -10px rgba(9, 9, 11, 0.45);
+}
+
 @media (max-width: 640px) {
   .ficha {
     padding: var(--esp-4);
@@ -379,6 +406,9 @@
   }
   .ficha-modal__acciones {
     position: static;
+  }
+  .ficha-previa__papel {
+    padding: var(--esp-2);
   }
 }
 
@@ -489,6 +519,10 @@
   }
   .ficha-modal {
     display: block;
+  }
+  .ficha-previa__papel {
+    padding: 0;
+    background: none;
   }
   .ficha-modal__vista .ficha {
     box-shadow: none;

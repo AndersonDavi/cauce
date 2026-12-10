@@ -6,6 +6,7 @@ import { Chip, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, numero } from "../ui
 import { useCauce } from "../estado/cauce";
 import { resumenPublico, tramoZona } from "../api/publico";
 import { inmueblesVigentesMock, MODO } from "../api/cliente";
+import { CONTACTOS, MENSAJE_SIN_PUNTO_ENCUENTRO, QUE_HACER, SI_PASA } from "../ficha/contenido";
 
 /** Resumen por zona de la consulta pública: con la API llega agregado (GET /publico/zonas); con los datos de ejemplo se
  * arma aquí con la misma forma (con los inmuebles completos del mock, porque cuenta personas). Lo usan la lista y el
@@ -63,6 +64,38 @@ export function Publico() {
                 {numero(total)} inmuebles · {numero(z.personas_expuestas)} personas expuestas · {numero(niveles.critico)} en riesgo crítico
               </span>
               </button>
+              {/* Al elegir la zona: qué hacer si se vive en ella. Consejos generales por amenaza, nada de una vivienda. */}
+              {elegida && (
+                <section className="publico__hacer ui-aparecer" aria-label={`Qué hacer si vives en ${z.nombre_zona}`}>
+                  <h3>Qué hacer si vives aquí</h3>
+                  {z.barrios.length > 0 && <p className="publico__sub">Barrios: {z.barrios.join(", ")}</p>}
+                  <p className={z.alerta_activa ? "publico__urgente publico__urgente--alerta" : "publico__urgente"}>
+                    {z.alerta_activa && <strong>Hay alerta por lluvia en esta zona. </strong>}
+                    <strong>{SI_PASA[z.tipo_amenaza].titulo}:</strong> {SI_PASA[z.tipo_amenaza].accion}
+                  </p>
+                  <h4>Desde ya</h4>
+                  <ul>
+                    {QUE_HACER[z.tipo_amenaza].antes.map((t) => (
+                      <li key={t}>{t}</li>
+                    ))}
+                  </ul>
+                  <h4>Durante la emergencia</h4>
+                  <ul>
+                    {QUE_HACER[z.tipo_amenaza].durante.map((t) => (
+                      <li key={t}>{t}</li>
+                    ))}
+                  </ul>
+                  <p className="publico__sub">{MENSAJE_SIN_PUNTO_ENCUENTRO}</p>
+                  <div className="publico__llamar">
+                    {CONTACTOS.map((c) => (
+                      <a key={c.telefono} className="ui-boton ui-boton--secundario ui-boton--s" href={`tel:${c.telefono}`}>
+                        {c.nombre}: {c.telefono}
+                      </a>
+                    ))}
+                  </div>
+                  <p className="publico__sub">El riesgo de cada vivienda no se publica: cada familia lo recibe en su ficha, en la visita técnica.</p>
+                </section>
+              )}
             </li>
           );
         })}

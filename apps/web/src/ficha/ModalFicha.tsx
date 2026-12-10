@@ -30,6 +30,8 @@ export function ModalFicha({ id_inmueble, onCerrar }: { id_inmueble: string; onC
   const [ficha, setFicha] = useState<FichaFamilia | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copiado, setCopiado] = useState<"si" | "no" | null>(null);
+  // «Imprimir» muestra primero la hoja sola, como saldrá en el papel (algunos diálogos de impresión no traen vista previa).
+  const [previa, setPrevia] = useState(false);
 
   useEffect(() => {
     if (!listo) return;
@@ -59,7 +61,21 @@ export function ModalFicha({ id_inmueble, onCerrar }: { id_inmueble: string; onC
   const enlace = ficha ? enlaceFicha(ficha.codigo) : null;
 
   return (
-    <Dialogo abierto onCerrar={onCerrar} titulo="Ficha para la familia" imprimible>
+    <Dialogo abierto onCerrar={onCerrar} titulo={previa ? "Vista previa de impresión" : "Ficha para la familia"} imprimible>
+      {previa && ficha ? (
+        <div className="ficha-previa">
+          <div className="ficha-previa__acciones ui-no-imprimir">
+            <span className="ficha-previa__nota">Así sale en el papel (tamaño carta).</span>
+            <Boton onClick={() => setPrevia(false)}>Volver</Boton>
+            <Boton variante="primario" onClick={() => window.print()}>
+              Imprimir ahora
+            </Boton>
+          </div>
+          <div className="ficha-previa__papel">
+            <FichaHoja ficha={ficha} enlace={enlace ?? undefined} vistaPrevia />
+          </div>
+        </div>
+      ) : (
       <div className="ficha-modal">
         <aside className="ficha-modal__acciones ui-no-imprimir" aria-label="Compartir la ficha">
           {enlace ? (
@@ -78,7 +94,7 @@ export function ModalFicha({ id_inmueble, onCerrar }: { id_inmueble: string; onC
                 <BotonEnlace bloque href={enlace} target="_blank" rel="noopener noreferrer">
                   Abrir
                 </BotonEnlace>
-                <Boton bloque onClick={() => window.print()}>
+                <Boton bloque onClick={() => setPrevia(true)}>
                   Imprimir
                 </Boton>
               </div>
@@ -99,6 +115,7 @@ export function ModalFicha({ id_inmueble, onCerrar }: { id_inmueble: string; onC
 
         <div className="ficha-modal__vista">{ficha ? <FichaHoja ficha={ficha} enlace={enlace ?? undefined} vistaPrevia /> : error ? null : <FichaEsqueleto />}</div>
       </div>
+      )}
     </Dialogo>
   );
 }
