@@ -79,11 +79,16 @@ export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
   calma?: string;
 }) {
   const lienzo = useRef<HTMLCanvasElement>(null);
+  // Las ondas van en una capa aparte que se limpia en cada cuadro: anillos nítidos que crecen fluidos, sin el rastro
+  // de las partículas (en el mismo lienzo había que dibujarlas a saltos para que el rastro no formara un disco).
+  const capa = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = lienzo.current;
     const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
+    const lienzoOndas = capa.current;
+    const ctxOndas = lienzoOndas?.getContext("2d");
+    if (!canvas || !ctx || !lienzoOndas || !ctxOndas) return;
     const dpr = Math.min(2, devicePixelRatio || 1);
     const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let ancho = 0;
@@ -153,6 +158,8 @@ export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
       alto = Math.max(1, Math.floor(r.height * dpr));
       canvas.width = ancho;
       canvas.height = alto;
+      lienzoOndas.width = ancho;
+      lienzoOndas.height = alto;
       ctx.fillStyle = "#09090b";
       ctx.fillRect(0, 0, ancho, alto);
       ctx.lineCap = "round";
@@ -268,7 +275,8 @@ export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
         if (p.vida <= 0 || nx < 0 || ny < 0 || nx > ancho || ny > alto) Object.assign(p, nueva());
       }
 
-      // Anillos de las ondas: uno cada 7 cuadros, así el rastro deja ondas concéntricas separadas y no un disco.
+      // Anillos de las ondas, en su capa: cada onda deja tres anillos que se siguen, como una gota en el agua.
+      ctxOndas.clearRect(0, 0, ancho, alto);
       for (let i = ondas.length - 1; i >= 0; i--) {
         const o = ondas[i]!;
         o.r += o.velocidad;
@@ -276,13 +284,17 @@ export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
           ondas.splice(i, 1);
           continue;
         }
-        if (Math.round(o.r / o.velocidad) % 7 !== 1) continue;
-        const alfa = 0.5 * (1 - o.r / o.max) ** 1.5;
-        ctx.strokeStyle = `${o.color}${alfa.toFixed(3)})`;
-        ctx.lineWidth = 0.9 * dpr;
-        ctx.beginPath();
-        ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
-        ctx.stroke();
+        const vida = 1 - o.r / o.max;
+        for (let k = 0; k < 3; k++) {
+          const r = o.r - k * 26 * dpr;
+          if (r <= 0) continue;
+          const alfa = 0.55 * vida ** 1.5 * (1 - k * 0.3);
+          ctxOndas.strokeStyle = `${o.color}${alfa.toFixed(3)})`;
+          ctxOndas.lineWidth = (1.4 - k * 0.3) * dpr;
+          ctxOndas.beginPath();
+          ctxOndas.arc(o.x, o.y, r, 0, Math.PI * 2);
+          ctxOndas.stroke();
+        }
       }
     };
 
@@ -304,7 +316,7 @@ export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
     const tocar = (e: PointerEvent) => {
       if ((e.target as HTMLElement | null)?.closest("form, button, input, select, a, label")) return;
       const p = aLienzo(e);
-      if (p.dentro) lanzarOnda(p.x, p.y, "rgba(91,141,239,", 3.4, 320);
+      if (p.dentro) lanzarOnda(p.x, p.y, "rgba(250,250,250,", 3.4, 320);
     };
 
     medir();
@@ -361,5 +373,10 @@ export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
     };
   }, [densidad, interactivo, calma]);
 
-  return <canvas ref={lienzo} className={className} aria-hidden style={{ display: "block", width: "100%", height: "100%" }} />;
+  return (
+    <div className={className} aria-hidden style={{ position: "relative", display: "block", width: "100%", height: "100%" }}>
+      <canvas ref={lienzo} style={{ display: "block", width: "100%", height: "100%" }} />
+      <canvas ref={capa} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }} />
+    </div>
+  );
 }
