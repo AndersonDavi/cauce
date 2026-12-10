@@ -34,7 +34,8 @@ import { MODO } from "./api/cliente";
 import { GUIAS } from "./guias";
 import { mostrarGuia, repetirGuia } from "./ui";
 import { ALTURAS, CAPAS_POR_DEFECTO, Mapa, TODAS_LAS_CAPAS, type CapasMapa, type ModoMapa } from "./mapa/Mapa";
-import { enlaceRuta, MAXIMO_PARADAS, useAgendaMapa } from "./mapa/agenda";
+import { enlaceRuta, MAXIMO_PARADAS, tituloRuta, useAgendaMapa } from "./mapa/agenda";
+import { hoyLocal } from "./api/visitas";
 import { Prioridad } from "./vistas/Prioridad";
 import { Detalle } from "./vistas/Detalle";
 import { Perfil } from "./vistas/Perfil";
@@ -124,7 +125,10 @@ function Territorio({ publico }: { publico: boolean }) {
   const rol = c.sesion?.rol;
   const conAgenda = !publico && (rol === "campo" || rol === "planeacion" || rol === "superadmin");
   const puesto = useCallback((id: string) => c.resultadoPorId.get(id)?.posicion ?? Infinity, [c.resultadoPorId]);
-  const agendaMapa = useAgendaMapa(conAgenda, rol === "campo" ? (c.perfil?.nombre ?? c.sesion?.usuario ?? null) : null, c.inmueblePorId, puesto);
+  // Día de la ruta que se ve en el mapa; sin elegir, el primero con visitas (hoy, o el próximo si hoy no hay).
+  const [diaRuta, setDiaRuta] = useState<string | null>(null);
+  const agendaMapa = useAgendaMapa(conAgenda, rol === "campo" ? (c.perfil?.nombre ?? c.sesion?.usuario ?? null) : null, c.inmueblePorId, puesto, diaRuta);
+  const posDia = agendaMapa.dia ? agendaMapa.dias.indexOf(agendaMapa.dia) : -1;
   // «Solo mi agenda»: el mapa se acerca a las visitas agendadas y atenúa los demás inmuebles (como una intervención del
   // plan abierta). Sin visitas agendadas no hay nada que mostrar y vuelve a todo.
   const [soloAgenda, setSoloAgenda] = useState(false);
@@ -216,7 +220,7 @@ function Territorio({ publico }: { publico: boolean }) {
         <div className="mapa__controles">
           {!abierto && (
             <Boton variante="secundario" tamano="s" className="mapa__abrir-panel" onClick={() => plegar(true)}>
-              {publico ? <IconoPanel /> : <IconoFiltro />} {publico ? "Zonas" : "Filtros y lista"}
+              {publico ? <IconoPanel /> : <IconoFiltro />} <span className="mapa__texto-control">{publico ? "Zonas" : "Filtros y lista"}</span>
             </Boton>
           )}
           <Segmentado<ModoMapa>
@@ -230,7 +234,7 @@ function Territorio({ publico }: { publico: boolean }) {
             ]}
           />
           <MenuOpciones
-            etiqueta="Capas"
+            etiqueta={<span className="mapa__texto-control">Capas</span>}
             icono={<IconoRelieve />}
             titulo="Qué se ve en el mapa"
             opciones={[
@@ -240,7 +244,7 @@ function Territorio({ publico }: { publico: boolean }) {
               { id: "zonas", etiqueta: "Zonas de amenaza", activa: capas.zonas },
               { id: "cauces", etiqueta: "Cauces", activa: capas.cauces },
               { id: "nombres", etiqueta: "Nombres de las zonas", activa: capas.nombres },
-              ...(conAgenda ? [{ id: "agenda", etiqueta: "Visitas agendadas y ruta de hoy", activa: capas.agenda }] : []),
+              ...(conAgenda ? [{ id: "agenda", etiqueta: "Visitas agendadas y ruta del día", activa: capas.agenda }] : []),
             ]}
             onCambio={(id, activa) => setCapas({ ...capas, [id]: activa })}
             atajos={[
@@ -277,11 +281,26 @@ function Territorio({ publico }: { publico: boolean }) {
         {/* Pie izquierdo del mapa: la ruta de hoy arriba y las leyendas abajo, en el espacio libre junto a los controles. */}
         <div className="mapa__pie">
           {conAgenda && capas.agenda && agendaMapa.ruta.length > 0 && (
-            <div className="mapa__ruta" role="region" aria-label="Ruta de hoy">
-              <span className="mapa__ruta-titulo">
-                Ruta de hoy · {agendaMapa.ruta.length} visita{agendaMapa.ruta.length === 1 ? "" : "s"}
-                {agendaMapa.ruta.some((p) => p.atrasada) && <span className="mapa__ruta-nota"> · incluye atrasadas</span>}
-              </span>
+            <div className="mapa__ruta" role="region" aria-label="Ruta del día">
+              <div className="mapa__ruta-cabeza">
+                {agendaMapa.dias.length > 1 && (
+                  <Boton tamano="s" variante="fantasma" className="mapa__ruta-flecha" aria-label="Día anterior con visitas" disabled={posDia <= 0} onClick={() => setDiaRuta(agendaMapa.dias[posDia - 1]!)}>
+                    ‹
+                  </Boton>
+                )}
+                <span className="mapa__ruta-titulo">
+                  {tituloRuta(agendaMapa.dia!)} · {agendaMapa.ruta.length} visita{agendaMapa.ruta.length === 1 ? "" : "s"}
+                  {agendaMapa.ruta.some((p) => p.atrasada) && <span className="mapa__ruta-nota"> · incluye atrasadas</span>}
+                </span>
+                {agendaMapa.dias.length > 1 && (
+                  <Boton tamano="s" variante="fantasma" className="mapa__ruta-flecha" aria-label="Día siguiente con visitas" disabled={posDia >= agendaMapa.dias.length - 1} onClick={() => setDiaRuta(agendaMapa.dias[posDia + 1]!)}>
+                    ›
+                  </Boton>
+                )}
+              </div>
+              {agendaMapa.dia !== hoyLocal() && !agendaMapa.dias.includes(hoyLocal()) && posDia === 0 && (
+                <span className="mapa__ruta-nota">{rol === "campo" ? "Hoy no tienes visitas agendadas: esta es la próxima." : "Hoy no hay visitas agendadas: esta es la próxima."}</span>
+              )}
               <span className="mapa__ruta-nota mapa__ruta-explica">
                 {rol === "campo" ? "En orden: la más urgente primero y luego la más cercana." : "De todos los funcionarios, en orden: la más urgente y luego la más cercana."}
                 {agendaMapa.ruta.length > MAXIMO_PARADAS ? ` Google Maps abre las primeras ${MAXIMO_PARADAS}.` : ""}
@@ -307,7 +326,7 @@ function Territorio({ publico }: { publico: boolean }) {
             <Leyenda
               titulo="Agenda"
               filas={[
-                { color: "var(--tinta)", etiqueta: "Visita de hoy (en orden)" },
+                { color: "var(--tinta)", etiqueta: "Visitas de la ruta (en orden)" },
                 ...(agendaMapa.otros.length ? [{ color: "#a1a1aa", etiqueta: "Agendada otro día" }] : []),
                 ...(agendaMapa.todos.some((p) => p.atrasada) ? [{ color: "#e5484d", etiqueta: "Atrasada" }] : []),
               ]}
