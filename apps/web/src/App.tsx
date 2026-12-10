@@ -458,7 +458,11 @@ export function App() {
       .filter((v) => c.vigentes[v.conjunto] === v.carga.id_carga)
       .map((v) => v.carga)
       .sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha))[0] ?? c.datos?.carga;
-  const vista: Ruta = soloPublico && ruta !== "sistema" && ruta !== "perfil" ? "publico" : ruta;
+  // El funcionario de campo no sube cargas ni aprueba avisos (lo dice el contrato): esas pantallas no van en su menú y,
+  // si llega por la dirección, va a Territorio.
+  const esCampo = c.sesion.rol === "campo";
+  const sinPermiso = esCampo && (ruta === "cargas" || ruta === "avisos");
+  const vista: Ruta = soloPublico && ruta !== "sistema" && ruta !== "perfil" ? "publico" : sinPermiso ? "territorio" : ruta;
 
   return (
     // Sin cuenta solo hay una vista: sin riel (el mapa gana el ancho); logo, tema e Ingresar van en la barra de arriba.
@@ -477,8 +481,8 @@ export function App() {
           // El funcionario de campo trabaja en Visitas: va de segunda, a la vista en la barra del celular.
           ...(c.sesion.rol === "campo" ? [{ id: "visitas", etiqueta: "Visitas", icono: <IconoVisitas /> }] : []),
           { id: "publico", etiqueta: "Consulta pública", corta: "Consulta", icono: <IconoPublico /> },
-          ...(soloPublico ? [] : [{ id: "cargas", etiqueta: "Cargar datos", corta: "Cargar", icono: <IconoCargar /> }]),
-          ...(soloPublico ? [] : [{ id: "avisos", etiqueta: "Avisos", icono: <IconoAvisos /> }]),
+          ...(soloPublico || esCampo ? [] : [{ id: "cargas", etiqueta: "Cargar datos", corta: "Cargar", icono: <IconoCargar /> }]),
+          ...(soloPublico || esCampo ? [] : [{ id: "avisos", etiqueta: "Avisos", icono: <IconoAvisos /> }]),
           // Visitas de campo: las registra el funcionario de campo y las consulta planeación (como en la API).
           ...(conVisitas && c.sesion.rol !== "campo" ? [{ id: "visitas", etiqueta: "Visitas", icono: <IconoVisitas /> }] : []),
           ...(conGestores ? [{ id: "gestores", etiqueta: "Gestores", icono: <IconoGestores /> }] : []),

@@ -636,6 +636,9 @@
     padding: 6px var(--esp-2) calc(6px + env(safe-area-inset-bottom));
     border-right: 0;
     border-top: 1px solid var(--separador);
+    /* Sobre los controles del mapa y Tino (60): la hoja de «Más» se abre encima de ellos. Bajo los diálogos (200). */
+    position: relative;
+    z-index: 70;
   }
   .ui-riel__marca,
   .ui-riel__pie,
