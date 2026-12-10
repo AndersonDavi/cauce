@@ -4,6 +4,13 @@ Formato: fecha, decisión y por qué. Lo más reciente arriba.
 
 ## 2026-12-09
 
+- **Las cuentas de los gestores las crea un superadministrador y cada quien elige su clave.** Hay un quinto rol,
+  `superadmin`, que entra a todo y es el único que crea cuentas: da nombre, correo y rol, y al correo llega un enlace
+  con un token de un solo uso (48 horas) para elegir la clave. Así nadie reparte claves por chat y el administrador
+  nunca conoce la de otro. El superadministrador sale de `SUPERADMIN_CORREO` y `SUPERADMIN_CLAVE`: una cuenta que crea
+  cuentas no puede tener la clave de demostración, así que en producción sin esas variables no existe. Las cuentas y
+  las invitaciones siguen en el proceso, como las de prueba: se pierden al reiniciar la API (pendiente llevarlas a
+  Postgres).
 - **Avisos reales solo a la zona y a destinos de prueba.** El servidor envía por Telegram y correo (Brevo) los avisos a
   toda la zona, a un grupo y a un buzón de prueba configurados en el `.env`. Los avisos a hogares y los de SMS,
   WhatsApp y llamada quedan simulados: los hogares son sintéticos y sus teléfonos vienen enmascarados, así que no hay a
