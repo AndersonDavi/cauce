@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ETIQUETA_MEDIDA } from "@cauce/motor";
 import type { PlanZona } from "@cauce/contrato";
-import { Boton, Chip, COLOR_MEDIDA, COLOR_NIVEL, Deslizador, millones, numero, NumeroAnimado, porcentaje, Segmentado } from "../ui";
+import { Boton, Chip, COLOR_MEDIDA, COLOR_NIVEL, Deslizador, IconoHecha, millones, numero, NumeroAnimado, porcentaje, Segmentado } from "../ui";
 import { useCauce, type VistaMapa } from "../estado/cauce";
 import { planHtml } from "../api/planDocumento";
 
@@ -39,10 +39,13 @@ function Comparacion({ z }: { z: PlanZona }) {
       <div className="plan__comparar-opciones">
         {opciones.map((o) => (
           <div key={o.medida} className={o.elegida ? "plan__opcion plan__opcion--elegida" : "plan__opcion"}>
-            <span className="plan__opcion-nombre">
-              {ETIQUETA_MEDIDA[o.medida]}
-              {o.elegida && <Chip color={COLOR_MEDIDA[o.medida]}>Elegida</Chip>}
-            </span>
+            {o.elegida && (
+              <span className="plan__opcion-marca">
+                <IconoHecha tamano={14} />
+                Elegida
+              </span>
+            )}
+            <span className="plan__opcion-nombre">{ETIQUETA_MEDIDA[o.medida]}</span>
             <strong>{millones(o.costo)}</strong>
             <span className="plan__tenue">
               {z.criticos_antes ? `baja ${numero(o.bajan)} de ${numero(z.criticos_antes)} crítico${z.criticos_antes === 1 ? "" : "s"}` : "sin críticos en el grupo"}
