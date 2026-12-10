@@ -1570,20 +1570,13 @@
   }
 }
 
-/* Escritorio: la fecha de los datos va centrada en la barra (columnas iguales a los lados), no pegada al título. */
+/* Escritorio: la fecha de los datos va centrada en el espacio libre entre el título y el usuario. */
 @media (min-width: 901px) {
-  .barra {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  }
-  .barra__marca {
-    grid-column: 1;
-  }
   .barra__carga {
-    grid-column: 2;
+    margin-inline: auto;
   }
-  .barra > :last-child:not(.barra__marca, .barra__carga) {
-    grid-column: 3;
-    justify-self: end;
+  /* El usuario también empuja con margen automático: con la fecha presente, ella sola reparte el espacio. */
+  .barra__carga ~ * {
+    margin-left: 0;
   }
 }
