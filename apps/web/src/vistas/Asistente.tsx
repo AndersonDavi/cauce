@@ -2,8 +2,9 @@
 // cargas) y abre las acciones dentro de la app. Solo para funcionarios.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BotonAsistente, PanelAsistente, type MensajeChat } from "../ui";
-import { accionesDeTexto, preguntar, sugerenciasSiguientes } from "../api/asistente";
+import { BotonAsistente, numero, PanelAsistente, type InfoIA, type MensajeChat } from "../ui";
+import { accionesDeTexto, estadoIA, preguntar, sugerenciasSiguientes, ultimaMedida } from "../api/asistente";
+import type { EstadoIA } from "@cauce/contrato";
 import { MODO } from "../api/cliente";
 import { useCauce } from "../estado/cauce";
 import { useRuta } from "../estado/ruta";
@@ -72,6 +73,14 @@ export function Asistente() {
     setChats((ch) => ({ ...ch, lista: ch.lista.filter((x) => x.id !== id), actual: ch.actual === id ? nuevoId() : ch.actual }));
   const conversaciones = chats.lista.map((x) => ({ id: x.id, titulo: tituloDe(x), fecha: fechaDe(x.actualizada) }));
   const [pensando, setPensando] = useState(false);
+  // Panel "IA local · QVAC": se consulta al abrirlo (GET /ia/estado; mientras la API no la tenga, solo lo medido aquí).
+  const [infoIA, setInfoIA] = useState<InfoIA>({ cargando: true, filas: [], nota: "" });
+  const verIA = useCallback(() => {
+    setInfoIA((i) => ({ ...i, cargando: true }));
+    void estadoIA()
+      .catch(() => null)
+      .then((e) => setInfoIA(armarInfoIA(e)));
+  }, []);
   const [saliendo, setSaliendo] = useState(false);
   // El chat y la ficha de un inmueble no se cierran el uno al otro. En ventanas angostas el chat queda encima de la ficha;
   // en las anchas (desde 1280 px) la ficha se corre a la izquierda del chat.
@@ -151,9 +160,35 @@ export function Asistente() {
           conversaciones={conversaciones}
           onAbrirConversacion={abrirConversacion}
           onBorrarConversacion={borrarConversacion}
+          infoIA={infoIA}
+          onVerIA={verIA}
         />
       )}
       <BotonAsistente abierto={abierto && !saliendo} onClick={() => (abierto ? cerrar() : abrir())} estado={pensando ? "pensando" : "reposo"} />
     </>
   );
+}
+
+const segundos = (ms: number) => `${(ms / 1000).toLocaleString("es-CO", { maximumFractionDigits: 1 })} s`;
+
+/** Filas del panel "IA local · QVAC" con lo que diga la API y lo que midió el navegador. */
+function armarInfoIA(e: EstadoIA | null): InfoIA {
+  const nota = "Las cifras salen del motor de Cauce; la IA solo redacta. Ningún dato de un hogar viaja al modelo.";
+  if (MODO !== "real") return { cargando: false, nota, filas: [{ etiqueta: "Modelo", valor: "Sin modelo: datos de ejemplo con respuestas de plantilla" }] };
+  const filas: InfoIA["filas"] = [
+    { etiqueta: "Modelo", valor: e?.modelo ?? "La API todavía no lo informa" },
+    { etiqueta: "Servidor", valor: e?.servidor ?? "QVAC (servidor de inferencia, sin nubes de pago)" },
+  ];
+  if (e) filas.push({ etiqueta: "Estado", valor: e.disponible ? "Respondiendo" : "No responde: se usan plantillas" });
+  if (e?.ultima) {
+    const u = e.ultima;
+    filas.push({ etiqueta: "Última respuesta del modelo", valor: `${segundos(u.ms_total)} · ${numero(Math.round(u.tokens_por_segundo))} tokens/s` });
+    filas.push({ etiqueta: "Tokens", valor: `${numero(u.tokens_entrada)} de entrada · ${numero(u.tokens_salida)} de salida` });
+  }
+  const m = ultimaMedida();
+  filas.push({
+    etiqueta: "Medido en este navegador",
+    valor: m ? `${segundos(m.ms)} la última respuesta completa${m.fuente === "plantilla" ? " (plantilla)" : ""}` : "Todavía no hay preguntas en esta sesión",
+  });
+  return { cargando: false, nota, filas };
 }

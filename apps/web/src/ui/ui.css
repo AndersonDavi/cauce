@@ -1896,3 +1896,52 @@ a.ui-boton--primario {
   margin: 0;
   accent-color: var(--tinta);
 }
+
+/* Panel "IA local · QVAC" dentro del chat: qué modelo responde y qué tan rápido. Se abre desde la insignia. */
+.ui-ia-estado {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  margin-bottom: var(--esp-3);
+  padding: var(--esp-3);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-l);
+  background: var(--elevada);
+  box-shadow: 0 8px 24px -12px rgba(9, 9, 11, 0.35);
+}
+.ui-ia-estado__cab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
+}
+.ui-ia-estado__cab .ui-boton-cerrar {
+  width: 28px;
+  height: 28px;
+}
+.ui-ia-estado__datos {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--texto-xs);
+}
+.ui-ia-estado__datos div {
+  display: grid;
+  grid-template-columns: minmax(110px, 40%) 1fr;
+  gap: var(--esp-2);
+}
+.ui-ia-estado__datos dt {
+  color: var(--apagado);
+}
+.ui-ia-estado__datos dd {
+  margin: 0;
+  font-weight: 600;
+}
+.ui-ia-estado__nota {
+  margin: 0;
+  font-size: 11px;
+  color: var(--apagado);
+}
