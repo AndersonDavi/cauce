@@ -4,6 +4,7 @@
 
 import { Logger } from "@nestjs/common";
 import type { Notificacion } from "@cauce/contrato";
+import { enviarCorreo } from "../common/correo.js";
 import type { Config } from "../config.js";
 import type { DatosEnvio, ResultadoEnvio } from "./notificaciones.tipos.js";
 
@@ -17,13 +18,13 @@ export class Envios {
 
   /** Canales que salen de verdad con la configuración actual. */
   canalesReales(): ("telegram" | "correo")[] {
-    return [...(this.config.telegram ? (["telegram"] as const) : []), ...(this.config.correo ? (["correo"] as const) : [])];
+    return [...(this.config.telegram ? (["telegram"] as const) : []), ...(this.config.correo?.destino ? (["correo"] as const) : [])];
   }
 
   async enviar(n: Notificacion, datos: DatosEnvio): Promise<ResultadoEnvio> {
     if (n.tipo !== "alerta_zona") return "simulada";
     if (n.canal === "telegram" && this.config.telegram) return this.telegram(n, this.config.telegram);
-    if (n.canal === "correo" && this.config.correo) return this.correo(n, datos, this.config.correo);
+    if (n.canal === "correo" && this.config.correo?.destino) return this.correo(n, datos, this.config.correo, this.config.correo.destino);
     return "simulada";
   }
 
@@ -39,15 +40,8 @@ export class Envios {
     );
   }
 
-  private async correo(n: Notificacion, { asunto }: DatosEnvio, { claveBrevo, remitente, destino }: NonNullable<Config["correo"]>): Promise<ResultadoEnvio> {
-    return this.intentar(n, "Brevo", () =>
-      fetch("https://api.brevo.com/v3/smtp/email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", accept: "application/json", "api-key": claveBrevo },
-        body: JSON.stringify({ sender: { email: remitente, name: "Cauce" }, to: [{ email: destino }], subject: asunto, textContent: n.mensaje }),
-        signal: AbortSignal.timeout(ESPERA_MS),
-      }),
-    );
+  private async correo(n: Notificacion, { asunto }: DatosEnvio, brevo: NonNullable<Config["correo"]>, destino: string): Promise<ResultadoEnvio> {
+    return this.intentar(n, "Brevo", () => enviarCorreo(brevo, destino, asunto, n.mensaje));
   }
 
   /** "enviada" si el servicio respondió bien; "fallida" si no, sin dejar en el log nada más que el código HTTP. */

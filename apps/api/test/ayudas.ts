@@ -20,7 +20,7 @@ export interface Prueba {
 }
 
 export async function crearPrueba(env: NodeJS.ProcessEnv = {}): Promise<Prueba> {
-  const app = await crearApp(leerConfig({ ALMACEN: "memoria", SECRETO_SESION: "secreto-de-prueba", CLAVE_DEMO: CLAVE_DE_PRUEBA, ...env }), { silenciosa: true });
+  const app = await crearApp(leerConfig({ ALMACEN: "memoria", SECRETO_SESION: "secreto-de-prueba", CLAVE_DEMO: CLAVE_DE_PRUEBA, LIMITE_INGRESOS_POR_MINUTO: "1000", LIMITE_RECUPERACION: "1000", ...env }), { silenciosa: true });
   await app.init();
   const servidor = app.getHttpServer();
 

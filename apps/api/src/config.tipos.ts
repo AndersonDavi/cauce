@@ -18,8 +18,14 @@ export interface Config {
   claveDemo: string;
   /** Bot de Telegram para los avisos a la zona. null = el canal queda simulado. */
   telegram: ConfigTelegram | null;
-  /** Correo por Brevo para los avisos a la zona. null = el canal queda simulado. */
+  /** Correo por Brevo: avisos a la zona (si hay buzón de destino) y códigos para recuperar la clave. null = sin correo. */
   correo: ConfigCorreo | null;
+  /** Ingresos por minuto desde una misma dirección antes de responder 429. */
+  limiteIngresos: number;
+  /** Pedidos de código para recuperar la clave cada 10 minutos desde una misma dirección. */
+  limiteRecuperacion: number;
+  /** NODE_ENV=production. En desarrollo, sin Brevo, el código de recuperación sale en el log para poder probar. */
+  produccion: boolean;
 }
 
 export interface ConfigTelegram {
@@ -34,8 +40,8 @@ export interface ConfigCorreo {
   claveBrevo: string;
   /** Remitente verificado en Brevo. */
   remitente: string;
-  /** Buzón de prueba que recibe los avisos. */
-  destino: string;
+  /** Buzón de prueba que recibe los avisos a la zona. null = esos avisos quedan simulados. */
+  destino: string | null;
 }
 
 export interface ConfigQvac {
