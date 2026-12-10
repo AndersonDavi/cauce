@@ -162,8 +162,15 @@
 .mapa:has(.detalle) .mapa__pie {
   max-width: calc(100% - 2 * var(--margen-mapa) - 360px - var(--esp-3) - var(--chat, 0px));
 }
-@container mapa (max-width: 760px) {
-  /* Mapa angosto: la ficha va a lo ancho y taparía las leyendas; ahí sí se esconden. */
+/* Mapa mediano (por ejemplo, escritorio con el panel abierto): la ficha sigue a la derecha y los controles de arriba se
+   acomodan en el espacio que queda a su izquierda, sin meterse debajo de ella. */
+@container mapa (min-width: 561px) {
+  .mapa:has(.detalle) .mapa__controles {
+    right: calc(var(--margen-mapa) + 360px + var(--esp-3) + 48px + var(--chat, 0px));
+  }
+}
+@container mapa (max-width: 560px) {
+  /* Mapa angosto (celular): la ficha va a lo ancho y taparía las leyendas; ahí sí se esconden. */
   .mapa:has(.detalle) .mapa__leyendas {
     display: none;
   }
