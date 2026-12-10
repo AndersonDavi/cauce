@@ -356,6 +356,32 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
 }
 
 function agregarEtiquetas(m: MapaML, fondo: string) {
+  const oscuro = fondo.toLowerCase() === "#09090b";
+  // Nombres de los barrios del POT (apps/web/scripts/barrios-pot.mjs): el mapa base casi no los trae. Van debajo de
+  // los nombres de las zonas, que ganan cuando chocan, y primero los barrios grandes.
+  m.addSource("barrios-nombres", { type: "geojson", data: `${import.meta.env.BASE_URL}barrios.geojson` });
+  m.addLayer({
+    id: "barrio-etiqueta",
+    type: "symbol",
+    source: "barrios-nombres",
+    minzoom: 12.5,
+    layout: {
+      "text-field": ["get", "nombre"],
+      "text-font": ["Noto Sans Bold"],
+      "text-size": ["interpolate", ["linear"], ["zoom"], 12.5, 10, 16, 14],
+      "text-letter-spacing": 0.01,
+      "text-max-width": 8,
+      "text-padding": 4,
+      "symbol-sort-key": ["-", 0, ["get", "area"]],
+    },
+    paint: {
+      "text-color": oscuro ? "#f4f6fa" : "#27272a",
+      "text-halo-color": oscuro ? "#0b0f18" : "#ffffff",
+      "text-halo-width": 1.4,
+      "text-halo-blur": 0.4,
+      "text-opacity": ["interpolate", ["linear"], ["zoom"], 12.5, 0, 13, 0.95],
+    },
+  });
   m.addLayer({
     id: "zona-etiqueta",
     type: "symbol",
@@ -405,6 +431,11 @@ function aclararBaseOscura(m: MapaML) {
       m.setPaintProperty(l.id, "text-halo-color", "#0b0f18");
       m.setPaintProperty(l.id, "text-halo-width", 1.4);
       m.setPaintProperty(l.id, "text-halo-blur", 0.4);
+    } else if (nombreBase(l) === "calles") {
+      // Las calles un paso más claras que antes y con halo: se leen sin pesar tanto como los barrios.
+      m.setPaintProperty(l.id, "text-color", "#d3d9e4");
+      m.setPaintProperty(l.id, "text-halo-color", "#141925");
+      m.setPaintProperty(l.id, "text-halo-width", 1.2);
     } else if (l.type === "symbol" && l.paint && "text-color" in l.paint) m.setPaintProperty(l.id, "text-color", "#aab3c5");
   }
 }
@@ -436,6 +467,7 @@ function aplicarModo(m: MapaML, p: MapaProps, base: Map<string, string>, animar:
   ver("zona-riesgo-punto", porRiesgo && p.capas.zonas);
   ver("cauce", p.capas.cauces);
   ver("zona-etiqueta", p.capas.nombres);
+  ver("barrio-etiqueta", p.capas.barrios);
   ver("edificios-3d", tres && p.capas.edificios);
   ver("calor", !p.soloZonas && p.capas.calor);
   ver("inmuebles", !tres && !p.soloZonas);

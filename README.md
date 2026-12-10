@@ -253,6 +253,7 @@ nunca recibe datos de un hogar. Detalles en el [documento de integración](docs/
 ## Créditos
 
 - Datos: sample sintético del reto «Territorio Previene» (`data/sample/`). No representa ningún mapa oficial de amenaza.
+- Nombres de barrios: «Barrios de Barranquilla según POT», Alcaldía de Barranquilla, [datos.gov.co](https://www.datos.gov.co/d/qui6-qeux) (CC BY-SA 4.0), procesados con `apps/web/scripts/barrios-pot.mjs`.
 - Mapa base: [OpenFreeMap](https://openfreemap.org) y © [OpenStreetMap](https://www.openstreetmap.org/copyright); relieve: Terrain Tiles (AWS Open Data).
 - Guía de uso: [driver.js](https://driverjs.com) (MIT).
 - Estilo visual inspirado en Paradero (MIT).
