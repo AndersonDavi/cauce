@@ -5,7 +5,7 @@ import type { Hogar, Inmueble, MensajeAsistente, RespuestaAsistente, ResultadoIn
 import { MAXIMO_RONDAS } from "../src/ai/chat.tipos.js";
 import { QvacCliente } from "../src/ai/qvac.cliente.js";
 import { esSaludo, fueraDeTema, revelaPersonas } from "../src/ai/revision.js";
-import { crearPrueba, type Prueba } from "./ayudas.js";
+import { crearPrueba, datosInternos, type Prueba } from "./ayudas.js";
 
 const RUTA = "/api/v1/ia/preguntar";
 const TOKEN = "token-de-prueba";
@@ -187,7 +187,12 @@ describe("una pregunta con consultas", () => {
   });
 
   it("al servidor no le llegan direcciones, coordenadas, teléfonos ni hogares", async () => {
-    const ficha: { inmueble: Inmueble; hogares: Hogar[] } = (await conQvac.como("campo").get("/api/v1/inmuebles/INM-00001").expect(200)).body;
+    // Los hogares no salen por la API: se toman de adentro para revisar que tampoco le lleguen al modelo.
+    const internos = await datosInternos(conQvac);
+    const ficha: { inmueble: Inmueble; hogares: Hogar[] } = {
+      inmueble: internos.inmuebles.find((i) => i.id_inmueble === "INM-00001")!,
+      hogares: internos.hogares.filter((h) => h.id_inmueble === "INM-00001"),
+    };
     qvac.guion = [{ consultas: [["explicar_inmueble", { id_inmueble: "inm-00001" }], ["inmuebles_prioritarios", { limite: 50 }], ["detalle_zona", { id_zona: ficha.inmueble.id_zona }], ["ultima_carga", {}]] }];
     await preguntar("¿Por qué INM-00001 tiene ese riesgo?", "campo").expect(200);
 

@@ -1,5 +1,44 @@
 /* Componentes reutilizables. Las páginas no los reestilizan: piden una variante. */
 
+/* Volver arriba: ancla de alto 0 pegada al borde inferior del contenedor con scroll; el botón flota sobre ella. */
+.ui-subir {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  height: 0;
+  margin-top: calc(-1 * var(--esp-3));
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.ui-subir__boton {
+  position: absolute;
+  bottom: var(--esp-3);
+  right: var(--esp-1);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radio-pill);
+  border: 1px solid var(--borde);
+  background: var(--elevada);
+  color: var(--texto);
+  box-shadow: var(--sombra-suave);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(8px) scale(0.9);
+  pointer-events: none;
+  transition: opacity var(--medio) var(--curva), transform var(--medio) var(--curva), background var(--rapido);
+}
+.ui-subir__boton[data-visible="true"] {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.ui-subir__boton:hover {
+  background: var(--superficie);
+}
+
 /* Botón */
 .ui-boton {
   display: inline-flex;
@@ -287,6 +326,26 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+}
+/* Con ícono: el ícono a la izquierda y la cifra con su etiqueta a la derecha. */
+.ui-cifra:has(.ui-cifra__icono) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--esp-2);
+  align-items: center;
+}
+.ui-cifra:has(.ui-cifra__icono) > :not(.ui-cifra__icono) {
+  grid-column: 2;
+}
+.ui-cifra__icono {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radio-pill);
+  background: var(--superficie);
+  color: var(--apagado);
 }
 .ui-cifra__valor {
   font-family: var(--fuente-num);
@@ -706,6 +765,9 @@ form .ui-select {
   width: 100%;
   height: 42px;
   font-size: var(--texto-m);
+}
+.ui-boton--campo {
+  border-radius: var(--radio-s);
 }
 
 /* Insignia de amenaza */

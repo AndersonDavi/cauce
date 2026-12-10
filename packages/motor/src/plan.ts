@@ -2,7 +2,7 @@
 // se ordenan por beneficio / costo para leerlos y se elige la combinación que más beneficio suma con el presupuesto.
 
 import type { AlternativaMedida, CostoReferencia, EfectosMedidas, Inmueble, Medida, MetaReduccion, ParametrosPlan, Plan, PlanZona, Posicion, ResultadoInmueble } from "@cauce/contrato";
-import { PARAMETROS_POR_DEFECTO } from "@cauce/contrato";
+import { PARAMETROS_POR_DEFECTO, planSinPersonas } from "@cauce/contrato";
 import { aplicarEfecto, asignarPosiciones, vulnerables, type DatosMotor, type Efecto } from "./riesgo.js";
 
 export const EFECTOS_POR_DEFECTO: EfectosMedidas = {
@@ -214,13 +214,10 @@ export function pesos(cop: number): string {
 const millones = pesos;
 
 function justificar(g: Omit<PlanZona, "orden" | "justificacion" | "dentro_presupuesto">, nombreZona: string): string {
-  const partes = [
-    `${ETIQUETA_MEDIDA[g.medida]} en ${nombreZona}: ${g.inmuebles.length} inmuebles, ${g.personas} personas`,
-    `${g.menores_5} menores de 5, ${g.adultos_mayores} adultos mayores y ${g.personas_discapacidad} con discapacidad`,
-  ];
+  // Sin personas ni vulnerables: una intervención puede cubrir un solo inmueble y la cifra señalaría esa casa.
   const bajan = g.criticos_antes - g.criticos_despues;
   const efecto = g.criticos_antes ? `${bajan} de ${g.criticos_antes} inmuebles críticos bajan de nivel` : "Sin inmuebles críticos: reduce el riesgo de los que están en alto o medio";
-  return `${partes.join(" (")}). ${g.regla.split(" · ")[1]}. ${efecto}. Costo estimado ${millones(g.costo_cop)}.`;
+  return `${ETIQUETA_MEDIDA[g.medida]} en ${nombreZona}: ${g.inmuebles.length} inmuebles. ${g.regla.split(" · ")[1]}. ${efecto}. Costo estimado ${millones(g.costo_cop)}.`;
 }
 
 export interface ResultadoPlan {
@@ -306,7 +303,6 @@ export function generarPlan(
     let criticos_antes = 0;
     let criticos_despues = 0;
     let beneficio = 0; // críticos que bajan, ponderados por personas vulnerables
-    let vulnerablesBajan = 0;
     let alivio = 0; // reducción del puntaje, para ordenar lo que no baja críticos
     let hogares = 0;
     for (const inm of g.inmuebles) {
@@ -317,7 +313,6 @@ export function generarPlan(
       if (r1.nivel === "critico") criticos_despues++;
       if (r0.nivel === "critico" && r1.nivel !== "critico") {
         beneficio += 1 + 0.5 * vulnerables(inm);
-        vulnerablesBajan += vulnerables(inm);
       }
       alivio += r0.puntaje - r1.puntaje;
     }
@@ -333,27 +328,21 @@ export function generarPlan(
       const alt = { medida: otra, costo_cop: costoGrupo(otra, g.inmuebles, g.id_zona, geo, hogares, costos), criticos_despues: criticosAlt };
       alternativa = { ...alt, conclusion: concluir({ medida: g.medida, costo_cop, criticos_antes, criticos_despues }, alt) };
     }
-    const suma = (k: "num_personas" | "menores_5" | "adultos_mayores" | "personas_discapacidad") => g.inmuebles.reduce((s, i) => s + i[k], 0);
     return {
       g,
-      // Primero lo que baja críticos (por millón invertido); después, lo que solo alivia.
+      // Primero lo que baja críticos (por millón invertido); después, lo que solo alivia. El beneficio pesa a las
+      // personas vulnerables, pero no sale en la fila: por grupo señalaría casas.
       bajaCriticos: beneficio > 0,
+      beneficio,
       prioridad: beneficio > 0 ? beneficio / costoM : alivio / costoM,
       fila: {
         id_zona: g.id_zona,
         medida: g.medida,
         regla: g.regla,
         inmuebles: g.inmuebles.map((i) => i.id_inmueble),
-        personas: suma("num_personas"),
-        menores_5: suma("menores_5"),
-        adultos_mayores: suma("adultos_mayores"),
-        personas_discapacidad: suma("personas_discapacidad"),
         costo_cop,
         criticos_antes,
         criticos_despues,
-        vulnerables_bajan: vulnerablesBajan,
-        puntos: beneficio,
-        puntos_por_mil_millones: beneficio > 0 ? (beneficio / costoM) * 1000 : 0,
         ...(alternativa ? { alternativa } : {}),
       },
     };
@@ -364,7 +353,7 @@ export function generarPlan(
   candidatos.sort((a, b) => Number(b.bajaCriticos) - Number(a.bajaCriticos) || b.prioridad - a.prioridad || b.fila.criticos_antes - a.fila.criticos_antes);
   const deCriticos = candidatos.filter((c) => c.bajaCriticos);
   const elegidos = mejorCombinacion(
-    deCriticos.map((c) => ({ costo_cop: c.fila.costo_cop, beneficio: c.fila.puntos })),
+    deCriticos.map((c) => ({ costo_cop: c.fila.costo_cop, beneficio: c.beneficio })),
     parametros.presupuesto_cop,
   );
   const ejecutar = new Set(deCriticos.filter((_, i) => elegidos[i]));
@@ -387,7 +376,8 @@ export function generarPlan(
     datos.inmuebles.map((inm) => (ejecutados.has(inm.id_inmueble) ? despuesSiSeAplica.get(inm.id_inmueble)! : resultadosAntes.get(inm.id_inmueble)!)),
     datos.inmuebles,
   );
-  const meta: MetaReduccion = { criticos_antes: 0, criticos_despues: 0, inmuebles_bajan: 0, personas_bajan: 0, vulnerables_bajan: { menores_5: 0, adultos_mayores: 0, personas_discapacidad: 0 }, costo_total_cop: 0, zonas_atendidas: 0 };
+  const vulnerablesBajan = { menores_5: 0, adultos_mayores: 0, personas_discapacidad: 0 };
+  const meta: MetaReduccion = { criticos_antes: 0, criticos_despues: 0, inmuebles_bajan: 0, personas_bajan: 0, vulnerables_bajan: vulnerablesBajan, costo_total_cop: 0, zonas_atendidas: 0 };
   for (const r1 of despues) {
     const r0 = resultadosAntes.get(r1.id_inmueble)!;
     const inm = porId.get(r1.id_inmueble)!;
@@ -396,9 +386,9 @@ export function generarPlan(
     if (r0.nivel === "critico" && r1.nivel !== "critico") {
       meta.inmuebles_bajan++;
       meta.personas_bajan += inm.num_personas;
-      meta.vulnerables_bajan.menores_5 += inm.menores_5;
-      meta.vulnerables_bajan.adultos_mayores += inm.adultos_mayores;
-      meta.vulnerables_bajan.personas_discapacidad += inm.personas_discapacidad;
+      vulnerablesBajan.menores_5 += inm.menores_5;
+      vulnerablesBajan.adultos_mayores += inm.adultos_mayores;
+      vulnerablesBajan.personas_discapacidad += inm.personas_discapacidad;
     }
   }
   const dentro = zonas.filter((z) => z.dentro_presupuesto);
@@ -406,7 +396,7 @@ export function generarPlan(
   meta.zonas_atendidas = new Set(dentro.map((z) => z.id_zona)).size;
 
   return {
-    plan: { ...ids, estado: "borrador", aprobado_por: null, parametros, zonas, meta },
+    plan: planSinPersonas({ ...ids, estado: "borrador", aprobado_por: null, parametros, zonas, meta }),
     despues,
   };
 }

@@ -7,7 +7,7 @@
 // Planeación ve las cifras, la agenda de todos y lo registrado, y también puede programar.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import type { FuncionarioCampo, Inmueble, ParametrosModelo, ResultadoInmueble, Visita, VisitaProgramada } from "@cauce/contrato";
+import type { FuncionarioCampo, InmuebleMapa, ParametrosModelo, ResultadoInmueble, Visita, VisitaProgramada } from "@cauce/contrato";
 import { ETIQUETA_MOTIVO, priorizarVisitas, riesgoConVisita, type MotivoVisita, type PrioridadVisita } from "@cauce/motor";
 import { Aviso, AreaTexto, Boton, BotonEnlace, Calendario, Chip, ElegirPersona, ChipNivel, Cifra, COLOR_NIVEL, Dialogo, ETIQUETA_NIVEL, EstadoVacio, Esqueleto, IconoVisitas, Segmentado, Selector, Tarjeta, fechaLarga, numero } from "../ui";
 import { useCauce } from "../estado/cauce";
@@ -57,7 +57,7 @@ function nombreDia(fecha: string): string {
 }
 
 /** Lo que cambia el riesgo con el estado observado, si cambia algo. */
-function cambioObservado(inm: Inmueble | undefined, r: ResultadoInmueble | undefined, estado: Visita["estado_estructural"], fecha: string, parametros: ParametrosModelo) {
+function cambioObservado(inm: InmuebleMapa | undefined, r: ResultadoInmueble | undefined, estado: Visita["estado_estructural"], fecha: string, parametros: ParametrosModelo) {
   if (!inm || !r || !estado) return null;
   const despues = riesgoConVisita(inm, r, estado, fecha, parametros);
   return { antes: r, despues };
@@ -497,7 +497,7 @@ function DialogoAgendar({ prioridad, zona, funcionarios, agenda, onCerrar, onAge
 /** La agenda por día: atrasadas, hoy, mañana y después; lo hecho queda marcado. */
 function Agenda({ agenda, inmueblePorId, conFuncionario, onQuitar, onRegistrar, onIrAPorVisitar }: {
   agenda: VisitaProgramada[] | null;
-  inmueblePorId: Map<string, Inmueble>;
+  inmueblePorId: Map<string, InmuebleMapa>;
   conFuncionario?: boolean;
   onQuitar: (p: VisitaProgramada) => void;
   onRegistrar?: (id_inmueble: string) => void;
@@ -581,7 +581,7 @@ function Registradas({ visitas, pendientes, conFuncionario, inmueblePorId, resul
   visitas: Visita[] | null;
   pendientes: VisitaPendiente[];
   conFuncionario: boolean;
-  inmueblePorId: Map<string, Inmueble>;
+  inmueblePorId: Map<string, InmuebleMapa>;
   resultadoPorId: Map<string, ResultadoInmueble>;
   parametros: ParametrosModelo;
   /** Solo el funcionario de campo: desde el estado vacío, a la lista por visitar. */
@@ -636,7 +636,7 @@ function Registradas({ visitas, pendientes, conFuncionario, inmueblePorId, resul
 }
 
 function FormularioVisita({ inm, r, parametros, zona, funcionario, onCancelar, onGuardada }: {
-  inm: Inmueble;
+  inm: InmuebleMapa;
   r: ResultadoInmueble | undefined;
   parametros: ParametrosModelo;
   zona: string;

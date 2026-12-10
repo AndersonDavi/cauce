@@ -78,8 +78,9 @@ Lluvia ───┘                                                  └─> API
   teléfono **enmascarado**; no hay nombres ni documentos. Un teléfono completo que llegue en una carga se enmascara al
   limpiar y queda marcado en el reporte.
 - **Acceso por rol.** Hay cuatro roles: consulta pública, planeación, campo y administrador de datos. Cada ruta de la
-  API dice qué roles la usan y el servidor lo exige con la sesión. Los datos de los hogares de un inmueble solo los ve
-  un funcionario con sesión; la lista, el mapa y la ficha del inmueble no los muestran.
+  API dice qué roles la usan y el servidor lo exige con la sesión. Los hogares y las personas de cada inmueble (cuántas
+  son, menores de 5, adultos mayores, discapacidad) no salen de la API ligados a un inmueble, ni siquiera para un
+  funcionario: el servidor los usa para calcular y solo entrega totales (`GET /indicadores`, `POST /simulacion`).
 - **Consulta pública solo agregada.** Sin cuenta solo se ven, por zona, los inmuebles por nivel, las personas expuestas
   y si hay alerta (`GET /publico/zonas`): ningún inmueble ni ningún hogar.
 - **Ficha para la familia.** Se abre con un código o un QR y solo trae su vivienda: dirección aproximada, nivel, por qué,

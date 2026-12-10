@@ -1,7 +1,7 @@
 // Los avisos viajan por el contrato de a una notificación por canal (y por hogar). La bandeja los junta: un borrador de
 // una zona por SMS y WhatsApp son dos notificaciones, pero para quien aprueba es un solo aviso. Módulo puro.
 
-import type { CanalNotificacion, EstadoNotificacion, Hogar, Inmueble, Notificacion } from "@cauce/contrato";
+import type { CanalNotificacion, EstadoNotificacion, Hogar, InmuebleMapa, Notificacion } from "@cauce/contrato";
 import { canalDeHogar } from "./plantillas";
 
 export type EstadoAviso = EstadoNotificacion | "descartada";
@@ -93,7 +93,7 @@ export function agruparAvisos(notificaciones: NotificacionVista[]): GrupoAviso[]
 }
 
 /** Hogares de una zona que aceptaron avisos y a quién le toca cada canal. Quien pidió "visita presencial" no entra. */
-export function destinatariosHogares(id_zona: string, hogares: Hogar[], inmuebles: Inmueble[], canales: CanalNotificacion[]): { hogar: Hogar; canal: CanalNotificacion }[] {
+export function destinatariosHogares(id_zona: string, hogares: Hogar[], inmuebles: InmuebleMapa[], canales: CanalNotificacion[]): { hogar: Hogar; canal: CanalNotificacion }[] {
   const enZona = new Set(inmuebles.filter((i) => i.id_zona === id_zona).map((i) => i.id_inmueble));
   const salida: { hogar: Hogar; canal: CanalNotificacion }[] = [];
   for (const h of hogares) {

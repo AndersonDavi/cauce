@@ -164,6 +164,48 @@ export const IconoMas = () => (
   </Icono>
 );
 
+/**
+ * Íconos de población (indicadores de personas en riesgo). Trazos de Lucide (ISC, © Lucide Contributors): users, baby
+ * y accessibility; y de Tabler Icons (MIT, © Paweł Kuna): old.
+ */
+export const IconoPersonas = () => (
+  <Icono width="18" height="18">
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+  </Icono>
+);
+
+export const IconoMenores = () => (
+  <Icono width="18" height="18">
+    <path d="M9 12h.01" />
+    <path d="M15 12h.01" />
+    <path d="M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5" />
+    <path d="M19 6.3a9 9 0 0 1 1.8 3.9 2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1" />
+  </Icono>
+);
+
+export const IconoMayores = () => (
+  <Icono width="18" height="18">
+    <path d="M11 21l-1-4-2-3V8" />
+    <path d="M5 14l-1-3 4-3 3 2 3 .5" />
+    <circle cx="8" cy="4" r="1" />
+    <path d="M7 17l-2 4" />
+    <path d="M16 21v-8.5a1.5 1.5 0 0 1 3 0v.5" />
+  </Icono>
+);
+
+export const IconoDiscapacidad = () => (
+  <Icono width="18" height="18">
+    <circle cx="16" cy="4" r="1" />
+    <path d="m18 19 1-7-6 1" />
+    <path d="m5 8 3-3 5.5 3-2.36 3.5" />
+    <path d="M4.24 14.5a5 5 0 0 0 6.88 6" />
+    <path d="M13.76 17.5a5 5 0 0 0-6.88-6" />
+  </Icono>
+);
+
 export const IconoSalir = () => (
   <Icono>
     <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4" />

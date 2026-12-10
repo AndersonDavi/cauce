@@ -22,6 +22,33 @@ const CUERPO_PLAN = {
   },
 } as const;
 
+/**
+ * POST /simulacion: lo que la app mueve en vivo (pesos, cortes, presupuesto, filtros). La calcula el servidor porque
+ * necesita las personas de cada inmueble, que no salen de la API; responde solo con agregados.
+ */
+@ApiTags("Planes")
+@ApiBearerAuth()
+@Controller()
+export class SimulacionController {
+  constructor(@Inject(PlanesService) private readonly planes: PlanesService) {}
+
+  @Post("simulacion")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Indicadores por nivel, plan y después por inmueble con los parámetros que se estén probando (solo agregados)" })
+  @ApiBody({
+    schema: {
+      type: "object",
+      properties: {
+        ...CUERPO_PLAN.schema.properties,
+        filtros: { type: "object", description: "Filtros de la lista (localidad, barrio, id_zona, tipo_amenaza, nivel): solo cambian los indicadores" },
+      },
+    },
+  })
+  simular(@Body() cuerpo: unknown, @UsuarioActual() usuario: Usuario) {
+    return this.planes.simulacion(cuerpo, usuario);
+  }
+}
+
 // Quién puede cada ruta lo decide el contrato (RUTAS): simular, guardar y aprobar, planeación; consultar, los funcionarios.
 @ApiTags("Planes")
 @ApiBearerAuth()

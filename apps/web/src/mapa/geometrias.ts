@@ -1,13 +1,13 @@
 // Geometrías derivadas para el mapa: huellas de los inmuebles (cajas en 3D), puntos de etiqueta de las zonas y el contorno
 // de lo que cubren los filtros de zona, localidad o barrio.
 
-import type { FeatureCollection, Inmueble, Linea, NivelRiesgo, Poligono, Posicion, ResultadoInmueble, TipoAmenaza, ZonasGeoJSON } from "@cauce/contrato";
+import type { FeatureCollection, InmuebleMapa, Linea, NivelRiesgo, Poligono, Posicion, ResultadoInmueble, TipoAmenaza, ZonasGeoJSON } from "@cauce/contrato";
 
 const M_POR_GRADO_LAT = 110_540;
 
 /** Huella cuadrada de cada inmueble (lado según área por piso) para extruirlo en 3D. */
 export function huellas(
-  inmuebles: Inmueble[],
+  inmuebles: InmuebleMapa[],
   resultados: Map<string, ResultadoInmueble>,
   visibles: Set<string>,
 ): FeatureCollection<Poligono, { id: string; nivel: NivelRiesgo; alto: number; visible: 0 | 1 }> {
