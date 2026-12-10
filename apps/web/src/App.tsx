@@ -316,7 +316,8 @@ export function App() {
           ...(soloPublico ? [] : [{ id: "avisos", etiqueta: "Avisos", icono: <IconoAvisos /> }]),
           // Visitas de campo: las registra el funcionario de campo y las consulta planeación (como en la API).
           ...(conVisitas && c.sesion.rol !== "campo" ? [{ id: "visitas", etiqueta: "Visitas", icono: <IconoVisitas /> }] : []),
-          { id: "sistema", etiqueta: "Design system", icono: <IconoSistema /> },
+          // Solo en desarrollo local (vite dev): nunca en el build de producción.
+          ...(import.meta.env.DEV ? [{ id: "sistema", etiqueta: "Design system", icono: <IconoSistema /> }] : []),
         ]}
         pie={
           <>
