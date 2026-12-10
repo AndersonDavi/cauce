@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ETIQUETA_MEDIDA } from "@cauce/motor";
 import type { PlanZona } from "@cauce/contrato";
-import { Boton, Chip, COLOR_MEDIDA, COLOR_NIVEL, Deslizador, IconoHecha, millones, numero, NumeroAnimado, porcentaje, Segmentado } from "../ui";
+import { Boton, CampoDinero, Chip, COLOR_MEDIDA, COLOR_NIVEL, Deslizador, IconoHecha, millones, numero, NumeroAnimado, porcentaje, Segmentado } from "../ui";
 import { useCauce, type VistaMapa } from "../estado/cauce";
 import { planHtml } from "../api/planDocumento";
 
@@ -205,14 +205,18 @@ export function Plan() {
       <section className="plan__supuestos">
         <Deslizador
           etiqueta="Presupuesto"
-          valor={Math.min(c.presupuesto, tope)}
+          valor={c.presupuesto}
           min={0}
           max={tope}
           paso={250_000_000}
           onCambio={c.setPresupuesto}
           formato={millones}
           extremos={["$0", `${millones(tope)} (todo)`]}
+          campo={<CampoDinero etiqueta="Presupuesto en pesos" valor={c.presupuesto} onCambio={c.setPresupuesto} />}
         />
+        <p className="plan__ayuda">
+          «Todo» es lo que cuesta atender todas las zonas con la medida que el plan elige para cada una (reubicar solo donde no se puede mitigar), no reubicar a todos.
+        </p>
         <Deslizador
           etiqueta="Peso de la vulnerabilidad física frente a la social"
           valor={c.parametros.pesos.wf}

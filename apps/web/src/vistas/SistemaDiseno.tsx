@@ -22,6 +22,7 @@ import {
   COLOR_FACTOR,
   COLOR_MEDIDA,
   COLOR_NIVEL,
+  CampoDinero,
   Deslizador,
   Dialogo,
   Esqueleto,
@@ -271,11 +272,11 @@ export function SistemaDiseno() {
         <p className="sd__nota">Lleno: las opciones se reparten el ancho. Si no caben, bajan a otra fila (sin cortar el texto ni scroll de lado) y el indicador sigue a la elegida.</p>
       </Seccion>
 
-      <Seccion titulo="Formularios" nombre="<CampoTexto> <Selector> <Deslizador>">
+      <Seccion titulo="Formularios" nombre="<CampoTexto> <Selector> <Deslizador> <CampoDinero>">
         <div className="sd__formulario">
           <CampoTexto etiqueta="Nombre del plan" obligatorio valor={texto} onCambio={setTexto} error={errores && !texto ? "Escribe un nombre para el plan" : undefined} placeholder="Plan lluvias 2027" />
           <Selector etiqueta="Zona" obligatorio valor={sel} onCambio={setSel} todas="Elige una zona" opciones={[{ valor: "ZI-01", etiqueta: "ZI-01 · San Isidro" }, { valor: "ZD-02", etiqueta: "ZD-02 · Loma Verde" }]} error={errores && !sel ? "Elige la zona" : undefined} />
-          <Deslizador etiqueta="Presupuesto" valor={presupuesto} min={0} max={26_000_000_000} paso={250_000_000} onCambio={setPresupuesto} formato={millones} extremos={["$0", "$26.000 M"]} />
+          <Deslizador etiqueta="Presupuesto" valor={presupuesto} min={0} max={26_000_000_000} paso={250_000_000} onCambio={setPresupuesto} formato={millones} extremos={["$0", "$26.000 M"]} campo={<CampoDinero etiqueta="Presupuesto en pesos" valor={presupuesto} onCambio={setPresupuesto} />} />
           <div className="sd__fila">
             <Boton variante="primario" onClick={() => setErrores(true)}>
               Validar
