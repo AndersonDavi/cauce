@@ -47,7 +47,7 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env): Config {
     urlBaseDatos: env.DATABASE_URL ?? null,
     carpetaSample: env.CARPETA_SAMPLE || fileURLToPath(new URL("../../../data/sample", import.meta.url)),
     qvac: env.QVAC_URL
-      ? { url: env.QVAC_URL.replace(/\/+$/, ""), clave: env.QVAC_API_KEY || null, modelo: env.QVAC_MODELO || null }
+      ? { url: env.QVAC_URL.replace(/\/+$/, ""), clave: env.QVAC_API_KEY || null, modelo: env.QVAC_MODELO || null, limiteMs: (Number(env.QVAC_LIMITE_S) || 15) * 1000, sinRazonar: /^(1|si|sí|true)$/i.test(env.QVAC_SIN_RAZONAR ?? "") }
       : null,
     secretoSesion: env.SECRETO_SESION || randomBytes(32).toString("hex"),
     secretoGenerado: !env.SECRETO_SESION,

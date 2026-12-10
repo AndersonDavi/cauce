@@ -220,3 +220,25 @@ describe("con QVAC", () => {
     await caido.app.close();
   });
 });
+
+describe("QVAC en local (QVAC_SIN_RAZONAR y QVAC_LIMITE_S)", () => {
+  it("con QVAC_SIN_RAZONAR=1 agrega /no_think al mensaje de sistema; sin la variable, no", async () => {
+    // Otra zona: la de siempre ya quedó redactada (en caché) en las pruebas de arriba.
+    const zonas: ZonasGeoJSON = (await conQvac.como("planeacion").get("/api/v1/zonas").expect(200)).body;
+    const otra = zonas.features.map((f) => f.properties.id_zona).filter((z) => z !== idZona).at(-1)!;
+    await redactar(conQvac, { tipo: "zona", id: otra }).expect(200);
+    const normal = qvac.peticiones.at(-1)!.cuerpo.messages.find((m) => m.role === "system")!;
+    expect(normal.content).not.toMatch(/\/no_think/);
+
+    const local = await crearPrueba({ QVAC_URL: qvac.url, QVAC_API_KEY: TOKEN, QVAC_SIN_RAZONAR: "1", QVAC_LIMITE_S: "120" });
+    try {
+      expect(local.app.get(QvacCliente).tiempos.limiteMs).toBe(120_000);
+      await redactar(local, { tipo: "zona", id: idZona }).expect(200);
+      const mensajes = qvac.peticiones.at(-1)!.cuerpo.messages;
+      expect(mensajes.find((m) => m.role === "system")!.content).toMatch(/\n\/no_think$/);
+      expect(mensajes.filter((m) => m.role !== "system").some((m) => /no_think/.test(m.content))).toBe(false);
+    } finally {
+      await local.app.close();
+    }
+  });
+});
