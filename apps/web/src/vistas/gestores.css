@@ -12,7 +12,7 @@
   flex-direction: column;
   gap: var(--esp-3);
   width: 100%;
-  max-width: 880px;
+  max-width: 1240px;
   margin: 0 auto;
 }
 .gestores__titulo {
@@ -37,9 +37,53 @@
 }
 .gestores__campos {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: var(--esp-3);
   width: 100%;
+}
+/* Dos columnas: el formulario (fijo al bajar) y la lista. */
+.gestores__columnas {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--esp-4);
+}
+.gestores__lado {
+  position: sticky;
+  top: 0;
+}
+.gestores__lista-seccion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  min-width: 0;
+}
+.gestores__herramientas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--esp-2) var(--esp-3);
+}
+.gestores__herramientas > .ui-campo {
+  flex: 1 1 220px;
+}
+/* El filtro va en una línea: si no cabe (celular), se desliza de lado en vez de partir las opciones. */
+.gestores__herramientas .ui-segmentado {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.gestores__herramientas .ui-segmentado button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+/* Angosto (celular, o con el asistente abierto): una sola columna, el formulario arriba. */
+@container pagina (max-width: 820px) {
+  .gestores__columnas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gestores__lado {
+    position: static;
+  }
 }
 .gestores__lista {
   display: flex;
