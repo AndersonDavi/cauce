@@ -3,7 +3,7 @@
 // última carga) y la IA solo redacta. En mock se responde aquí con las mismas cifras que ya calculó el navegador y
 // plantillas de texto: las cifras salen siempre del motor, nunca de la IA.
 
-import { PREFIJO_API, type Inmueble, type MensajeAsistente, type ParametrosModelo, type RespuestaAsistente, type ResultadoInmueble, type ZonasGeoJSON } from "@cauce/contrato";
+import { PREFIJO_API, type EstadoIA, type Inmueble, type MensajeAsistente, type ParametrosModelo, type RespuestaAsistente, type ResultadoInmueble, type ZonasGeoJSON } from "@cauce/contrato";
 import type { ResultadoPlan } from "@cauce/motor";
 import { MODO, type VersionCarga } from "./cliente";
 import { NOMBRE_ASISTENTE } from "../ui/nombre-asistente";
@@ -270,16 +270,43 @@ function sinDatos(): RespuestaAsistente {
 }
 
 /** Pregunta al asistente. En real, al servidor (QVAC con herramientas del motor); en mock, aquí mismo. */
+// ---------- Estado de la IA (panel "IA local · QVAC") ----------
+
+/** Lo que mide el navegador: cuánto tardó la última respuesta completa (herramientas del motor incluidas). */
+export interface MedidaNavegador {
+  ms: number;
+  fecha: string;
+  fuente: "qvac" | "plantilla";
+}
+let medida: MedidaNavegador | null = null;
+export const ultimaMedida = () => medida;
+
+/**
+ * Lo que dice la API del modelo (GET /ia/estado, issue #41). Mientras la ruta no exista (404) devuelve null y el panel
+ * muestra solo lo medido en el navegador. En mock no hay modelo: responde la plantilla local.
+ */
+export async function estadoIA(): Promise<EstadoIA | null> {
+  if (MODO !== "real") return null;
+  const token = localStorage.getItem("cauce.token");
+  const r = await fetch(`${PREFIJO_API}/ia/estado`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`${r.status} al consultar el estado de la IA`);
+  return (await r.json()) as EstadoIA;
+}
+
 export async function preguntar(pregunta: string, historial: MensajeAsistente[], vista: string, c: ContextoAsistente): Promise<RespuestaAsistente> {
   if (MODO === "real") {
     const token = localStorage.getItem("cauce.token");
+    const inicio = performance.now();
     const r = await fetch(`${PREFIJO_API}/ia/preguntar`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify({ pregunta, historial, vista }),
     });
     if (!r.ok) throw new Error(`${r.status} al preguntar`);
-    return (await r.json()) as RespuestaAsistente;
+    const respuesta = (await r.json()) as RespuestaAsistente;
+    medida = { ms: Math.round(performance.now() - inicio), fecha: new Date().toISOString(), fuente: respuesta.fuente };
+    return respuesta;
   }
   // Una pausa corta para que se note que "piensa" (la respuesta local es instantánea).
   await new Promise((ok) => setTimeout(ok, 650));

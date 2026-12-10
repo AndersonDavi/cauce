@@ -9,6 +9,7 @@ import type {
   CambioClave,
   CambiosPerfil,
   EntradaAuditoria,
+  EstadoIA,
   FichaFamilia,
   MensajeAsistente,
   Notificacion,
@@ -110,6 +111,8 @@ export const RUTAS = {
   redactar: ruta<{ tipo: "zona" | "mensaje"; id: string; canal?: string }, { texto: string; fuente: "qvac" | "plantilla" }>("POST", "/ia/redactar", ["planeacion", "campo"]),
   // Asistente: responde con herramientas del motor (indicadores, simular plan, zonas, última carga); la IA no pone cifras.
   preguntar: ruta<{ pregunta: string; historial: MensajeAsistente[]; vista?: string }, RespuestaAsistente>("POST", "/ia/preguntar", FUNCIONARIOS),
+  // Qué modelo responde y qué tan rápido (última respuesta), para el panel "IA local · QVAC".
+  estadoIA: ruta<void, EstadoIA>("GET", "/ia/estado", FUNCIONARIOS),
 
   // Auditoría
   auditoria: ruta<void, EntradaAuditoria[]>("GET", "/auditoria", ["planeacion", "admin_datos"]),

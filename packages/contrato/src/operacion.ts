@@ -126,6 +126,23 @@ export interface RespuestaAsistente {
   acciones: { etiqueta: string; ruta: string }[];
 }
 
+/**
+ * GET /ia/estado (issue #41): qué modelo responde y qué tan rápido, para mostrar en la demo que la inferencia es de
+ * QVAC. Datos de la última respuesta del modelo; nunca el token ni el texto de la conversación.
+ */
+export interface EstadoIA {
+  modelo: string; // "qwen4-mtp"
+  servidor: string; // "QVAC (llama.cpp)"
+  disponible: boolean;
+  ultima: {
+    fecha: string;
+    ms_total: number;
+    tokens_entrada: number;
+    tokens_salida: number;
+    tokens_por_segundo: number;
+  } | null;
+}
+
 export interface Visita {
   id_visita: string;
   id_inmueble: string;
