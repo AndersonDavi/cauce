@@ -176,6 +176,7 @@ export function Gestores() {
         abierto={accion?.tipo === "quitar"}
         titulo="Quitar el acceso"
         confirmar="Quitar acceso"
+        peligro
         ocupado={!!cambiando}
         onCerrar={() => setAccion(null)}
         onConfirmar={() => accion && void cambiar(accion.g, () => desactivarGestor(accion.g.id_usuario), (n) => `${n.nombre} ya no tiene acceso a Cauce.`)}

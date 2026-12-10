@@ -72,8 +72,10 @@ export function Dialogo({ abierto, onCerrar, titulo, children, imprimible, ancho
  * Confirmación en una ventana modal, para acciones que no se deshacen solas (quitar un acceso, borrar…): la pregunta, el
  * botón de confirmar y "Cancelar". Esc, tocar fuera o la X cancelan; el foco empieza en "Cancelar", lo seguro.
  */
-export function DialogoConfirmar({ abierto, titulo, children, confirmar, cancelar = "Cancelar", ocupado, deshabilitado, onConfirmar, onCerrar }: {
+export function DialogoConfirmar({ abierto, titulo, children, confirmar, cancelar = "Cancelar", ocupado, deshabilitado, peligro, onConfirmar, onCerrar }: {
   abierto: boolean;
+  /** Acción destructiva: el botón de confirmar va en rojo. */
+  peligro?: boolean;
   /** El botón de confirmar no responde (falta elegir algo, o no hay cambio). */
   deshabilitado?: boolean;
   titulo: string;
@@ -96,7 +98,7 @@ export function DialogoConfirmar({ abierto, titulo, children, confirmar, cancela
           <Boton ref={cancelarRef} variante="fantasma" disabled={ocupado} onClick={onCerrar}>
             {cancelar}
           </Boton>
-          <Boton variante="primario" disabled={ocupado || deshabilitado} onClick={onConfirmar}>
+          <Boton variante={peligro ? "peligro" : "primario"} disabled={ocupado || deshabilitado} onClick={onConfirmar}>
             {ocupado ? "Un momento…" : confirmar}
           </Boton>
         </div>
