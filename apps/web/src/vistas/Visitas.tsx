@@ -548,7 +548,7 @@ function Agenda({ agenda, inmueblePorId, resultadoPorId, conFuncionario, onQuita
   onRegistrar?: (id_inmueble: string) => void;
   onIrAPorVisitar?: () => void;
 }) {
-  const [modo, setModo] = useState<ModoAgenda>("lista");
+  const [modo, setModo] = useState<ModoAgenda>("calendario");
   const [filtro, setFiltro] = useState<FiltroAgenda>("todas");
   const [diaElegido, setDiaElegido] = useState<string | null>(null);
   if (!agenda) return <Esqueleto alto={120} />;

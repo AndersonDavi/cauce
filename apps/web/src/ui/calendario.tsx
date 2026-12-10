@@ -1,5 +1,6 @@
 // Calendario de un mes para elegir un día. Marca hoy, el día elegido y, con `marcas`, cuántas cosas hay cada día (por
-// ejemplo, visitas agendadas). Con `soloMarcados` solo se eligen días con marca; `min` y `max` limitan el rango.
+// ejemplo, visitas agendadas). Con `soloMarcados` solo se eligen días con marca y las flechas saltan los meses sin
+// marcas; `min` y `max` limitan el rango.
 // Las fechas van como AAAA-MM-DD, en la hora del dispositivo.
 
 import { useEffect, useMemo, useState } from "react";
@@ -35,14 +36,27 @@ export function Calendario({ valor, onCambio, marcas = {}, soloMarcados, min, ma
     return [...Array<null>(vacias).fill(null), ...Array.from({ length: dias }, (_, i) => `${mes}-${String(i + 1).padStart(2, "0")}`)];
   }, [mes]);
 
+  // Con `soloMarcados`, las flechas saltan de un mes con marcas al siguiente: los meses vacíos no se muestran.
+  const mesesMarcados = useMemo(
+    () => (soloMarcados ? [...new Set(Object.keys(marcas).filter((f) => (marcas[f] ?? 0) > 0).map((f) => f.slice(0, 7)))].sort() : null),
+    [soloMarcados, marcas],
+  );
+  const mesAnterior = mesesMarcados?.filter((m) => m < mes).at(-1);
+  const mesSiguiente = mesesMarcados?.find((m) => m > mes);
+
   const moverMes = (delta: number) => {
+    if (mesesMarcados) {
+      const destino = delta < 0 ? mesAnterior : mesSiguiente;
+      if (destino) setMes(destino);
+      return;
+    }
     const d = deFecha(`${mes}-01`);
     d.setMonth(d.getMonth() + delta);
     setMes(fechaLocal(d).slice(0, 7));
   };
   const nombreMes = deFecha(`${mes}-01`).toLocaleDateString("es-CO", { month: "long", year: "numeric" });
-  const puedeAtras = !min || `${mes}-01` > min;
-  const puedeAdelante = !max || `${mes}-31` < max;
+  const puedeAtras = mesesMarcados ? !!mesAnterior : !min || `${mes}-01` > min;
+  const puedeAdelante = mesesMarcados ? !!mesSiguiente : !max || `${mes}-31` < max;
 
   return (
     <div className="ui-calendario" role="group" aria-label={etiqueta}>
