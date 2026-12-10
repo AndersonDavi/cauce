@@ -836,6 +836,23 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* Comprobación en vivo bajo un campo: girando o visto, pequeño y en línea con el texto. */
+.ui-comprobacion {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ui-comprobacion--ok {
+  color: var(--senal-ok);
+}
+.ui-giro--s,
+.ui-visto--s {
+  width: 12px;
+  height: 12px;
+}
+.ui-giro--s {
+  border-width: 1.5px;
+}
 .ui-visto path {
   stroke-dasharray: 24;
   stroke-dashoffset: 24;

@@ -513,7 +513,9 @@ export function Chip({ color, children }: { color: string; children: ReactNode }
 
 // ---------- Campo de texto ----------
 
-export function CampoTexto({ etiqueta, valor, onCambio, tipo = "text", obligatorio, error, placeholder, autoComplete, id }: {
+export function CampoTexto({ etiqueta, valor, onCambio, tipo = "text", obligatorio, error, placeholder, autoComplete, id, ayuda }: {
+  /** Línea bajo el campo cuando no hay error: una pista o el resultado de una comprobación (`Comprobacion`). */
+  ayuda?: ReactNode;
   etiqueta: string;
   valor: string;
   onCambio: (v: string) => void;
@@ -541,8 +543,24 @@ export function CampoTexto({ etiqueta, valor, onCambio, tipo = "text", obligator
         aria-invalid={!!error}
         aria-required={obligatorio}
       />
-      {error && <span className="ui-campo__error">{error}</span>}
+      {error ? <span className="ui-campo__error">{error}</span> : ayuda && <span className="ui-campo__ayuda">{ayuda}</span>}
     </label>
+  );
+}
+
+/** Resultado de una comprobación en vivo bajo un campo (p. ej. si un correo está libre): girando mientras consulta, visto si sirve. */
+export function Comprobacion({ estado, children }: { estado: "comprobando" | "ok"; children: ReactNode }) {
+  return (
+    <span className={clases("ui-comprobacion", estado === "ok" && "ui-comprobacion--ok")} role="status">
+      {estado === "comprobando" ? (
+        <span className="ui-giro ui-giro--s" aria-hidden />
+      ) : (
+        <svg className="ui-visto ui-visto--s" viewBox="0 0 24 24" aria-hidden>
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+      )}
+      {children}
+    </span>
   );
 }
 
