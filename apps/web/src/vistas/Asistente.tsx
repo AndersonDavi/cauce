@@ -95,8 +95,8 @@ export function Asistente() {
   // Las sugerencias se renuevan con cada respuesta: no repiten lo ya preguntado y siguen el hilo de la última.
   const sugerencias = useMemo(() => {
     const ultima = [...mensajes].reverse().find((m) => m.de === "asistente");
-    return sugerenciasSiguientes(mensajes.filter((m) => m.de === "usuario").map((m) => m.texto), ultima?.herramientas?.[0]?.nombre);
-  }, [mensajes]);
+    return sugerenciasSiguientes(mensajes.filter((m) => m.de === "usuario").map((m) => m.texto), ultima?.herramientas?.[0]?.nombre, c.sesion?.rol);
+  }, [mensajes, c.sesion?.rol]);
 
   const enviar = useCallback(
     async (texto: string) => {
@@ -120,6 +120,7 @@ export function Asistente() {
           zonas: c.datos.zonas,
           historial: c.historial,
           vigentes: c.vigentes,
+          usuario: c.sesion ? { nombre: c.perfil?.nombre ?? c.sesion.usuario, rol: c.sesion.rol } : undefined,
         });
         setMensajes((ms) => [...ms, { id: nuevoId(), de: "asistente", texto: r.texto, fuente: r.fuente, herramientas: r.herramientas, acciones: accionesDeTexto(r.texto, r.acciones) }]);
       } catch (e) {

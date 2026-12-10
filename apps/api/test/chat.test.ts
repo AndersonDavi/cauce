@@ -125,7 +125,7 @@ describe("una pregunta con consultas", () => {
     const [primera, segunda] = qvac.peticiones;
     expect(primera!.messages.map((m) => m.role)).toEqual(["system", "user"]);
     expect(primera!.messages[0]!.content).toContain("«territorio»");
-    expect(primera!.tools!.map((t) => t.function.name)).toEqual(["zonas_por_prioridad", "detalle_zona", "indicadores", "inmuebles_prioritarios", "explicar_inmueble", "simular_plan", "emergencias", "parametros_modelo", "ultima_carga"]);
+    expect(primera!.tools!.map((t) => t.function.name)).toEqual(["zonas_por_prioridad", "detalle_zona", "indicadores", "inmuebles_prioritarios", "explicar_inmueble", "simular_plan", "emergencias", "parametros_modelo", "ultima_carga", "mi_agenda"]);
     expect(primera!.reasoning_effort).toBe("none");
     expect(segunda!.messages.map((m) => m.role)).toEqual(["system", "user", "assistant", "tool"]);
     const zonas = resultados(segunda!)[0].zonas;
@@ -482,6 +482,18 @@ describe("sin el modelo", () => {
     const otra = await sinQvac.como("planeacion").post(RUTA).send({ pregunta: "Cuéntame algo", historial: [] }).expect(200);
     expect(otra.body.fuente).toBe("plantilla");
     expect(otra.body.texto).toMatch(/no está disponible/);
+  });
+
+  it("el funcionario de campo pregunta por su agenda; planeación ve la de todos, con el funcionario", async () => {
+    const hoy = new Date(Date.now() - 5 * 3600_000).toISOString().slice(0, 10);
+    await sinQvac.como("campo").post("/api/v1/visitas/agenda").send({ id_inmueble: "INM-00020", fecha: hoy }).expect(201);
+    const campo = await sinQvac.como("campo").post(RUTA).send({ pregunta: "¿Qué visitas tengo pendientes?", historial: [] }).expect(200);
+    expect(campo.body.herramientas.map((h: { nombre: string }) => h.nombre)).toEqual(["mi_agenda"]);
+    expect(campo.body.texto).toMatch(/^Tienes 1 visita pendiente, 1 para hoy:\n- hoy, .*: INM-00020 en /);
+    expect(campo.body.texto).not.toContain("Campo (demo)");
+    expect(campo.body.acciones).toEqual([{ etiqueta: "Ver la ruta en el mapa", ruta: "#/territorio" }]);
+    const planeacion = await sinQvac.como("planeacion").post(RUTA).send({ pregunta: "¿Qué hay en la agenda?", historial: [] }).expect(200);
+    expect(planeacion.body.texto).toMatch(/^Hay 1 visita pendiente.*INM-00020 .*, Campo \(demo\)/s);
   });
 
   it("si el servidor de inferencia está ocupado o no existe, también responde con plantilla", async () => {
