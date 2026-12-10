@@ -12,7 +12,9 @@ export type TipoHallazgo =
   /** Un número o una categoría que no se pudo leer (texto donde va un número, valor que no existe): se imputa. */
   | "valor_corregido"
   /** Dato personal que venía completo (p. ej. un teléfono): se enmascara antes de guardarlo (Ley 1581). */
-  | "dato_sensible";
+  | "dato_sensible"
+  /** Columna que pesa en el riesgo y no vino en el archivo (personas, año, material…): ids = nombres de columna. */
+  | "columna_ausente";
 
 export interface Hallazgo {
   tipo: TipoHallazgo;

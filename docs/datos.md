@@ -37,11 +37,26 @@ Verificado contra el archivo:
 | Hallazgo | Cantidad | Tratamiento |
 | --- | --- | --- |
 | Filas duplicadas (idénticas) | 5 | Se conserva una por `id_inmueble` (quedan 910) |
-| Latitud y longitud invertidas | 3: INM-00067, INM-00142, INM-00259 | Latitud fuera del rango de la ciudad (negativa) → se intercambian y se verifica que el punto caiga en su zona |
+| Latitud y longitud invertidas | 3: INM-00067, INM-00142, INM-00259 | Latitud fuera del rango de la ciudad (negativa) → se intercambian si así caen en el territorio de las zonas. No se verifica que el punto caiga dentro del polígono de su propia zona |
 | Barrio en MAYÚSCULAS | 6 filas, 5 nombres | Se normaliza contra la lista de barrios de `zonas_amenaza.geojson`, sin tildes ni mayúsculas. Ojo: pasar a "Title Case" no basta ("Villa Del Sol" ≠ "Villa del Sol") |
 | `material_predominante` vacío | 15 | "Sin dato", imputado con la moda de su zona y marcado `material_imputado` |
 | `estado_estructural` vacío | 22 | "Sin dato", imputado con la moda de su zona y marcado `estado_imputado` |
 | Construcción de 2026 en zona de amenaza | 41 (30 sin visita técnica) | No se corrige: es un hallazgo. Se marcan `construccion_nueva` y van a la medida "vigilar y controlar la ocupación" |
+
+Validaciones de cualquier archivo de inmuebles (además de lo anterior):
+
+- Formato: CSV (coma, punto y coma o tabulación; UTF-8 o la codificación de Excel en español) o XLSX (primera hoja).
+- Columnas: se reconocen aunque cambien mayúsculas, tildes, orden o separadores; «Año de construcción» y «Número de
+  pisos» o «Nro. personas» también. Si faltan las obligatorias (id, latitud, longitud, zona, barrio, localidad) no se
+  usa ninguna fila y la versión vigente no cambia. Si falta una que pesa en el riesgo (personas, material, estado, año…),
+  se usa el archivo y el reporte lo dice (`columna_ausente`).
+- Filas: se descartan las que no tienen id, coordenadas legibles, caen fuera del territorio de las zonas o traen una zona
+  que no existe (`fila_invalida`).
+- Números: solo cifras («1e6», «Infinity» o «0x10» no valen). Cada conteo tiene un rango creíble (personas 0-100, pisos
+  0-60, estrato 0-6, año 1800-hoy…); lo ilegible o fuera de rango se imputa con la mediana de la zona y queda marcado
+  (`valor_corregido`). Personas vacío no cuenta como 0 (dejaría la casa como deshabitada): se imputa. Distancias,
+  pendiente y avalúo negativos quedan sin dato.
+- Pendiente: no se validan las fechas, ni que un barrio exista si no está en la lista de su zona.
 
 Cada carga genera un `ReporteCalidad` (ver `packages/contrato/src/calidad.ts`) con estos hallazgos, los ids afectados y
 la acción tomada, que se muestra en la app.

@@ -40,6 +40,8 @@ export function numero(v: string | undefined): number | null {
   if (t === "") return null;
   if (/^-?\d{1,3}(\.\d{3}){2,}(,\d+)?$/.test(t) || /^-?\d{1,3}(\.\d{3})+,\d+$/.test(t)) t = t.replace(/\./g, "").replace(",", ".");
   else if (t.includes(",") && !t.includes(".")) t = t.replace(",", ".");
+  // Solo cifras con signo y decimales: «1e6», «Infinity» o «0x10» no son datos de un inmueble.
+  if (!/^[-+]?\d+(\.\d+)?$/.test(t) && !/^[-+]?\.\d+$/.test(t)) return Number.NaN;
   return Number(t);
 }
 export const entero = (v: string | undefined) => Math.round(numero(v) ?? 0);
@@ -54,10 +56,30 @@ export const lista = (v: string | undefined) => texto(v).split(",").map((s) => s
 // ---------- CSV ----------
 
 /** Nombres alternativos que se ven en archivos reales. */
-const ALIAS: Record<string, string> = { lat: "latitud", lon: "longitud", lng: "longitud", long: "longitud", id: "id_inmueble", codigo: "id_inmueble" };
-/** "ID Inmueble", "id-inmueble" e "Id_Inmueble" son la misma columna. */
+const ALIAS: Record<string, string> = {
+  lat: "latitud",
+  lon: "longitud",
+  lng: "longitud",
+  long: "longitud",
+  id: "id_inmueble",
+  codigo: "id_inmueble",
+  anio: "anio_construccion_aprox",
+  anio_construccion: "anio_construccion_aprox",
+  anio_de_construccion: "anio_construccion_aprox",
+  pisos: "num_pisos",
+  personas: "num_personas",
+  hogares: "num_hogares",
+};
+/**
+ * "ID Inmueble", "id-inmueble" e "Id_Inmueble" son la misma columna. «Año» pierde la tilde de la ñ y queda «ano»: se
+ * escribe «anio», como en la plantilla. «Número de pisos», «Nro. pisos» o «N° pisos» quedan como «num_pisos».
+ */
 export const normalizarColumna = (s: string) => {
-  const k = clave(s).replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  const k = clave(s)
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "")
+    .replace(/(^|_)ano(?=_|$)/g, "$1anio")
+    .replace(/^(numero|nro|no|n)_(de_)?/, "num_");
   return ALIAS[k] ?? k;
 };
 
@@ -155,6 +177,34 @@ export const COLUMNAS_INMUEBLES = [
 
 /** Columnas sin las que no se puede ubicar ni puntuar un inmueble. */
 export const COLUMNAS_OBLIGATORIAS = ["id_inmueble", "latitud", "longitud", "id_zona", "barrio", "localidad"];
+/** Columnas que pesan en el riesgo: si no vienen, el archivo se usa, pero el reporte lo dice. */
+const COLUMNAS_QUE_PESAN = [
+  "num_personas",
+  "menores_5",
+  "adultos_mayores",
+  "personas_discapacidad",
+  "material_predominante",
+  "estado_estructural",
+  "tipo_ocupacion",
+  "anio_construccion_aprox",
+  "eventos_previos",
+];
+/**
+ * Rango creíble de cada número entero. Fuera de él (1.000.000 personas, 500 pisos, estrato 9, año 3025) el valor se
+ * trata como ilegible: se imputa con la zona y queda marcado. El vacío sigue contando como 0, salvo en personas.
+ */
+const RANGO: Record<"estrato" | "num_pisos" | "num_hogares" | "num_personas" | "menores_5" | "adultos_mayores" | "personas_discapacidad" | "eventos_previos" | "area_construida_m2" | "anio_construccion_aprox", [number, number]> = {
+  estrato: [0, 6],
+  num_pisos: [0, 60],
+  num_hogares: [0, 30],
+  num_personas: [0, 100],
+  menores_5: [0, 100],
+  adultos_mayores: [0, 100],
+  personas_discapacidad: [0, 100],
+  eventos_previos: [0, 50],
+  area_construida_m2: [0, 50_000],
+  anio_construccion_aprox: [1800, new Date().getFullYear()],
+};
 
 /** Plantilla para descargar: la cabecera del reto y una fila de ejemplo. */
 export function plantillaCsv(): string {
@@ -184,6 +234,7 @@ const ESTADOS: EstadoEstructural[] = ["Bueno", "Regular", "Malo"];
 
 /** Orden en que se muestran los hallazgos: primero lo que se corrigió, luego lo que se marcó. */
 export const ORDEN_HALLAZGOS: Hallazgo["tipo"][] = [
+  "columna_ausente",
   "fila_invalida",
   "duplicado",
   "coordenadas_invertidas",
@@ -231,6 +282,7 @@ export function limpiarInmuebles(filas: Record<string, string>[], zonas: ZonasGe
   const cabecera = new Set(Object.keys(filas[0] ?? {}));
   const columnasFaltantes = COLUMNAS_OBLIGATORIAS.filter((c) => !cabecera.has(c));
   if (columnasFaltantes.length) return { inmuebles: [], hallazgos: [], filasLeidas: filas.length, columnasFaltantes };
+  const ausentes = COLUMNAS_QUE_PESAN.filter((c) => !cabecera.has(c));
   const area = areaTerritorio(zonas);
   const enCiudad = (lat: number, lon: number) => lat >= area.lat[0] && lat <= area.lat[1] && lon >= area.lon[0] && lon <= area.lon[1];
 
@@ -251,6 +303,8 @@ export function limpiarInmuebles(filas: Record<string, string>[], zonas: ZonasGe
     h.ids.push(id);
     hallazgos.set(tipo, h);
   };
+
+  for (const c of ausentes) anotar("columna_ausente", c, "Columna que pesa en el riesgo y no vino en el archivo: esas variables no suman al puntaje. Revisa la plantilla");
 
   // Filas repetidas: se agrupan por id antes de leerlas, para quedarse con la más completa.
   const elegidas = new Map<string, { fila: Record<string, string>; numero: number }>();
@@ -318,9 +372,10 @@ export function limpiarInmuebles(filas: Record<string, string>[], zonas: ZonasGe
     }
 
     // Números: vacío → null donde el dato es opcional; ilegible → null (opcional) o imputado (obligatorio).
-    const opcional = (campo: string) => {
+    // Distancias, pendiente y avalúo no pueden ser negativos; una pendiente de más de 300 % no es un terreno.
+    const opcional = (campo: string, maximo = Number.POSITIVE_INFINITY) => {
       const v = numero(r[campo]);
-      if (v !== null && Number.isNaN(v)) {
+      if (v !== null && (Number.isNaN(v) || v < 0 || v > maximo)) {
         corregido = true;
         return null;
       }
@@ -340,7 +395,7 @@ export function limpiarInmuebles(filas: Record<string, string>[], zonas: ZonasGe
       nivel_amenaza,
       distancia_cauce_m: opcional("distancia_cauce_m"),
       distancia_vegetacion_m: opcional("distancia_vegetacion_m"),
-      pendiente_terreno_pct: opcional("pendiente_terreno_pct"),
+      pendiente_terreno_pct: opcional("pendiente_terreno_pct", 300),
       uso: categoria(r.uso, USOS) ?? "Residencial",
       estrato: 0,
       tipo_ocupacion: categoria(r.tipo_ocupacion, OCUPACIONES) ?? "Formal",
@@ -365,15 +420,18 @@ export function limpiarInmuebles(filas: Record<string, string>[], zonas: ZonasGe
     // Uso y ocupación: si vienen pero no se reconocen, se imputan.
     if (texto(r.uso) && !categoria(r.uso, USOS)) pendientes.push({ inm, campo: "uso" });
     if (texto(r.tipo_ocupacion) && !categoria(r.tipo_ocupacion, OCUPACIONES)) pendientes.push({ inm, campo: "tipo_ocupacion" });
-    // Enteros: vacío cuenta como 0 (así viene el reto); ilegible se imputa.
+    // Enteros: vacío cuenta como 0 (así viene el reto); ilegible o fuera de rango se imputa. Personas vacío no es 0:
+    // un 0 deja la casa como deshabitada y le baja el riesgo; si la columna vino, el vacío (o un error de Excel) se imputa.
     for (const campo of ["estrato", "num_pisos", "num_hogares", "num_personas", "menores_5", "adultos_mayores", "personas_discapacidad", "eventos_previos", "area_construida_m2", "anio_construccion_aprox"] as const) {
       const v = numero(r[campo]);
-      if (v !== null && (Number.isNaN(v) || v < 0)) pendientes.push({ inm, campo });
+      const [minimo, maximo] = RANGO[campo];
+      if (v === null && campo === "num_personas" && cabecera.has(campo)) pendientes.push({ inm, campo });
+      else if (v !== null && (Number.isNaN(v) || v < minimo || v > maximo)) pendientes.push({ inm, campo });
       else inm[campo] = Math.round(v ?? 0);
     }
     if (corregido) {
       marcas.push("valor_corregido");
-      anotar("valor_corregido", id, "Número o categoría ilegible: se usa lo más común de la zona (el nivel de amenaza, según el polígono donde cae)");
+      anotar("valor_corregido", id, "Número ilegible o fuera de rango, o categoría que no existe: se usa lo más común de la zona (el nivel de amenaza, según el polígono donde cae)");
     }
     inmuebles.push(inm);
   }
@@ -388,7 +446,7 @@ export function limpiarInmuebles(filas: Record<string, string>[], zonas: ZonasGe
     else inm[campo] = mediana(vecinos.map((o) => o[campo])) ?? 0;
     if (!inm.marcas.includes("valor_corregido")) {
       inm.marcas.push("valor_corregido");
-      anotar("valor_corregido", inm.id_inmueble, "Número o categoría ilegible: se usa lo más común de la zona (el nivel de amenaza, según el polígono donde cae)");
+      anotar("valor_corregido", inm.id_inmueble, "Número ilegible o fuera de rango, o categoría que no existe: se usa lo más común de la zona (el nivel de amenaza, según el polígono donde cae)");
     }
   }
 
