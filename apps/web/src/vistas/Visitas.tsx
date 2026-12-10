@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { Inmueble, ResultadoInmueble, Visita } from "@cauce/contrato";
-import { Aviso, AreaTexto, Boton, BotonEnlace, Chip, ChipNivel, COLOR_NIVEL, Esqueleto, Segmentado, Selector, Tarjeta, fechaLarga, numero } from "../ui";
+import { Aviso, AreaTexto, Boton, BotonEnlace, Chip, ChipNivel, Cifra, COLOR_NIVEL, EstadoVacio, Esqueleto, IconoVisitas, Segmentado, Selector, Tarjeta, fechaLarga, numero } from "../ui";
 import { useCauce } from "../estado/cauce";
 import { comoLlegar, enviarPendientes, listarVisitas, MAXIMO_OBSERVACIONES, registrarVisita, visitasPendientes, type VisitaPendiente } from "../api/visitas";
 import "./visitas.css";
@@ -97,6 +97,17 @@ export function Visitas() {
   useEffect(() => {
     setMostrar(PAGINA);
   }, [zona, soloNunca]);
+  const cifras = useMemo(() => {
+    let nunca = 0;
+    let nuevas = 0;
+    for (const inm of c.inmueblePorId.values()) {
+      if (inm.marcas.includes("sin_visita_tecnica") || !inm.fecha_ultima_visita) nunca++;
+      if (inm.marcas.includes("construccion_nueva")) nuevas++;
+    }
+    const hoy = new Date().toDateString();
+    const deHoy = (visitas ?? []).filter((v) => new Date(v.fecha).toDateString() === hoy).length;
+    return { nunca, nuevas, deHoy };
+  }, [c.inmueblePorId, visitas]);
 
   if (!c.datos) return <Esqueleto alto={320} />;
 
@@ -123,6 +134,72 @@ export function Visitas() {
     );
   }
 
+  const avisos = (
+    <>
+      {aviso && <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso>}
+      {pendientes.length > 0 && (
+        <Aviso>
+          {numero(pendientes.length)} visita{pendientes.length === 1 ? "" : "s"} guardada{pendientes.length === 1 ? "" : "s"} en el celular, sin enviar: se envían solas cuando vuelva la conexión.
+        </Aviso>
+      )}
+      {error && <Aviso tipo="error">{error}</Aviso>}
+    </>
+  );
+
+  if (!esCampo) {
+    const primeros = porVisitar.slice(0, 8);
+    return (
+      <div className="visitas">
+        <div className="visitas__contenido visitas__contenido--ancho">
+          <div>
+            <h2 className="visitas__titulo">Visitas de campo</h2>
+            <p className="visitas__nota">
+              El funcionario de campo las registra desde el celular, en el orden de riesgo del plan; sin señal se guardan en el teléfono y se envían solas. El estado observado no cambia el puntaje hasta la próxima carga de datos.
+            </p>
+          </div>
+          {avisos}
+          <Tarjeta className="visitas__cifras">
+            <Cifra valor={visitas ? numero(visitas.length) : "…"} etiqueta="visitas registradas" detalle={`${numero(cifras.deHoy)} hoy`} />
+            <Cifra valor={numero(porVisitar.length)} etiqueta="inmuebles por visitar" detalle="riesgo crítico o alto, o marcados" color={COLOR_NIVEL.critico} />
+            <Cifra valor={numero(cifras.nunca)} etiqueta="nunca visitados" detalle="sin visita técnica registrada" color="var(--senal-aviso)" />
+            <Cifra valor={numero(cifras.nuevas)} etiqueta="construcciones nuevas" detalle="marcadas en los datos" />
+          </Tarjeta>
+          <div className="visitas__columnas">
+            <section className="visitas__seccion" aria-label="Visitas registradas">
+              <h3 className="visitas__subtitulo">Registradas</h3>
+              <Registradas visitas={visitas} pendientes={pendientes} conFuncionario inmueblePorId={c.inmueblePorId} />
+            </section>
+            <section className="visitas__seccion" aria-label="Por visitar primero">
+              <h3 className="visitas__subtitulo">Por visitar primero</h3>
+              <p className="visitas__nota">Así le aparecen al funcionario de campo: primero los de mayor riesgo.</p>
+              <ul className="visitas__lista">
+                {primeros.map(({ inm, r }) => (
+                  <li key={inm.id_inmueble}>
+                    <Tarjeta className="visitas__tarjeta">
+                      <div className="visitas__cabecera">
+                        <span className="visitas__posicion">#{numero(r.posicion)}</span>
+                        <ChipNivel nivel={r.nivel} />
+                        {visitadoHoy.has(inm.id_inmueble) && <Chip color={COLOR_NIVEL.bajo}>Visitado hoy</Chip>}
+                      </div>
+                      <strong>{inm.direccion_aprox}</strong>
+                      <span className="visitas__sub">
+                        {inm.barrio} · {nombreZona.get(inm.id_zona) ?? inm.id_zona}
+                        {motivos(inm).length ? ` · ${motivos(inm).join(" · ")}` : ""}
+                      </span>
+                    </Tarjeta>
+                  </li>
+                ))}
+              </ul>
+              {porVisitar.length > primeros.length && (
+                <p className="visitas__nota">Y {numero(porVisitar.length - primeros.length)} más: la lista completa la ve el funcionario de campo en su celular.</p>
+              )}
+            </section>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="visitas">
       <div className="visitas__contenido">
@@ -143,13 +220,7 @@ export function Visitas() {
             <p className="visitas__nota">Las registra el funcionario de campo desde el celular. El estado observado no cambia el puntaje hasta la próxima carga de datos.</p>
           </div>
         )}
-        {aviso && <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso>}
-        {pendientes.length > 0 && (
-          <Aviso>
-            {numero(pendientes.length)} visita{pendientes.length === 1 ? "" : "s"} guardada{pendientes.length === 1 ? "" : "s"} en el celular, sin enviar: se envían solas cuando vuelva la conexión.
-          </Aviso>
-        )}
-        {error && <Aviso tipo="error">{error}</Aviso>}
+        {avisos}
 
         {pestana === "por_visitar" ? (
           <>
@@ -197,17 +268,42 @@ export function Visitas() {
             )}
           </>
         ) : (
-          <Registradas visitas={visitas} pendientes={pendientes} conFuncionario={!esCampo} inmueblePorId={c.inmueblePorId} />
+          <Registradas visitas={visitas} pendientes={pendientes} conFuncionario={false} inmueblePorId={c.inmueblePorId} onIrAPorVisitar={() => setPestana("por_visitar")} />
         )}
       </div>
     </div>
   );
 }
 
-function Registradas({ visitas, pendientes, conFuncionario, inmueblePorId }: { visitas: Visita[] | null; pendientes: VisitaPendiente[]; conFuncionario: boolean; inmueblePorId: Map<string, Inmueble> }) {
+function Registradas({ visitas, pendientes, conFuncionario, inmueblePorId, onIrAPorVisitar }: {
+  visitas: Visita[] | null;
+  pendientes: VisitaPendiente[];
+  conFuncionario: boolean;
+  inmueblePorId: Map<string, Inmueble>;
+  /** Solo el funcionario de campo: desde el estado vacío, a la lista por visitar. */
+  onIrAPorVisitar?: () => void;
+}) {
   if (!visitas) return <Esqueleto alto={160} />;
   const filas = [...pendientes.map((p) => ({ ...p, id: p.id_local, pendiente: true })), ...visitas.map((v) => ({ ...v, id: v.id_visita, pendiente: false }))];
-  if (!filas.length) return <p className="visitas__nota">Todavía no hay visitas registradas.</p>;
+  if (!filas.length)
+    return (
+      <EstadoVacio
+        icono={<IconoVisitas />}
+        titulo="Todavía no hay visitas"
+        detalle={
+          onIrAPorVisitar
+            ? "Elige un inmueble en «Por visitar», llega con «Cómo llegar» y registra el estado que viste. Sin señal, la visita se guarda en el celular."
+            : "Cuando el funcionario de campo registre una desde el celular aparece aquí, con el estado que vio, sus observaciones y quién la hizo."
+        }
+        accion={
+          onIrAPorVisitar && (
+            <Boton variante="primario" tamano="s" onClick={onIrAPorVisitar}>
+              Ver por visitar
+            </Boton>
+          )
+        }
+      />
+    );
   return (
     <ul className="visitas__lista">
       {filas.map((v) => {
