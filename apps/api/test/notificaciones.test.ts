@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { EntradaAuditoria, Notificacion } from "@cauce/contrato";
 import { leerCsv } from "../src/cleaning/referencia.js";
+import { leerConfig } from "../src/config.js";
 import { crearPrueba, type Prueba } from "./ayudas.js";
 
 const SAMPLE = join(import.meta.dirname, "..", "..", "..", "data", "sample");
@@ -159,5 +160,78 @@ describe("Telegram y correo reales", () => {
     const hogar = ((await prueba.como("planeacion").get("/api/v1/notificaciones").expect(200)).body as Notificacion[]).find((x) => x.tipo === "hogar")!;
     expect((await prueba.como("planeacion").post(`/api/v1/notificaciones/${hogar.id_notificacion}/aprobar`).send({}).expect(200)).body.estado).toBe("simulada");
     expect(llamadas).toEqual([]);
+  });
+});
+
+describe("WhatsApp real (Cloud API de Meta)", () => {
+  let prueba: Prueba;
+  const llamadas: { url: string; init: RequestInit }[] = [];
+  let respuestas: number[] = [];
+
+  beforeAll(async () => {
+    // Nada sale a internet: fetch se reemplaza y se anota cada llamada.
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      llamadas.push({ url: String(url), init: init ?? {} });
+      return new Response("{}", { status: respuestas.shift() ?? 200 });
+    });
+    prueba = await crearPrueba({ WHATSAPP_TOKEN: "token-meta-de-prueba", WHATSAPP_PHONE_NUMBER_ID: "1098765", WHATSAPP_DESTINOS: "+57 300 111 2222, 573003334444" });
+  });
+  afterEach(() => {
+    llamadas.length = 0;
+    respuestas = [];
+  });
+  afterAll(async () => {
+    vi.restoreAllMocks();
+    await prueba.app.close();
+  });
+
+  const bandeja = async (): Promise<Notificacion[]> => (await prueba.como("planeacion").get("/api/v1/notificaciones").expect(200)).body;
+  const borradorWhatsapp = async (): Promise<Notificacion> => (await bandeja()).find((n) => n.canal === "whatsapp" && n.estado === "borrador")!;
+
+  it("cada alerta deja un solo borrador de WhatsApp, aunque el canal salga de verdad", async () => {
+    const lista = await bandeja();
+    expect(lista).toHaveLength(20);
+    expect(lista.filter((n) => n.canal === "whatsapp")).toHaveLength(10);
+  });
+
+  it("sale a cada número de prueba, con el asunto en negrita y sin el token en la respuesta", async () => {
+    const n = await borradorWhatsapp();
+    const r = await prueba.como("planeacion").post(`/api/v1/notificaciones/${n.id_notificacion}/aprobar`).send({}).expect(200);
+    expect(r.body.estado).toBe("enviada");
+    expect(llamadas.map((l) => l.url)).toEqual(["https://graph.facebook.com/v23.0/1098765/messages", "https://graph.facebook.com/v23.0/1098765/messages"]);
+    expect((llamadas[0]!.init.headers as Record<string, string>).Authorization).toBe("Bearer token-meta-de-prueba");
+    const cuerpos = llamadas.map((l) => JSON.parse(String(l.init.body)));
+    expect(cuerpos.map((c) => c.to)).toEqual(["573001112222", "573003334444"]);
+    expect(cuerpos[0]).toMatchObject({ messaging_product: "whatsapp", type: "text" });
+    expect(cuerpos[0].text.body).toMatch(/^\*Alerta de .+\*\n\n/);
+    expect(cuerpos[0].text.body.endsWith(n.mensaje)).toBe(true);
+    expect(JSON.stringify(r.body)).not.toContain("token-meta-de-prueba");
+  });
+
+  it("basta con que Meta acepte un número; si rechaza todos, queda fallida", async () => {
+    respuestas = [500, 200];
+    expect((await prueba.como("planeacion").post(`/api/v1/notificaciones/${(await borradorWhatsapp()).id_notificacion}/aprobar`).send({}).expect(200)).body.estado).toBe("enviada");
+    respuestas = [401, 401];
+    expect((await prueba.como("planeacion").post(`/api/v1/notificaciones/${(await borradorWhatsapp()).id_notificacion}/aprobar`).send({}).expect(200)).body.estado).toBe("fallida");
+  });
+
+  it("un aviso de WhatsApp a hogares nunca sale a internet", async () => {
+    await prueba.como("planeacion").post("/api/v1/notificaciones").send({ tipo: "hogar", canal: "whatsapp", id_zona: "ZI-01", mensaje: "Aviso de prueba" }).expect(201);
+    const hogar = (await bandeja()).find((x) => x.tipo === "hogar")!;
+    expect((await prueba.como("planeacion").post(`/api/v1/notificaciones/${hogar.id_notificacion}/aprobar`).send({}).expect(200)).body.estado).toBe("simulada");
+    expect(llamadas).toEqual([]);
+  });
+});
+
+describe("configuración de WhatsApp", () => {
+  it("sin alguna de las tres variables el canal queda simulado", () => {
+    expect(leerConfig({ WHATSAPP_TOKEN: "t", WHATSAPP_PHONE_NUMBER_ID: "1" }).whatsapp).toBeNull();
+    expect(leerConfig({ WHATSAPP_TOKEN: "t", WHATSAPP_DESTINOS: "573001112222" }).whatsapp).toBeNull();
+  });
+
+  it("limpia los números, quita repetidos y no arranca con uno que no se entiende", () => {
+    const w = leerConfig({ WHATSAPP_TOKEN: "t", WHATSAPP_PHONE_NUMBER_ID: "1", WHATSAPP_DESTINOS: "+57 (300) 111-2222, 573001112222", WHATSAPP_API_VERSION: "v24.0" }).whatsapp;
+    expect(w).toEqual({ token: "t", idNumero: "1", destinos: ["573001112222"], version: "v24.0" });
+    expect(() => leerConfig({ WHATSAPP_TOKEN: "t", WHATSAPP_PHONE_NUMBER_ID: "1", WHATSAPP_DESTINOS: "300-abc" })).toThrow(/WHATSAPP_DESTINOS/);
   });
 });

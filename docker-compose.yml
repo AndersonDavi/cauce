@@ -28,9 +28,13 @@ services:
       SUPERADMIN_CLAVE: ${SUPERADMIN_CLAVE:-}
       # Dirección con la que la gente abre la web: va en los enlaces de invitación y, si es pública, en el logo de los correos.
       URL_WEB: ${URL_WEB:-http://127.0.0.1:8080}
-      # Avisos reales por Telegram y correo (Brevo). Sin estas variables, esos canales quedan simulados.
+      # Avisos reales por Telegram, WhatsApp (Meta) y correo (Brevo). Sin estas variables, esos canales quedan simulados.
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_DESTINOS: ${WHATSAPP_DESTINOS:-}
+      WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-}
       ENVIO_SIN_REVISION_MIN: ${ENVIO_SIN_REVISION_MIN:-10}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       CORREO_REMITENTE: ${CORREO_REMITENTE:-}
