@@ -189,10 +189,19 @@
 .mapa__controles .ui-segmentado__opcion[aria-pressed="true"] {
   color: var(--sobre-tinta);
 }
-.mapa__leyendas {
+.mapa__pie {
   position: absolute;
   left: var(--margen-mapa);
   bottom: var(--margen-mapa);
+  /* Deja libre la esquina derecha (asistente) y no pasa del alto del mapa. */
+  max-width: calc(100% - 2 * var(--margen-mapa) - 72px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--esp-2);
+  pointer-events: none;
+}
+.mapa__leyendas {
   display: flex;
   gap: var(--esp-2);
   align-items: flex-end;
@@ -1288,24 +1297,17 @@
   }
 }
 
-/* Ruta de hoy (agenda de visitas) sobre el mapa. */
+/* Ruta de hoy (agenda de visitas): en el pie izquierdo del mapa, encima de las leyendas. */
 .mapa__ruta {
-  position: absolute;
-  /* Arriba a la derecha, bajo los botones de zoom: abajo están las leyendas y el asistente. */
-  top: var(--margen-mapa);
-  right: calc(var(--margen-mapa) + 44px);
-  z-index: 2;
+  pointer-events: auto;
   display: grid;
   gap: 4px;
-  width: min(380px, calc(100% - 2 * var(--margen-mapa)));
+  width: min(360px, 100%);
   padding: 10px 12px;
   border: 1px solid var(--borde);
   border-radius: var(--radio-m);
   background: var(--elevada);
   box-shadow: var(--sombra-suave);
-}
-.mapa__ruta--alta {
-  top: var(--margen-mapa);
 }
 .mapa__ruta-titulo {
   font-size: var(--texto-s);
@@ -1321,13 +1323,4 @@
   flex-wrap: wrap;
   gap: var(--esp-2);
   margin-top: 4px;
-}
-/* En un mapa angosto los controles ocupan la fila de arriba: la ruta baja a la siguiente. */
-@container mapa (max-width: 760px) {
-  .mapa__ruta {
-    top: calc(var(--margen-mapa) + 48px);
-    left: var(--margen-mapa);
-    right: calc(var(--margen-mapa) + 44px);
-    width: auto;
-  }
 }

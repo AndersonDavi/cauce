@@ -164,8 +164,16 @@ export function CauceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (llaveDatos === null || (MODO === "real" && sesion?.rol === "publico")) return;
     setError(null);
-    cargarDatos().then(
+    // Si la API no responde (se está reiniciando o no hay red), se reintenta sola: cuando vuelve, o carga los datos o
+    // responde 401 a un token que ya no conoce y la guardia de sesión lleva al ingreso. Sin esto la pantalla se quedaba
+    // esperando para siempre.
+    let vivo = true;
+    let intento = 0;
+    let espera: ReturnType<typeof setTimeout> | undefined;
+    const intentar = (): Promise<void> => cargarDatos().then(
       (d) => {
+        if (!vivo) return;
+        setError(null);
         setDatos(d);
         // Con la API se parte de los pesos guardados (#38): así la lista, el plan y la API dan las mismas cifras.
         if (d.parametros) setParametros(d.parametros);
@@ -214,8 +222,21 @@ export function CauceProvider({ children }: { children: ReactNode }) {
         ]);
         setVigentes({ inmuebles: id, hogares: id, zonas: id, eventos: id, costos: id });
       },
-      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+      (e: unknown) => {
+        if (!vivo) return;
+        const texto = e instanceof Error ? e.message : String(e);
+        // Sin respuesta de la API (red caída) o un 5xx del proxy o del servidor: se reintenta. Otro error se muestra.
+        const sinServidor = MODO === "real" && (e instanceof TypeError || /^5\d\d /.test(texto));
+        if (!sinServidor) return setError(texto);
+        setError("no hay conexión con el servidor. Se vuelve a intentar sola en unos segundos.");
+        espera = setTimeout(() => void intentar(), Math.min(10_000, 2_000 * ++intento));
+      },
     );
+    void intentar();
+    return () => {
+      vivo = false;
+      clearTimeout(espera);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [llaveDatos]);
 
