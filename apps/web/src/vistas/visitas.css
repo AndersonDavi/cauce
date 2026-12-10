@@ -172,3 +172,40 @@
   flex-direction: column;
   gap: var(--esp-3);
 }
+
+/* Barra de la agenda: lista o calendario y, al lado, los filtros rápidos por estado. */
+.visitas__agenda-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+.visitas__agenda-barra > .ui-segmentado--lleno {
+  flex: 1 1 260px;
+}
+.visitas__cuenta {
+  margin-left: 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+/* Cada cita de la agenda lleva una franja del color de su estado a la izquierda; la atrasada, además, un tinte rojo. */
+.visitas__cita {
+  border-left: 3px solid var(--borde);
+}
+.visitas__cita--pendiente {
+  border-left-color: var(--tinta);
+}
+.visitas__cita--atrasada {
+  border-left-color: var(--senal-alerta);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--senal-alerta) 9%, transparent), transparent 50%), var(--elevada);
+}
+.visitas__cita--hecha {
+  border-left-color: #f2c94c;
+}
+.visitas__quien {
+  margin-left: auto;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--apagado);
+}

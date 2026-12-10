@@ -6,10 +6,10 @@
 // - Mis visitas: lo registrado, con el riesgo que tendría la vivienda con lo observado.
 // Planeación ve las cifras, la agenda de todos y lo registrado, y también puede programar.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { FuncionarioCampo, InmuebleMapa, ParametrosModelo, ResultadoInmueble, Visita, VisitaProgramada } from "@cauce/contrato";
 import { ETIQUETA_MOTIVO, priorizarVisitas, riesgoConVisita, type MotivoVisita, type PrioridadVisita } from "@cauce/motor";
-import { Aviso, AreaTexto, Boton, BotonEnlace, Calendario, Chip, ElegirPersona, ChipNivel, Cifra, COLOR_NIVEL, Dialogo, ETIQUETA_NIVEL, EstadoVacio, Esqueleto, IconoVisitas, Segmentado, Selector, Tarjeta, fechaLarga, numero } from "../ui";
+import { Aviso, AreaTexto, Boton, BotonEnlace, Calendario, Chip, ElegirPersona, ChipNivel, Cifra, COLOR_NIVEL, Dialogo, ETIQUETA_NIVEL, EstadoVacio, Esqueleto, IconoAgendado, IconoAgendar, IconoAlerta, IconoHecha, IconoObraNueva, IconoReloj, IconoSinDato, IconoSinVisita, IconoVisitas, Segmentado, Selector, Tarjeta, fechaLarga, numero } from "../ui";
 import { useCauce } from "../estado/cauce";
 import {
   comoLlegar,
@@ -40,12 +40,24 @@ const ESTADOS = [
   { valor: "sin_revisar", etiqueta: "No se pudo revisar" },
 ];
 
+/** Cada motivo con su color y su ícono, para distinguirlos de un vistazo (y de los colores de nivel de riesgo). */
 const COLOR_MOTIVO: Record<MotivoVisita, string> = {
   nueva_sin_visita: "var(--senal-aviso)",
-  dato_faltante: "var(--senal-aviso)",
-  nunca_visitado: COLOR_NIVEL.medio,
+  dato_faltante: "#a78bfa",
+  nunca_visitado: "#2dd4bf",
   riesgo: COLOR_NIVEL.alto,
 };
+const ICONO_MOTIVO: Record<MotivoVisita, ReactNode> = {
+  nueva_sin_visita: <IconoObraNueva tamano={14} />,
+  dato_faltante: <IconoSinDato tamano={14} />,
+  nunca_visitado: <IconoSinVisita tamano={14} />,
+  riesgo: <IconoAlerta tamano={14} />,
+};
+const ChipMotivo = ({ m }: { m: MotivoVisita }) => (
+  <Chip color={COLOR_MOTIVO[m]} icono={ICONO_MOTIVO[m]}>
+    {ETIQUETA_MOTIVO[m]}
+  </Chip>
+);
 
 /** "Hoy", "Mañana" o la fecha larga. */
 function nombreDia(fecha: string): string {
@@ -203,7 +215,11 @@ export function Visitas() {
           <span className="visitas__posicion">#{numero(r.posicion)}</span>
           <ChipNivel nivel={r.nivel} />
           {visitadoHoy.has(inm.id_inmueble) && <Chip color={COLOR_NIVEL.bajo}>Visitado hoy</Chip>}
-          {p && <Chip color="var(--tinta)">Agendada · {nombreDia(p.fecha)}</Chip>}
+          {p && (
+            <Chip color={COLOR_ESTADO.pendiente} icono={<IconoAgendado tamano={14} />}>
+              Agendada · {nombreDia(p.fecha)}
+            </Chip>
+          )}
         </div>
         <strong className="visitas__direccion">{inm.direccion_aprox}</strong>
         <span className="visitas__sub">
@@ -212,21 +228,27 @@ export function Visitas() {
         <div className="visitas__motivos">
           {/* "Riesgo alto o crítico" ya lo dice el chip de nivel. */}
           {motivos.filter((m) => m !== "riesgo").map((m) => (
-            <Chip key={m} color={COLOR_MOTIVO[m]}>
-              {ETIQUETA_MOTIVO[m]}
-            </Chip>
+            <ChipMotivo key={m} m={m} />
           ))}
         </div>
         {inm.fecha_ultima_visita && <span className="visitas__sub">Última visita: {fechaLarga(inm.fecha_ultima_visita)}</span>}
-        <div className={acciones === "campo" ? "visitas__acciones visitas__acciones--tres" : "visitas__acciones"}>
+        <div className={acciones === "campo" ? "visitas__acciones visitas__acciones--tres" : "visitas__acciones visitas__acciones--una"}>
           {acciones === "campo" && (
             <BotonEnlace tamano="s" href={comoLlegar(inm.latitud, inm.longitud)} target="_blank" rel="noopener noreferrer">
               Cómo llegar
             </BotonEnlace>
           )}
-          <Boton tamano="s" disabled={!!p} onClick={() => setAgendando(prioridad)}>
-            {p ? "En la agenda" : "Agendar"}
-          </Boton>
+          {p ? (
+            <Boton tamano="s" variante="fantasma" disabled>
+              <IconoAgendado tamano={16} />
+              En la agenda
+            </Boton>
+          ) : (
+            <Boton tamano="s" variante={acciones === "campo" ? "secundario" : "primario"} onClick={() => setAgendando(prioridad)}>
+              <IconoAgendar tamano={16} />
+              Agendar
+            </Boton>
+          )}
           {acciones === "campo" && (
             <Boton tamano="s" variante="primario" onClick={() => setVisitando(inm.id_inmueble)}>
               Registrar visita
@@ -288,7 +310,7 @@ export function Visitas() {
           <div className="visitas__columnas">
             <section className="visitas__seccion" aria-label="Agenda y visitas registradas">
               <h3 className="visitas__subtitulo">Agenda</h3>
-              <Agenda agenda={agenda} inmueblePorId={c.inmueblePorId} conFuncionario onQuitar={quitar} />
+              <Agenda agenda={agenda} inmueblePorId={c.inmueblePorId} resultadoPorId={c.resultadoPorId} conFuncionario onQuitar={quitar} />
               <h3 className="visitas__subtitulo">Registradas</h3>
               <Registradas visitas={visitas} pendientes={pendientes} conFuncionario inmueblePorId={c.inmueblePorId} resultadoPorId={c.resultadoPorId} parametros={c.parametros} />
             </section>
@@ -352,6 +374,7 @@ export function Visitas() {
           <Agenda
             agenda={agenda}
             inmueblePorId={c.inmueblePorId}
+            resultadoPorId={c.resultadoPorId}
             onQuitar={quitar}
             onRegistrar={(id) => setVisitando(id)}
             onIrAPorVisitar={() => setPestana("por_visitar")}
@@ -444,11 +467,9 @@ function DialogoAgendar({ prioridad, zona, funcionarios, agenda, onCerrar, onAge
             <span className="visitas__sub">Por qué visitarla:</span>
             <div className="visitas__motivos">
               {prioridad.motivos.filter((m) => m !== "riesgo").map((m) => (
-                <Chip key={m} color={COLOR_MOTIVO[m]}>
-                  {ETIQUETA_MOTIVO[m]}
-                </Chip>
+                <ChipMotivo key={m} m={m} />
               ))}
-              {prioridad.motivos.length === 1 && prioridad.motivos[0] === "riesgo" && <Chip color={COLOR_MOTIVO.riesgo}>{ETIQUETA_MOTIVO.riesgo}</Chip>}
+              {prioridad.motivos.length === 1 && prioridad.motivos[0] === "riesgo" && <ChipMotivo m="riesgo" />}
             </div>
           </Tarjeta>
           {elige &&
@@ -501,20 +522,34 @@ function DialogoAgendar({ prioridad, zona, funcionarios, agenda, onCerrar, onAge
 }
 
 type ModoAgenda = "lista" | "calendario";
+type EstadoAgenda = "pendiente" | "atrasada" | "hecha";
+type FiltroAgenda = "todas" | EstadoAgenda;
+
+const COLOR_ESTADO: Record<EstadoAgenda, string> = { pendiente: "var(--tinta)", atrasada: "var(--senal-alerta)", hecha: COLOR_NIVEL.bajo };
+const ETIQUETA_ESTADO: Record<EstadoAgenda, string> = { pendiente: "Pendiente", atrasada: "Atrasada", hecha: "Hecha" };
+const ICONO_ESTADO: Record<EstadoAgenda, ReactNode> = {
+  pendiente: <IconoReloj tamano={14} />,
+  atrasada: <IconoAlerta tamano={14} />,
+  hecha: <IconoHecha tamano={14} />,
+};
+const estadoDe = (p: VisitaProgramada): EstadoAgenda => (p.id_visita ? "hecha" : p.fecha < hoyLocal() ? "atrasada" : "pendiente");
 
 /**
  * La agenda por día: atrasadas, hoy, mañana y después; lo hecho queda marcado. Se ve como lista (todos los días seguidos)
- * o como calendario: cada día con visitas lleva su número y, al tocarlo, salen debajo las de ese día.
+ * o como calendario (solo los meses y los días con visitas; al tocar un día, salen debajo las de ese día). Los filtros
+ * rápidos (pendientes, atrasadas, hechas) valen para las dos vistas.
  */
-function Agenda({ agenda, inmueblePorId, conFuncionario, onQuitar, onRegistrar, onIrAPorVisitar }: {
+function Agenda({ agenda, inmueblePorId, resultadoPorId, conFuncionario, onQuitar, onRegistrar, onIrAPorVisitar }: {
   agenda: VisitaProgramada[] | null;
   inmueblePorId: Map<string, InmuebleMapa>;
+  resultadoPorId: Map<string, ResultadoInmueble>;
   conFuncionario?: boolean;
   onQuitar: (p: VisitaProgramada) => void;
   onRegistrar?: (id_inmueble: string) => void;
   onIrAPorVisitar?: () => void;
 }) {
   const [modo, setModo] = useState<ModoAgenda>("lista");
+  const [filtro, setFiltro] = useState<FiltroAgenda>("todas");
   const [diaElegido, setDiaElegido] = useState<string | null>(null);
   if (!agenda) return <Esqueleto alto={120} />;
   // De lo hecho solo se ve lo de hoy en adelante: lo anterior está en las visitas registradas.
@@ -534,82 +569,113 @@ function Agenda({ agenda, inmueblePorId, conFuncionario, onQuitar, onRegistrar, 
         }
       />
     );
-  const dias = [...new Set(visibles.map((p) => p.fecha))].sort();
-  // En el calendario, sin elegir: hoy si tiene visitas; si no, el próximo día con visitas (o el último, si todo quedó atrás).
-  const dia = diaElegido ?? dias.find((d) => d >= hoyLocal()) ?? dias[dias.length - 1]!;
-  const marcas = visibles.reduce<Record<string, number>>((m, p) => ({ ...m, [p.fecha]: (m[p.fecha] ?? 0) + 1 }), {});
+  const cuenta = (e: EstadoAgenda) => visibles.filter((p) => estadoDe(p) === e).length;
+  const filtradas = filtro === "todas" ? visibles : visibles.filter((p) => estadoDe(p) === filtro);
+  const dias = [...new Set(filtradas.map((p) => p.fecha))].sort();
+  // En el calendario, sin elegir (o si el filtro dejó el día sin visitas): hoy si tiene, si no el próximo día con
+  // visitas, o el último si todo quedó atrás.
+  const dia = diaElegido && dias.includes(diaElegido) ? diaElegido : (dias.find((d) => d >= hoyLocal()) ?? dias[dias.length - 1] ?? null);
+  const marcas = filtradas.reduce<Record<string, number>>((m, p) => ({ ...m, [p.fecha]: (m[p.fecha] ?? 0) + 1 }), {});
 
   const delDia = (d: string) => {
-    const del = visibles.filter((p) => p.fecha === d);
-    const hechas = del.filter((p) => p.id_visita).length;
+    const del = filtradas.filter((p) => p.fecha === d);
+    const hechas = visibles.filter((p) => p.fecha === d && p.id_visita).length;
+    const total = visibles.filter((p) => p.fecha === d).length;
     return (
       <section key={d} className="visitas__dia">
-        <h4 className={d < hoyLocal() && hechas < del.length ? "visitas__dia-titulo visitas__dia-titulo--atrasada" : "visitas__dia-titulo"}>
-          {nombreDia(d)} {del.length > 0 && <span className="visitas__nota">· {numero(hechas)} de {numero(del.length)} hechas</span>}
+        <h4 className={d < hoyLocal() && hechas < total ? "visitas__dia-titulo visitas__dia-titulo--atrasada" : "visitas__dia-titulo"}>
+          {nombreDia(d)} <span className="visitas__nota">· {numero(hechas)} de {numero(total)} hechas</span>
         </h4>
-        {del.length === 0 ? (
-          <p className="visitas__nota">No hay visitas agendadas este día.</p>
-        ) : (
-          <ul className="visitas__lista">
-            {del.map((p) => {
-              const inm = inmueblePorId.get(p.id_inmueble);
-              return (
-                <li key={p.id_programada}>
-                  <Tarjeta className={p.id_visita ? "visitas__tarjeta visitas__tarjeta--hecha" : "visitas__tarjeta"}>
-                    <div className="visitas__cabecera">
-                      <strong>{inm?.direccion_aprox ?? p.id_inmueble}</strong>
-                      {p.id_visita ? <Chip color={COLOR_NIVEL.bajo}>Hecha</Chip> : <Chip color="var(--tinta)">Pendiente</Chip>}
-                    </div>
-                    <span className="visitas__sub">
-                      {inm ? `${inm.barrio} · ` : ""}
-                      {p.id_inmueble}
-                      {conFuncionario ? ` · ${p.funcionario}` : ""}
-                      {p.programada_por !== p.funcionario ? ` · la agendó ${p.programada_por}` : ""}
-                    </span>
-                    {!p.id_visita && (
-                      <div className={onRegistrar ? "visitas__acciones visitas__acciones--tres" : "visitas__acciones visitas__acciones--una"}>
-                        {onRegistrar && inm && (
-                          <BotonEnlace tamano="s" href={comoLlegar(inm.latitud, inm.longitud)} target="_blank" rel="noopener noreferrer">
-                            Cómo llegar
-                          </BotonEnlace>
-                        )}
-                        <Boton tamano="s" variante="fantasma" onClick={() => onQuitar(p)}>
-                          Quitar
+        <ul className="visitas__lista">
+          {del.map((p) => {
+            const inm = inmueblePorId.get(p.id_inmueble);
+            const r = resultadoPorId.get(p.id_inmueble);
+            const estado = estadoDe(p);
+            return (
+              <li key={p.id_programada}>
+                <Tarjeta className={`visitas__tarjeta visitas__cita visitas__cita--${estado}`}>
+                  <div className="visitas__cabecera">
+                    <Chip color={COLOR_ESTADO[estado]} icono={ICONO_ESTADO[estado]}>
+                      {ETIQUETA_ESTADO[estado]}
+                    </Chip>
+                    {r && <ChipNivel nivel={r.nivel} />}
+                    {conFuncionario && <span className="visitas__quien">{p.funcionario}</span>}
+                  </div>
+                  <strong className="visitas__direccion">{inm?.direccion_aprox ?? p.id_inmueble}</strong>
+                  <span className="visitas__sub">
+                    {inm ? `${inm.barrio} · ` : ""}
+                    {p.id_inmueble}
+                    {p.programada_por !== p.funcionario ? ` · la agendó ${p.programada_por}` : ""}
+                  </span>
+                  {!p.id_visita && (
+                    <div className={onRegistrar ? "visitas__acciones visitas__acciones--tres" : "visitas__acciones visitas__acciones--una"}>
+                      {onRegistrar && inm && (
+                        <BotonEnlace tamano="s" href={comoLlegar(inm.latitud, inm.longitud)} target="_blank" rel="noopener noreferrer">
+                          Cómo llegar
+                        </BotonEnlace>
+                      )}
+                      <Boton tamano="s" variante="fantasma" onClick={() => onQuitar(p)}>
+                        Quitar
+                      </Boton>
+                      {onRegistrar && (
+                        <Boton tamano="s" variante="primario" onClick={() => onRegistrar(p.id_inmueble)}>
+                          Registrar visita
                         </Boton>
-                        {onRegistrar && (
-                          <Boton tamano="s" variante="primario" onClick={() => onRegistrar(p.id_inmueble)}>
-                            Registrar visita
-                          </Boton>
-                        )}
-                      </div>
-                    )}
-                  </Tarjeta>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+                      )}
+                    </div>
+                  )}
+                </Tarjeta>
+              </li>
+            );
+          })}
+        </ul>
       </section>
     );
   };
 
+  const opcionFiltro = (valor: FiltroAgenda, etiqueta: string, n: number) => ({
+    valor,
+    etiqueta: (
+      <>
+        {etiqueta} <span className="visitas__cuenta">{numero(n)}</span>
+      </>
+    ),
+  });
+
   return (
     <div className="visitas__agenda">
-      <Segmentado<ModoAgenda>
-        etiqueta="Ver la agenda como"
-        valor={modo}
-        onCambio={setModo}
-        opciones={[
-          { valor: "lista", etiqueta: "Lista" },
-          { valor: "calendario", etiqueta: "Calendario" },
-        ]}
-      />
-      {modo === "lista" ? (
+      <div className="visitas__agenda-barra">
+        <Segmentado<ModoAgenda>
+          etiqueta="Ver la agenda como"
+          valor={modo}
+          onCambio={setModo}
+          opciones={[
+            { valor: "lista", etiqueta: "Lista" },
+            { valor: "calendario", etiqueta: "Calendario" },
+          ]}
+        />
+        <Segmentado<FiltroAgenda>
+          etiqueta="Filtrar la agenda"
+          valor={filtro}
+          onCambio={setFiltro}
+          lleno
+          opciones={[
+            opcionFiltro("todas", "Todas", visibles.length),
+            opcionFiltro("pendiente", "Pendientes", cuenta("pendiente")),
+            ...(cuenta("atrasada") ? [opcionFiltro("atrasada", "Atrasadas", cuenta("atrasada"))] : []),
+            opcionFiltro("hecha", "Hechas", cuenta("hecha")),
+          ]}
+        />
+      </div>
+      {!dias.length ? (
+        <p className="visitas__nota">No hay visitas {filtro === "hecha" ? "hechas" : filtro === "atrasada" ? "atrasadas" : "pendientes"} en la agenda.</p>
+      ) : modo === "lista" ? (
         dias.map(delDia)
       ) : (
         <div className="visitas__agenda-calendario ui-aparecer">
-          <Calendario etiqueta="Días con visitas agendadas" valor={dia} onCambio={setDiaElegido} marcas={marcas} />
-          {delDia(dia)}
+          {/* Solo se puede ir de la primera a la última fecha con visitas; los días sin visitas quedan en gris. */}
+          <Calendario etiqueta="Días con visitas agendadas" valor={dia} onCambio={setDiaElegido} marcas={marcas} soloMarcados min={dias[0]} max={dias[dias.length - 1]} />
+          {dia && delDia(dia)}
         </div>
       )}
     </div>

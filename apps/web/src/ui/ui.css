@@ -388,6 +388,24 @@
   font-weight: 600;
   white-space: nowrap;
 }
+/* Con ícono: el ícono va en el color del chip y el fondo lleva un tinte suave de ese color. */
+.ui-chip--icono {
+  padding-left: 6px;
+  background: color-mix(in srgb, var(--chip) 16%, var(--relleno));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chip) 30%, transparent);
+}
+.ui-chip__icono {
+  display: inline-flex;
+  color: var(--chip);
+}
+.ui-chip__icono svg {
+  stroke-width: 2;
+}
+/* Ícono dentro de un botón: a la izquierda del texto. */
+.ui-boton > svg {
+  flex: none;
+  margin-left: -2px;
+}
 
 /* Barra de aporte */
 .ui-barra {
