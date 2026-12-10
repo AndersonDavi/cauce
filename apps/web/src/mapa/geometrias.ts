@@ -48,6 +48,19 @@ export function etiquetasZonas(zonas: { features: { geometry: { type: string; co
   return { type: "FeatureCollection" as const, features };
 }
 
+/** Centro de cada zona (promedio de los vértices de su polígono): donde va el punto de riesgo de la vista pública. */
+export function centrosZonas(zonas: Parameters<typeof etiquetasZonas>[0]) {
+  const features = zonas.features
+    .filter((f) => f.properties.elemento === "zona" && f.properties.nivel_amenaza === "media" && f.geometry.type === "Polygon")
+    .map((f) => {
+      const anillo = (f.geometry.coordinates as Posicion[][])[0]!.slice(0, -1);
+      const x = anillo.reduce((s, p) => s + p[0], 0) / anillo.length;
+      const y = anillo.reduce((s, p) => s + p[1], 0) / anillo.length;
+      return { type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [x, y] }, properties: { id_zona: f.properties.id_zona } };
+    });
+  return { type: "FeatureCollection" as const, features };
+}
+
 // ---------- Contorno de la selección ----------
 
 const M_POR_GRADO_LON_EN_ECUADOR = 111_320;

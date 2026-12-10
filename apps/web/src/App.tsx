@@ -38,7 +38,8 @@ import { Detalle } from "./vistas/Detalle";
 import { Perfil } from "./vistas/Perfil";
 import { Asistente } from "./vistas/Asistente";
 import { Datos } from "./vistas/Datos";
-import { Publico } from "./vistas/Publico";
+import { Publico, useResumenPublico } from "./vistas/Publico";
+import { TRAMOS_ZONA, tramoZona } from "./api/publico";
 import { Plan } from "./vistas/Plan";
 import { Login } from "./vistas/Login";
 import { SistemaDiseno } from "./vistas/SistemaDiseno";
@@ -108,6 +109,9 @@ function Territorio({ publico }: { publico: boolean }) {
   const conPlan = !publico && c.vistaMapa === "despues";
   const { localidad, barrio, id_zona } = c.filtros;
   const seleccionZona = useMemo(() => ({ localidad, barrio, id_zona }), [localidad, barrio, id_zona]);
+  // Consulta pública: cada zona en el color de su riesgo agregado (en vez del mapa de calor por inmueble).
+  const resumenPublico = useResumenPublico();
+  const riesgoZona = useMemo(() => Object.fromEntries(resumenPublico.map((z) => [z.id_zona, COLOR_NIVEL[tramoZona(z).nivel]])), [resumenPublico]);
 
   const cambiarModo = (m: ModoMapa) => {
     localStorage.setItem("cauce.modoMapa", m);
@@ -172,6 +176,7 @@ function Territorio({ publico }: { publico: boolean }) {
             seleccionZona={seleccionZona}
             encuadre={c.filtros.id_zona || null}
             soloZonas={publico}
+            riesgoZona={publico ? riesgoZona : null}
           />
         ) : (
           <Esqueleto ancho="100%" alto="100%" style={{ borderRadius: 0 }} />
@@ -235,6 +240,7 @@ function Territorio({ publico }: { publico: boolean }) {
             <Leyenda titulo="Altura" filas={ALTURAS.slice(0, 5).map((a, i) => ({ color: a.color, etiqueta: i === 4 ? `${a.m} m o más` : `${a.m} m`, forma: "area" as const }))} />
           )}
           {!publico && <Leyenda titulo="Riesgo" filas={(["critico", "alto", "medio", "bajo"] as const).map((n) => ({ color: COLOR_NIVEL[n], etiqueta: ETIQUETA_NIVEL[n] }))} />}
+          {publico && capas.zonas && <Leyenda titulo="Riesgo de la zona" filas={TRAMOS_ZONA.map((t) => ({ color: COLOR_NIVEL[t.nivel], etiqueta: t.etiqueta }))} />}
           {(capas.zonas || capas.cauces) && (
             <Leyenda
               titulo="Amenaza"

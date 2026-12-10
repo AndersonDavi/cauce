@@ -38,3 +38,22 @@ export function resumenPublico(zonas: ZonasGeoJSON, inmuebles: Inmueble[], nivel
   }
   return [...porZona.values()];
 }
+
+/**
+ * Riesgo agregado de una zona para la consulta pública: la parte de sus inmuebles en nivel crítico o alto. Va en
+ * proporción, no en número, para que una zona grande con riesgo moderado no se vea peor que una pequeña muy crítica.
+ * Los tramos reparten las 14 zonas del sample en 3 / 5 / 3 / 3.
+ */
+export const TRAMOS_ZONA = [
+  { nivel: "critico", desde: 0.55, etiqueta: "Muy alto" },
+  { nivel: "alto", desde: 0.42, etiqueta: "Alto" },
+  { nivel: "medio", desde: 0.3, etiqueta: "Medio" },
+  { nivel: "bajo", desde: 0, etiqueta: "Bajo" },
+] as const satisfies readonly { nivel: NivelRiesgo; desde: number; etiqueta: string }[];
+
+export function tramoZona(z: ResumenZonaPublico): (typeof TRAMOS_ZONA)[number] {
+  const n = z.inmuebles_por_nivel;
+  const total = NIVELES.reduce((s, k) => s + n[k], 0);
+  const parte = total ? (n.critico + n.alto) / total : 0;
+  return TRAMOS_ZONA.find((t) => parte >= t.desde)!;
+}

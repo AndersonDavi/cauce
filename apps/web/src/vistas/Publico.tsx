@@ -4,15 +4,20 @@ import { useMemo } from "react";
 import { NIVELES } from "@cauce/contrato";
 import { Chip, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, numero } from "../ui";
 import { useCauce } from "../estado/cauce";
-import { resumenPublico } from "../api/publico";
+import { resumenPublico, tramoZona } from "../api/publico";
 
-export function Publico() {
+/** Resumen por zona de la consulta pública: con la API llega agregado (GET /publico/zonas); con los datos de ejemplo se
+ * arma aquí con la misma forma. Lo usan la lista y el color del mapa. */
+export function useResumenPublico() {
   const { datos, publico, resultadoPorId } = useCauce();
-  // Con la API llega ya agregado (GET /publico/zonas); con los datos de ejemplo se agrega aquí con la misma forma.
-  const zonas = useMemo(() => {
+  return useMemo(() => {
     const resumen = publico?.resumen ?? (datos ? resumenPublico(datos.zonas, datos.inmuebles, (id) => resultadoPorId.get(id)?.nivel) : []);
     return [...resumen].sort((a, b) => b.inmuebles_por_nivel.critico - a.inmuebles_por_nivel.critico || b.inmuebles_por_nivel.alto - a.inmuebles_por_nivel.alto);
   }, [datos, publico, resultadoPorId]);
+}
+
+export function Publico() {
+  const zonas = useResumenPublico();
 
   return (
     <div className="publico ui-aparecer">
@@ -34,7 +39,8 @@ export function Publico() {
                   )}
                 </span>
                 <span className="publico__sub">
-                  {ETIQUETA_AMENAZA[z.tipo_amenaza]} · {z.localidad.replace("Localidad ", "")}
+                  {ETIQUETA_AMENAZA[z.tipo_amenaza]} · {z.localidad.replace("Localidad ", "")} · Riesgo de la zona:{" "}
+                  <strong style={{ color: COLOR_NIVEL[tramoZona(z).nivel] }}>{tramoZona(z).etiqueta.toLowerCase()}</strong>
                 </span>
               </div>
               <div className="publico__barra" aria-label={`${niveles.critico} críticos, ${niveles.alto} altos, ${niveles.medio} medios, ${niveles.bajo} bajos`}>

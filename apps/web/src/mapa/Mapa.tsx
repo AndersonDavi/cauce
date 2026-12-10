@@ -10,7 +10,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection, Inmueble, NivelRiesgo, Punto as PuntoGeo, ResultadoInmueble, ZonasGeoJSON } from "@cauce/contrato";
 import { COLOR_AMENAZA, COLOR_NIVEL } from "../ui";
 import type { Tema } from "../estado/cauce";
-import { contornoSeleccion, etiquetasZonas, huellas, type SeleccionZona } from "./geometrias";
+import { centrosZonas, contornoSeleccion, etiquetasZonas, huellas, type SeleccionZona } from "./geometrias";
 import { CAPAS_AMENAZAS_3D, cuadroAmenazas3d, datosAmenazas3d, hayAmenazasEnVista, limpiarAfectados, montarAmenazas3d, type DatosAmenazas3d } from "./amenazas3d";
 import { apariencia, calidad, filtroEscena } from "./escena3d";
 
@@ -50,6 +50,8 @@ export interface MapaProps {
   encuadre: string | null;
   /** Vista pública: solo zonas, sin inmuebles ni mapa de calor. */
   soloZonas: boolean;
+  /** Vista pública: color de cada zona según su riesgo agregado (id_zona → color). Ningún punto de inmueble. */
+  riesgoZona?: Record<string, string> | null;
   /** En 3D: agua que sube, tierra que se desliza y llamas. */
   animar: boolean;
   /** Qué capas se ven; los inmuebles siempre. */
@@ -68,7 +70,7 @@ export interface CapasMapa {
 }
 export const TODAS_LAS_CAPAS: CapasMapa = { zonas: true, calor: true, cauces: true, nombres: true, relieve: true, edificios: true };
 /** Al entrar: todo menos el relieve y los edificios, que tapan los inmuebles (se prenden desde "Capas"). */
-export const CAPAS_POR_DEFECTO: CapasMapa = { ...TODAS_LAS_CAPAS, relieve: false, edificios: false };
+export const CAPAS_POR_DEFECTO: CapasMapa = { ...TODAS_LAS_CAPAS, relieve: false };
 
 /** Colores de la altura (m sobre el nivel del mar): de la orilla baja a los cerros del suroccidente. */
 export const ALTURAS: { m: number; color: string }[] = [
@@ -127,8 +129,18 @@ interface Datos {
 }
 
 /** Capas que se filtran por zona y su filtro original (se guarda la primera vez que se ve cada capa). */
-const CAPAS_POR_ZONA = ["zona-media", "zona-alta", "zona-borde", "cauce", "zona-etiqueta", "quemado", "brasas"];
+const CAPAS_POR_ZONA = ["zona-media", "zona-alta", "zona-riesgo", "zona-riesgo-punto", "zona-borde", "cauce", "zona-etiqueta", "quemado", "brasas"];
 const filtroOriginal = new Map<string, FilterSpecification | undefined>();
+
+/** Borde del punto de riesgo: el fondo del mapa, para que se despegue de las calles. */
+const fondoZona = (oscuro: boolean) => (oscuro ? "#09090b" : "#ffffff");
+
+/** Color por zona para la vista pública; sin datos, transparente. */
+function colorRiesgoZona(riesgo: Record<string, string> | null | undefined): ExpressionSpecification | string {
+  const pares = Object.entries(riesgo ?? {});
+  if (!pares.length) return "rgba(0,0,0,0)";
+  return ["match", ["get", "id_zona"], ...pares.flat(), "rgba(0,0,0,0)"] as unknown as ExpressionSpecification;
+}
 
 function filtrarZonas(m: MapaML, zonas: Set<string> | null) {
   filtroEscena.zonas = zonas;
@@ -195,14 +207,20 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
   m.addSource("huellas", { type: "geojson", data: d.huellas as never, promoteId: "id" });
   m.addSource("inmuebles", { type: "geojson", data: d.puntos as never, promoteId: "id" });
   m.addSource("etiquetas", { type: "geojson", data: d.etiquetas as never });
+  m.addSource("centros", { type: "geojson", data: centrosZonas(p.zonas) as never });
   m.addSource("contorno", { type: "geojson", data: contorno as never });
 
   // Zonas: relleno tenue y borde en el color de su amenaza (así se distingue el tipo de lejos).
   const zona = ["==", ["get", "elemento"], "zona"] as ExpressionSpecification;
   m.addLayer({ id: "zona-media", type: "fill", source: "zonas", filter: ["all", zona, ["==", ["get", "nivel_amenaza"], "media"]], paint: { "fill-color": colorPorTipo(), "fill-opacity": oscuro ? 0.1 : 0.08 } });
   m.addLayer({ id: "zona-alta", type: "fill", source: "zonas", filter: ["all", zona, ["==", ["get", "nivel_amenaza"], "alta"]], paint: { "fill-color": colorPorTipo(), "fill-opacity": oscuro ? 0.2 : 0.16 } });
+  // Vista pública: el polígono de cada zona en el color de su riesgo agregado (en vez del mapa de calor por inmueble).
+  m.addLayer({ id: "zona-riesgo", type: "fill", source: "zonas", filter: ["all", zona, ["==", ["get", "nivel_amenaza"], "media"]], paint: { "fill-color": colorRiesgoZona(p.riesgoZona), "fill-opacity": oscuro ? 0.62 : 0.55 } });
   m.addLayer({ id: "zona-borde", type: "line", source: "zonas", filter: zona, layout: { "line-join": "round" }, paint: { "line-color": colorPorTipo(), "line-width": ["match", ["get", "nivel_amenaza"], "alta", 2.2, 1.2], "line-opacity": 0.95, "line-dasharray": ["match", ["get", "nivel_amenaza"], "alta", ["literal", [1]], ["literal", [2, 2]]] } });
   m.addLayer({ id: "cauce", type: "line", source: "zonas", filter: ["==", ["get", "elemento"], "cauce"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#5b8def", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 2, 16, 6] } });
+  // Un punto del color del riesgo en el centro de cada zona, encima del cauce: en las franjas de inundación el cauce
+  // tapa casi todo el relleno.
+  m.addLayer({ id: "zona-riesgo-punto", type: "circle", source: "centros", paint: { "circle-color": colorRiesgoZona(p.riesgoZona), "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 6, 15, 9], "circle-stroke-color": fondoZona(oscuro), "circle-stroke-width": 2 } });
 
   // Lejos: mapa de calor con bandas nítidas (como curvas de nivel) en los colores de riesgo.
   // El radio crece con el zoom en base 2 para cubrir siempre el mismo terreno.
@@ -341,7 +359,12 @@ function aplicarModo(m: MapaML, p: MapaProps, base: Map<string, string>, animar:
   ver("sombras", !sat || p.capas.relieve);
   ver("altura", p.capas.relieve);
   if (m.getLayer("sombras")) m.setPaintProperty("sombras", "hillshade-exaggeration", p.capas.relieve ? 0.85 : 0.35);
-  for (const id of ["zona-media", "zona-alta", "zona-borde"]) ver(id, p.capas.zonas);
+  // En la vista pública el relleno es el del riesgo de la zona; el tipo de amenaza queda en el borde.
+  const porRiesgo = p.soloZonas && !!p.riesgoZona;
+  for (const id of ["zona-media", "zona-alta"]) ver(id, p.capas.zonas && !porRiesgo);
+  ver("zona-borde", p.capas.zonas);
+  ver("zona-riesgo", porRiesgo && p.capas.zonas);
+  ver("zona-riesgo-punto", porRiesgo && p.capas.zonas);
   ver("cauce", p.capas.cauces);
   ver("zona-etiqueta", p.capas.nombres);
   ver("edificios-3d", tres && p.capas.edificios);
@@ -480,6 +503,15 @@ export function Mapa(props: MapaProps) {
     if (m) aplicarModo(m, props, capasBase.current, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.modo, props.soloZonas, props.animar, props.capas]);
+
+  // Vista pública: color de cada zona según su riesgo agregado.
+  useEffect(() => {
+    const m = mapa.current;
+    if (m?.getLayer("zona-riesgo")) m.setPaintProperty("zona-riesgo", "fill-color", colorRiesgoZona(props.riesgoZona));
+    if (m?.getLayer("zona-riesgo-punto")) m.setPaintProperty("zona-riesgo-punto", "circle-color", colorRiesgoZona(props.riesgoZona));
+    if (m) aplicarModo(m, props, capasBase.current, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.riesgoZona]);
 
   // Simular amenazas: bucle solo en 3D, activado y con la cámara cerca (de lejos no se ven).
   useEffect(() => {
