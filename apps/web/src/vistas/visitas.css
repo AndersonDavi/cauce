@@ -209,3 +209,28 @@
   font-weight: 600;
   color: var(--apagado);
 }
+
+/* Contenido de la tarjeta de «por visitar»: cabecera, dirección, motivos. */
+.visitas__cuerpo {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+/* Planeación: la acción (Agendar / En la agenda) en una columna propia a la derecha, centrada; así la tarjeta no gasta
+   una fila solo para el botón. En una tarjeta angosta vuelve abajo. */
+.visitas__tarjeta--lado {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--esp-3);
+}
+.visitas__tarjeta--lado > .visitas__acciones {
+  margin-top: 0;
+}
+@container pagina (max-width: 480px) {
+  .visitas__tarjeta--lado {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .visitas__tarjeta--lado > .visitas__acciones {
+    margin-top: var(--esp-2);
+  }
+}

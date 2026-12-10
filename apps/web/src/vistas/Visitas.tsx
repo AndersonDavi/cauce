@@ -210,7 +210,9 @@ export function Visitas() {
     const { inm, r, motivos } = prioridad;
     const p = agendada.get(inm.id_inmueble);
     return (
-      <Tarjeta className="visitas__tarjeta">
+      // Planeación: la acción va en una columna propia a la derecha (la tarjeta queda más baja); campo: fila de tres botones.
+      <Tarjeta className={acciones === "planeacion" ? "visitas__tarjeta visitas__tarjeta--lado" : "visitas__tarjeta"}>
+        <div className="visitas__cuerpo">
         <div className="visitas__cabecera">
           <span className="visitas__posicion">#{numero(r.posicion)}</span>
           <ChipNivel nivel={r.nivel} />
@@ -232,6 +234,7 @@ export function Visitas() {
           ))}
         </div>
         {inm.fecha_ultima_visita && <span className="visitas__sub">Última visita: {fechaLarga(inm.fecha_ultima_visita)}</span>}
+        </div>
         <div className={acciones === "campo" ? "visitas__acciones visitas__acciones--tres" : "visitas__acciones visitas__acciones--una"}>
           {acciones === "campo" && (
             <BotonEnlace tamano="s" href={comoLlegar(inm.latitud, inm.longitud)} target="_blank" rel="noopener noreferrer">
@@ -593,7 +596,8 @@ function Agenda({ agenda, inmueblePorId, resultadoPorId, conFuncionario, onQuita
             const estado = estadoDe(p);
             return (
               <li key={p.id_programada}>
-                <Tarjeta className={`visitas__tarjeta visitas__cita visitas__cita--${estado}`}>
+                <Tarjeta className={`visitas__tarjeta visitas__cita visitas__cita--${estado}${onRegistrar ? "" : " visitas__tarjeta--lado"}`}>
+                  <div className="visitas__cuerpo">
                   <div className="visitas__cabecera">
                     <Chip color={COLOR_ESTADO[estado]} icono={ICONO_ESTADO[estado]}>
                       {ETIQUETA_ESTADO[estado]}
@@ -607,6 +611,7 @@ function Agenda({ agenda, inmueblePorId, resultadoPorId, conFuncionario, onQuita
                     {p.id_inmueble}
                     {p.programada_por !== p.funcionario ? ` · la agendó ${p.programada_por}` : ""}
                   </span>
+                  </div>
                   {!p.id_visita && (
                     <div className={onRegistrar ? "visitas__acciones visitas__acciones--tres" : "visitas__acciones visitas__acciones--una"}>
                       {onRegistrar && inm && (
