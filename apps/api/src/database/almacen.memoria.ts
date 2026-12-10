@@ -1,4 +1,5 @@
 import type { Carga, ConjuntoDatos, EntradaAuditoria, ParametrosModelo, Plan, Visita } from "@cauce/contrato";
+import type { ProgramadaGuardada } from "./almacen.js";
 import type { Almacen, DatosConjunto, RegistroFicha, RegistroNotificacion, Version } from "./almacen.js";
 
 /** Almacén en el proceso: para desarrollo y tests. Se pierde al reiniciar. */
@@ -12,6 +13,7 @@ export class AlmacenMemoria implements Almacen {
   private readonly registros: RegistroNotificacion[] = [];
   private readonly fichas: RegistroFicha[] = [];
   private readonly listaVisitas: Visita[] = [];
+  private listaProgramadas: ProgramadaGuardada[] = [];
 
   async guardarVersion(version: Version): Promise<void> {
     this.versiones.push(version);
@@ -121,5 +123,18 @@ export class AlmacenMemoria implements Almacen {
 
   async visitas(): Promise<Visita[]> {
     return this.listaVisitas.map((v) => ({ ...v }));
+  }
+
+  async guardarProgramada(p: ProgramadaGuardada): Promise<void> {
+    if (this.listaProgramadas.some((x) => x.id_programada === p.id_programada)) throw new Error(`Ya existe ${p.id_programada}`);
+    this.listaProgramadas.push({ ...p });
+  }
+
+  async programadas(): Promise<ProgramadaGuardada[]> {
+    return this.listaProgramadas.map((p) => ({ ...p }));
+  }
+
+  async quitarProgramada(id_programada: string): Promise<void> {
+    this.listaProgramadas = this.listaProgramadas.filter((p) => p.id_programada !== id_programada);
   }
 }

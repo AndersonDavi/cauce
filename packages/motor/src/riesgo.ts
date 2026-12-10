@@ -161,6 +161,9 @@ function social(inm: Inmueble, hogares: Hogar[]) {
   return combinar("social", t);
 }
 
+/** Vulnerabilidad física (0 a 1) de un inmueble: material, estado, ocupación, servicios, eventos y visita técnica. */
+export const vulnerabilidadFisica = (inm: Inmueble): number => fisica(inm).valor;
+
 export function nivelDe(puntaje: number, cortes: ParametrosModelo["cortes"]): NivelRiesgo {
   if (puntaje >= cortes.critico) return "critico";
   if (puntaje >= cortes.alto) return "alto";

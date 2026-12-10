@@ -113,6 +113,7 @@ El token va en `Authorization: Bearer <token>` y dura 8 horas.
 | Notificaciones | `GET /notificaciones`, `POST /notificaciones`, `POST /notificaciones/:id/aprobar`, `POST /notificaciones/:id/descartar` |
 | Fichas para la familia | `POST /fichas` (planeación y campo), `GET /fichas/:codigo` (sin sesión) |
 | Visitas de campo | `GET /visitas` (`funcionario` opcional), `POST /visitas` (campo) |
+| Agenda de visitas | `GET /visitas/agenda` (`funcionario` opcional), `POST /visitas/agenda`, `DELETE /visitas/agenda/:id` (campo y planeación) |
 | IA | `POST /ia/redactar` (`tipo`: `zona` o `mensaje`; `id`; `canal` opcional), `POST /ia/preguntar` (`pregunta`, `historial` y `vista`), `GET /ia/estado` (modelo del servidor de QVAC y tokens y tiempos de la última respuesta) |
 
 Versión en uso: una carga lista queda como la vigente de su conjunto apenas se sube. `POST /cargas/:id/usar`
@@ -196,6 +197,15 @@ test/                    tests con Vitest y supertest (test/ayudas.ts arma una A
   de emergencia. Nada del hogar. La medida es la del último plan aprobado; sin plan aprobado, no se anuncia ninguna.
 - `POST /visitas` registra la visita a nombre de quien tiene la sesión. El estado observado queda como registro y no
   cambia el puntaje hasta una nueva carga de inmuebles. En la auditoría no van las observaciones, que son texto libre.
+- **Agenda de visitas.** `POST /visitas/agenda` programa un inmueble para un día (de hoy hasta 60 días adelante, hora de
+  Colombia). El funcionario de campo programa para sí; planeación indica el `funcionario`. Un inmueble no se programa dos
+  veces para el mismo funcionario mientras esté pendiente. La programada se cumple sola: `GET /visitas/agenda` le pone el
+  `id_visita` de la primera visita de ese funcionario a ese inmueble registrada después de programarla. Una pendiente se
+  quita con `DELETE /visitas/agenda/:id` (el funcionario de campo, solo de su agenda); una hecha queda.
+- **A qué ir primero** lo decide el motor (`priorizarVisitas`): construcciones nuevas sin visita técnica, luego estado o
+  material sin dato (imputado), luego riesgo crítico o alto nunca visitado, y el resto de crítico y alto; dentro de cada
+  grupo, por la posición del plan. `riesgoConVisita` da el riesgo de la vivienda con el estado observado: lo ve
+  planeación, y el plan cambia cuando esos datos entran en una carga.
 
 ## Almacén
 

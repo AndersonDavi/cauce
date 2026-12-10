@@ -3,7 +3,7 @@
 // Si se cambia algo aquí, va con una migración nueva en migrations/ (el test del almacén avisa si no coinciden).
 
 import { EntitySchema } from "typeorm";
-import type { FilaAuditoria, FilaCarga, FilaFicha, FilaInmuebleGeo, FilaNotificacion, FilaParametros, FilaPlan, FilaVigente, FilaVisita, FilaZonaGeo } from "./postgres.tipos.js";
+import type { FilaAuditoria, FilaCarga, FilaFicha, FilaInmuebleGeo, FilaNotificacion, FilaParametros, FilaPlan, FilaProgramada, FilaVigente, FilaVisita, FilaZonaGeo } from "./postgres.tipos.js";
 
 export const CargaEntidad = new EntitySchema<FilaCarga>({
   name: "carga",
@@ -155,4 +155,17 @@ export const VisitaEntidad = new EntitySchema<FilaVisita>({
   indices: [{ name: "visitas_inmueble_idx", columns: ["id_inmueble"] }],
 });
 
-export const ENTIDADES = [CargaEntidad, VigenteEntidad, ParametrosEntidad, InmuebleGeoEntidad, ZonaGeoEntidad, PlanEntidad, AuditoriaEntidad, NotificacionEntidad, FichaEntidad, VisitaEntidad];
+export const ProgramadaEntidad = new EntitySchema<FilaProgramada>({
+  name: "programada",
+  tableName: "visitas_programadas",
+  columns: {
+    id_programada: { type: "text", primary: true },
+    id_inmueble: { type: "text" },
+    funcionario: { type: "text" },
+    fecha: { type: "text" },
+    programada_por: { type: "text" },
+    creada: { type: "timestamptz" },
+  },
+});
+
+export const ENTIDADES = [CargaEntidad, VigenteEntidad, ParametrosEntidad, InmuebleGeoEntidad, ZonaGeoEntidad, PlanEntidad, AuditoriaEntidad, NotificacionEntidad, FichaEntidad, VisitaEntidad, ProgramadaEntidad];

@@ -52,6 +52,7 @@ qué `conjunto` es y cuántos `registros` trae. El plan toma los costos de la ve
 | Notificaciones | `POST /notificaciones` (crea un borrador), `GET /notificaciones`, `POST /notificaciones/:id/aprobar`, `POST /notificaciones/:id/descartar` | planeación aprueba; nada sale sin aprobación |
 | Ficha para la familia | `POST /fichas` (crea el código de una vivienda), `GET /fichas/:codigo` | crear: planeación y campo; ver: sin login, solo con el código |
 | Campo | `GET /visitas`, `POST /visitas` | campo |
+| Agenda de visitas | `GET /visitas/agenda`, `POST /visitas/agenda` (`id_inmueble`, `fecha` AAAA-MM-DD; planeación agrega `funcionario`), `DELETE /visitas/agenda/:id` | campo y planeación |
 | IA | `POST /ia/redactar`, `POST /ia/preguntar` (asistente con herramientas del motor), `GET /ia/estado` (modelo y tiempos de la última respuesta) | redactar: planeación y campo; preguntar y estado: funcionarios |
 | Auditoría | `GET /auditoria` | planeación y admin de datos |
 

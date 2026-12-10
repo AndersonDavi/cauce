@@ -1,6 +1,9 @@
 // Dónde viven los datos. Los servicios solo conocen esta interfaz; detrás puede haber memoria o Postgres.
 
-import type { Carga, ConjuntoDatos, CostoReferencia, EntradaAuditoria, EventoHistorico, Hogar, Inmueble, Notificacion, ParametrosModelo, Plan, Visita, ZonasGeoJSON } from "@cauce/contrato";
+import type { VisitaProgramada, Carga, ConjuntoDatos, CostoReferencia, EntradaAuditoria, EventoHistorico, Hogar, Inmueble, Notificacion, ParametrosModelo, Plan, Visita, ZonasGeoJSON } from "@cauce/contrato";
+
+/** Lo que se guarda de una visita programada: si ya se cumplió se calcula al leer, con las visitas. */
+export type ProgramadaGuardada = Omit<VisitaProgramada, "id_visita">;
 
 /** Lo que trae cada conjunto de datos. */
 export interface DatosConjunto {
@@ -85,4 +88,9 @@ export interface Almacen {
   guardarVisita(visita: Visita): Promise<void>;
   /** En el orden en que se registraron. */
   visitas(): Promise<Visita[]>;
+
+  /** Agenda de visitas. Una programada no se edita: se quita y se programa otra. */
+  guardarProgramada(p: ProgramadaGuardada): Promise<void>;
+  programadas(): Promise<ProgramadaGuardada[]>;
+  quitarProgramada(id_programada: string): Promise<void>;
 }

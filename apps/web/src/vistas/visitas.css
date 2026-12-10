@@ -120,3 +120,45 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Agenda y prioridad de visita. */
+.visitas__motivos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.visitas__acciones--tres {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.visitas__acciones--una {
+  grid-template-columns: auto;
+  justify-content: end;
+}
+.visitas__agenda {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+.visitas__dia {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+.visitas__dia-titulo {
+  margin: 0;
+  font-size: var(--texto-s);
+}
+.visitas__dia-titulo--atrasada {
+  color: var(--senal-alerta);
+}
+.visitas__tarjeta--hecha {
+  opacity: 0.7;
+}
+.visitas__cambio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}

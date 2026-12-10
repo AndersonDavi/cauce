@@ -238,6 +238,31 @@ export interface Visita {
   observaciones: string;
 }
 
+/**
+ * Visita en la agenda de un funcionario de campo: qué inmueble y qué día. Se cumple sola cuando ese funcionario registra
+ * una visita a ese inmueble (`id_visita`); si no se hizo, se puede quitar.
+ */
+export interface VisitaProgramada {
+  id_programada: string;
+  id_inmueble: string;
+  /** Nombre del funcionario que la hará. */
+  funcionario: string;
+  /** Día, AAAA-MM-DD (hora de Colombia). */
+  fecha: string;
+  programada_por: string;
+  /** Cuándo se programó (ISO). */
+  creada: string;
+  /** La visita que la cumplió; null mientras esté pendiente. */
+  id_visita: string | null;
+}
+
+/** Cuerpo de POST /visitas/agenda. El funcionario de campo programa para sí; planeación indica para quién. */
+export interface NuevaVisitaProgramada {
+  id_inmueble: string;
+  fecha: string;
+  funcionario?: string;
+}
+
 export interface EntradaAuditoria {
   fecha: string;
   usuario: string;
