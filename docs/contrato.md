@@ -20,6 +20,7 @@ La lista completa, con roles y tipos, está en `packages/contrato/src/rutas.ts`.
 | Grupo | Rutas | Roles |
 | --- | --- | --- |
 | Sesión | `POST /auth/login`, `GET /auth/yo` | todos |
+| Clave olvidada | `POST /auth/recuperar` (correo; responde 204 siempre), `POST /auth/recuperar/confirmar` (correo, código de 6 dígitos y clave nueva; devuelve la sesión) | sin login |
 | Perfil propio | `PATCH /auth/yo` (nombre, correo), `PUT`/`DELETE /auth/yo/foto` (multipart `foto`), `POST /auth/yo/clave` (actual y nueva) | funcionarios |
 | Pública | `GET /publico/zonas`, `GET /publico/zonas.geojson`, `GET /alertas` | sin login (solo agregados) |
 | Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` | funcionarios |
@@ -41,7 +42,7 @@ qué `conjunto` es y cuántos `registros` trae. El plan toma los costos de la ve
 | Notificaciones | `POST /notificaciones` (crea un borrador), `GET /notificaciones`, `POST /notificaciones/:id/aprobar`, `POST /notificaciones/:id/descartar` | planeación aprueba; nada sale sin aprobación |
 | Ficha para la familia | `POST /fichas` (crea el código de una vivienda), `GET /fichas/:codigo` | crear: planeación y campo; ver: sin login, solo con el código |
 | Campo | `GET /visitas`, `POST /visitas` | campo |
-| IA | `POST /ia/redactar`, `POST /ia/preguntar` (asistente con herramientas del motor) | redactar: planeación y campo; preguntar: funcionarios |
+| IA | `POST /ia/redactar`, `POST /ia/preguntar` (asistente con herramientas del motor), `GET /ia/estado` (modelo y tiempos de la última respuesta) | redactar: planeación y campo; preguntar y estado: funcionarios |
 | Auditoría | `GET /auditoria` | planeación y admin de datos |
 
 ## Cálculo

@@ -26,9 +26,9 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env): Config {
     claveDemo: env.CLAVE_DEMO || "cauce-demo",
     // Cada canal real necesita todas sus variables; si falta alguna, queda simulado.
     telegram: env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID ? { token: env.TELEGRAM_BOT_TOKEN, chat: env.TELEGRAM_CHAT_ID } : null,
-    correo:
-      env.BREVO_API_KEY && env.CORREO_REMITENTE && env.CORREO_DESTINO
-        ? { claveBrevo: env.BREVO_API_KEY, remitente: env.CORREO_REMITENTE, destino: env.CORREO_DESTINO }
-        : null,
+    correo: env.BREVO_API_KEY && env.CORREO_REMITENTE ? { claveBrevo: env.BREVO_API_KEY, remitente: env.CORREO_REMITENTE, destino: env.CORREO_DESTINO || null } : null,
+    limiteIngresos: Number(env.LIMITE_INGRESOS_POR_MINUTO) || 10,
+    limiteRecuperacion: Number(env.LIMITE_RECUPERACION) || 5,
+    produccion: env.NODE_ENV === "production",
   };
 }

@@ -8,11 +8,13 @@ import type {
   AlertaLluvia,
   CambioClave,
   CambiosPerfil,
+  ConfirmacionRecuperacion,
   EntradaAuditoria,
   EstadoIA,
   FichaFamilia,
   MensajeAsistente,
   Notificacion,
+  PeticionRecuperacion,
   RespuestaAsistente,
   ResumenZonaPublico,
   Rol,
@@ -55,6 +57,9 @@ export const RUTAS = {
   subirFoto: ruta<FormData, Usuario>("PUT", "/auth/yo/foto", FUNCIONARIOS),
   quitarFoto: ruta<void, Usuario>("DELETE", "/auth/yo/foto", FUNCIONARIOS),
   cambiarClave: ruta<CambioClave, void>("POST", "/auth/yo/clave", FUNCIONARIOS),
+  // Clave olvidada: responde 204 exista o no la cuenta; el código vence a los 10 minutos y admite 5 intentos.
+  recuperarClave: ruta<PeticionRecuperacion, void>("POST", "/auth/recuperar", ["publico"]),
+  confirmarRecuperacion: ruta<ConfirmacionRecuperacion, Sesion>("POST", "/auth/recuperar/confirmar", ["publico"]),
 
   // Vista pública (sin login, solo agregados)
   publicoZonas: ruta<void, ResumenZonaPublico[]>("GET", "/publico/zonas", ["publico"]),

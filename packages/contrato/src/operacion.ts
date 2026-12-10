@@ -28,6 +28,18 @@ export interface CambioClave {
   nueva: string;
 }
 
+/** Recuperar la clave olvidada: se pide un código de 6 dígitos que llega al correo de la cuenta. */
+export interface PeticionRecuperacion {
+  correo: string;
+}
+
+/** Confirmar con el código recibido. La clave nueva sigue las reglas de `CambioClave`. */
+export interface ConfirmacionRecuperacion {
+  correo: string;
+  codigo: string;
+  nueva: string;
+}
+
 export interface Sesion {
   token: string;
   usuario: Usuario;
