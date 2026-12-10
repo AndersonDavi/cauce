@@ -1,0 +1,32 @@
+/* Escala de niveles: cuatro tramos; el actual, entero y más alto; los demás, tenues. */
+.ui-niveles {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  align-items: end;
+}
+.ui-niveles__tramo {
+  display: grid;
+  gap: 4px;
+}
+.ui-niveles__barra {
+  display: block;
+  height: 8px;
+  border-radius: var(--radio-pill);
+  background: var(--color-tramo);
+  opacity: 0.25;
+}
+.ui-niveles__etiqueta {
+  color: var(--tenue);
+  font-size: var(--texto-xs);
+  text-align: center;
+}
+.ui-niveles__tramo--actual .ui-niveles__barra {
+  height: 14px;
+  opacity: 1;
+}
+.ui-niveles__tramo--actual .ui-niveles__etiqueta {
+  color: var(--texto);
+  font-weight: 700;
+}

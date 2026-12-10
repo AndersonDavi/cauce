@@ -44,7 +44,11 @@
   --curva: cubic-bezier(0.2, 0.8, 0.2, 1);
   --rapido: 160ms;
   --medio: 280ms;
+}
 
+/* Tema claro: el de siempre, y el de un elemento que lo pide aunque la app esté en oscuro (la ficha para la familia). */
+:root,
+[data-tema="claro"] {
   color-scheme: light;
   --fondo: #fdfcfc;
   --superficie: #f5f3f1;
