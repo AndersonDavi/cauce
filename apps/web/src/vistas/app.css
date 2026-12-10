@@ -46,6 +46,10 @@
   font-size: var(--texto-xs);
   color: var(--apagado);
 }
+/* Consulta pública: botón directo al ingreso, a la derecha como el menú de usuario. */
+.barra__ingresar {
+  margin-left: auto;
+}
 .barra__carga {
   padding: 4px 10px;
   border-radius: var(--radio-pill);
