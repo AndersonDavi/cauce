@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PARAMETROS_POR_DEFECTO, type Inmueble } from "@cauce/contrato";
-import { alternativaDe, asignarMedida, calcularIndicadores, concluir, calcularRiesgo, crearContexto, evaluarInmueble, generarPlan, nivelDe, PARAMETROS_PLAN_POR_DEFECTO, puntajeDe, reponderar, type DatosMotor } from "../src/index.js";
+import { alternativaDe, asignarMedida, calcularIndicadores, concluir, calcularRiesgo, crearContexto, evaluarInmueble, generarPlan, mejorCombinacion, nivelDe, PARAMETROS_PLAN_POR_DEFECTO, puntajeDe, reponderar, type DatosMotor } from "../src/index.js";
 
 const MOCK = join(import.meta.dirname, "..", "..", "..", "apps", "web", "public", "mock");
 const leer = (n: string) => JSON.parse(readFileSync(join(MOCK, `${n}.json`), "utf8"));
@@ -113,6 +113,49 @@ describe("plan", () => {
     const gastado = plan.zonas.filter((z) => z.dentro_presupuesto).reduce((s, z) => s + z.costo_cop, 0);
     expect(gastado).toBe(plan.meta.costo_total_cop);
     expect(gastado).toBeLessThanOrEqual(PARAMETROS_PLAN_POR_DEFECTO.presupuesto_cop);
+  });
+
+  it("elige la combinación que más puntos suma: nunca menos que llenar el presupuesto en orden de rendimiento", () => {
+    for (const presupuesto_cop of [1_000_000_000, 2_500_000_000, 3_000_000_000, 7_500_000_000, 10_000_000_000, 15_000_000_000]) {
+      const { plan } = generarPlan(datos, { ...PARAMETROS_PLAN_POR_DEFECTO, presupuesto_cop }, ids, antes);
+      const deCriticos = plan.zonas.filter((z) => z.puntos! > 0);
+      const elegidos = deCriticos.filter((z) => z.dentro_presupuesto).reduce((s, z) => s + z.puntos!, 0);
+      let restante = presupuesto_cop;
+      let enOrden = 0;
+      for (const z of deCriticos) {
+        if (z.costo_cop > restante) continue;
+        restante -= z.costo_cop;
+        enOrden += z.puntos!;
+      }
+      expect(elegidos).toBeGreaterThanOrEqual(enOrden - 1e-9);
+    }
+    // Con $2.500 M el orden se queda corto: llenar en orden no alcanza el óptimo.
+    const { plan } = generarPlan(datos, { ...PARAMETROS_PLAN_POR_DEFECTO, presupuesto_cop: 2_500_000_000 }, ids, antes);
+    expect(plan.meta.inmuebles_bajan).toBeGreaterThan(16);
+  });
+
+  it("mejorCombinacion coincide con probar todas las combinaciones", () => {
+    let semilla = 7;
+    const azar = () => ((semilla = (semilla * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648);
+    for (let caso = 0; caso < 200; caso++) {
+      const grupos = Array.from({ length: 1 + Math.floor(azar() * 9) }, () => ({ costo_cop: Math.round(1 + azar() * 3_000) * 1_000_000, beneficio: Math.round(azar() * 40) / 2 }));
+      const presupuesto_cop = Math.round(azar() * 8_000) * 1_000_000;
+      let mejor = 0;
+      for (let m = 0; m < 1 << grupos.length; m++) {
+        let costo = 0;
+        let beneficio = 0;
+        grupos.forEach((g, i) => {
+          if (m & (1 << i)) {
+            costo += g.costo_cop;
+            beneficio += g.beneficio;
+          }
+        });
+        if (costo <= presupuesto_cop) mejor = Math.max(mejor, beneficio);
+      }
+      const toma = mejorCombinacion(grupos, presupuesto_cop);
+      expect(grupos.filter((_, i) => toma[i]).reduce((s, g) => s + g.costo_cop, 0)).toBeLessThanOrEqual(presupuesto_cop);
+      expect(grupos.filter((_, i) => toma[i]).reduce((s, g) => s + g.beneficio, 0)).toBeCloseTo(mejor, 9);
+    }
   });
 
   it("el orden es el rendimiento: puntos (críticos que bajan + 0,5 por vulnerable) por cada $1.000 M", () => {

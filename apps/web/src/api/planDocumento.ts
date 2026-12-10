@@ -66,7 +66,7 @@ function datosDocumento(plan: Plan, ctx: ContextoDocumento) {
   const supuestos = [
     `Presupuesto: ${millones(plan.parametros.presupuesto_cop)}.`,
     `Pesos del modelo: vulnerabilidad física ${Math.round(pesos.wf * 100)} % y social ${Math.round(pesos.ws * 100)} %.`,
-    "Orden: primero las medidas que bajan inmuebles críticos, por beneficio por millón invertido (cada crítico que baja vale más si hay menores, adultos mayores o personas con discapacidad); después, las que solo alivian el riesgo.",
+    "Orden: primero las medidas que bajan inmuebles críticos, por beneficio por millón invertido (cada crítico que baja vale más si hay menores, adultos mayores o personas con discapacidad); después, las que solo alivian el riesgo. Con el presupuesto se ejecuta la combinación de medidas que más beneficio suma (aunque deje fuera alguna de más arriba en la fila) y, con lo que sobra, las que solo alivian.",
     "Costos de referencia del sample (costos_referencia.csv) por unidad de cada medida.",
     "Efecto simulado de cada medida: reubicar quita la exposición; la obra baja la amenaza a la mitad; el mejoramiento, la vulnerabilidad física a la mitad; vigilar y comunicar la reducen un 20 %.",
   ];
@@ -105,7 +105,7 @@ export function planMarkdown(plan: Plan, ctx: ContextoDocumento): string {
     "",
     tabla(d.dentro),
     "",
-    ...(d.fuera.length ? ["## Fuera del presupuesto (siguientes en la fila)", "", tabla(d.fuera), ""] : []),
+    ...(d.fuera.length ? ["## Fuera del presupuesto", "", tabla(d.fuera), ""] : []),
     ...(d.comparadas.length
       ? [
           "## Mitigar o reubicar",
@@ -165,7 +165,7 @@ export function planHtml(plan: Plan, ctx: ContextoDocumento): string {
 <div class="meta">${d.meta.map((x) => `<p>${negritas(x)}</p>`).join("")}</div>
 <h2>Zonas que se atienden, en orden</h2>
 ${tabla(d.dentro)}
-${d.fuera.length ? `<h2>Fuera del presupuesto (siguientes en la fila)</h2>${tabla(d.fuera)}` : ""}
+${d.fuera.length ? `<h2>Fuera del presupuesto</h2>${tabla(d.fuera)}` : ""}
 ${d.comparadas.length ? `<h2>Mitigar o reubicar</h2>
 <table><thead><tr><th>#</th><th>Zona</th><th>Elegida</th><th>Alternativa</th><th>Por qué</th></tr></thead>
 <tbody>${d.comparadas.map((f) => `<tr class="comparar"><td>${f.orden}</td><td>${esc(f.zona)}</td><td>${esc(f.comparacion!.elegida)}</td><td>${esc(f.comparacion!.alternativa)}</td><td>${esc(f.comparacion!.conclusion)}</td></tr>`).join("")}</tbody></table>` : ""}
