@@ -136,7 +136,8 @@ function Territorio({ publico }: { publico: boolean }) {
   // «Solo mi agenda»: el mapa se acerca a las visitas agendadas y atenúa los demás inmuebles (como una intervención del
   // plan abierta). Sin visitas agendadas no hay nada que mostrar y vuelve a todo.
   const [soloAgenda, setSoloAgenda] = useState(false);
-  const idsAgenda = useMemo(() => new Set(agendaMapa.todos.map((p) => p.id_inmueble)), [agendaMapa.todos]);
+  // «Solo mi agenda» enfoca la ruta del día elegido: al cambiar de día, la cámara va a esas visitas.
+  const idsAgenda = useMemo(() => new Set(agendaMapa.ruta.map((p) => p.id_inmueble)), [agendaMapa.ruta]);
   const verSoloAgenda = soloAgenda && conAgenda && idsAgenda.size > 0;
   const nombreSoloAgenda = rol === "campo" ? "Solo mi agenda" : "Solo la agenda";
   const { localidad, barrio, id_zona } = c.filtros;
@@ -205,8 +206,12 @@ function Territorio({ publico }: { publico: boolean }) {
                     soloMarcados
                     marcas={Object.fromEntries(agendaMapa.dias.map((d) => [d, agendaMapa.todos.filter((p) => p.dia === d).length]))}
                     onCambio={(d) => {
+                      // Elegir un día es ver solo esa ruta: el mapa se acerca a sus visitas y el globo se cierra.
                       setDiaRuta(d);
                       setCalendarioRuta(false);
+                      setCapas({ ...capas, agenda: true });
+                      setSoloAgenda(true);
+                      setVerRuta(false);
                     }}
                   />
                 )}
