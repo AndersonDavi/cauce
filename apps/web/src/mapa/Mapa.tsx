@@ -12,8 +12,8 @@ import type { Feature, FeatureCollection, InmuebleMapa, NivelRiesgo, Punto as Pu
 import { COLOR_AMENAZA, COLOR_NIVEL } from "../ui";
 import type { Tema } from "../estado/cauce";
 import { centrosZonas, contornoSeleccion, etiquetasZonas, huellas, type SeleccionZona } from "./geometrias";
-import { CAPAS_AMENAZAS_3D, cuadroAmenazas3d, datosAmenazas3d, hayAmenazasEnVista, limpiarAfectados, montarAmenazas3d, type DatosAmenazas3d } from "./amenazas3d";
-import { apariencia, calidad, filtroEscena } from "./escena3d";
+import { CAPAS_AMENAZAS_3D, activarEscena3d, cuadroAmenazas3d, datosAmenazas3d, hayAmenazasEnVista, limpiarAfectados, montarAmenazas3d, type DatosAmenazas3d } from "./amenazas3d";
+import { apariencia, calidad, filtroEscena } from "./estado3d";
 
 export type ModoMapa = "plano" | "3d" | "satelite";
 
@@ -26,6 +26,8 @@ const SATELITE = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Ima
 
 /** Zoom en el que el mapa de calor da paso a los inmuebles. */
 const Z_CAMBIO = 13.6;
+/** Desde este zoom se animan las amenazas en 3D: de más lejos no se distinguen y redibujar el 3D es caro. */
+const ZOOM_EFECTOS = 12.5;
 
 interface PropsPunto {
   id: string;
@@ -197,8 +199,11 @@ function montarCapas(m: MapaML, p: MapaProps, d: Datos, base: Map<string, string
 
   m.addSource("satelite", { type: "raster", tiles: [SATELITE], tileSize: 256, maxzoom: 19, attribution: "Imágenes © Esri, Maxar, Earthstar Geographics" });
   m.addLayer({ id: "satelite", type: "raster", source: "satelite", layout: { visibility: "none" } }, primeraBase);
-  m.addSource("relieve", { type: "raster-dem", tiles: [RELIEVE], encoding: "terrarium", tileSize: 256, maxzoom: 14, attribution: "Relieve: Terrain Tiles (AWS Open Data)" });
-  m.addSource("relieve-terreno", { type: "raster-dem", tiles: [RELIEVE], encoding: "terrarium", tileSize: 256, maxzoom: 14 });
+  // Relieve: en celular las teselas se piden como de 512 px (una de un zoom menos cubre lo de cuatro): la cuarta parte
+  // de descargas, que con poca señal eran lo que más tardaba, y un relieve algo más suave que en la pantalla no se nota.
+  const tamRelieve = matchMedia("(pointer: coarse)").matches ? 512 : 256;
+  m.addSource("relieve", { type: "raster-dem", tiles: [RELIEVE], encoding: "terrarium", tileSize: tamRelieve, maxzoom: 14, attribution: "Relieve: Terrain Tiles (AWS Open Data)" });
+  m.addSource("relieve-terreno", { type: "raster-dem", tiles: [RELIEVE], encoding: "terrarium", tileSize: tamRelieve, maxzoom: 14 });
   m.addLayer(
     { id: "sombras", type: "hillshade", source: "relieve", paint: { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": oscuro ? "#000000" : "#5a5550", "hillshade-highlight-color": oscuro ? "#3a4256" : "#ffffff", "hillshade-accent-color": oscuro ? "#000000" : "#8a847d" } },
     antesDeEdificios,
@@ -477,6 +482,7 @@ function aplicarModo(m: MapaML, p: MapaProps, base: Map<string, string>, animar:
   ver("inmueble-foco", !p.soloZonas);
   for (const id of ["agenda-ruta", "agenda-punto", "agenda-numero"]) ver(id, !p.soloZonas && p.capas.agenda);
   for (const id of CAPAS_AMENAZAS_3D) ver(id, tres && p.animar);
+  if (tres && p.animar) activarEscena3d(m);
 
   // El relieve se activa después del primer cuadro dibujado con el estilo nuevo: activarlo durante "style.load"
   // rompe el render de MapLibre. (No se espera a "idle": la animación de amenazas no deja que el mapa quede quieto.)
@@ -498,6 +504,10 @@ function aplicarModo(m: MapaML, p: MapaProps, base: Map<string, string>, animar:
     });
   }
   m.setMaxPitch(tres ? 78 : 60);
+  // Celular en 3D: relieve, edificios y efectos a 1,5 píxeles por punto y no a 3 (la mitad del trabajo de la GPU, que
+  // es lo que traba el mapa). En pantallas de más de 2 no se nota la diferencia; en ninguna se pasa de 2.
+  const ratio = Math.min(devicePixelRatio || 1, tres && matchMedia("(pointer: coarse)").matches ? 1.5 : 2);
+  if (Math.abs(m.getPixelRatio() - ratio) > 0.01) m.setPixelRatio(ratio);
   if (tres) m.dragRotate.enable();
   else m.dragRotate.disable();
   const camara = tres ? { pitch: 58, bearing: -22 } : { pitch: 0, bearing: 0 };
@@ -526,6 +536,10 @@ export function Mapa(props: MapaProps) {
   ultimosDatos.current = datos;
   const amenazas3d = useMemo(() => datosAmenazas3d(props.zonas, props.inmuebles), [props.zonas, props.inmuebles]);
   const ultimasAmenazas = useRef(amenazas3d);
+  /** Ya se acercó la cámara a una amenaza desde que se activaron los efectos 3D (ver el bucle de amenazas). */
+  const acercado = useRef(false);
+  /** Ya pasó el evento "load" del mapa. */
+  const cargado = useRef(false);
   ultimasAmenazas.current = amenazas3d;
   const contorno = useMemo(
     () => contornoSeleccion(props.zonas, props.seleccionZona, props.zonasVisibles),
@@ -552,6 +566,7 @@ export function Mapa(props: MapaProps) {
     // Créditos plegados en el botón "i": MapLibre los abre al cargar y tapan las leyendas en mapas angostos.
     // MapLibre los vuelve a abrir cuando llegan las atribuciones de las fuentes: se pliegan al cargar y al quedar quieto.
     const plegarCreditos = () => m.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+    m.once("load", () => (cargado.current = true));
     m.once("load", plegarCreditos);
     m.once("idle", plegarCreditos);
     m.on("style.load", () => {
@@ -639,18 +654,41 @@ export function Mapa(props: MapaProps) {
   // Simular amenazas: bucle solo en 3D, activado y con la cámara cerca (de lejos no se ven).
   useEffect(() => {
     const m = mapa.current;
-    if (!m || props.modo !== "3d" || !props.animar) return;
+    if (!m || props.modo !== "3d" || !props.animar) {
+      acercado.current = false;
+      return;
+    }
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const quieto = () => cuadroAmenazas3d(m, amenazas3d, 3.2);
       quieto();
       m.once("idle", quieto);
       return;
     }
+    // Los efectos se ven desde ZOOM_EFECTOS. Si la vista está más lejos (en el celular el mapa abre en zoom ~10), se
+    // acerca a la zona de amenaza más próxima al centro: si no, al activarlos no pasaba nada en pantalla. Solo al
+    // activarlos, no cuando cambian los datos con el mapa ya en uso.
+    const acercar = () => {
+      if (acercado.current) return;
+      acercado.current = true;
+      if (m.getZoom() >= ZOOM_EFECTOS) return;
+      const c = m.getCenter();
+      const cajas = amenazas3d.cajas.filter(({ id_zona }) => !filtroEscena.zonas || filtroEscena.zonas.has(id_zona));
+      const centro = (k: [number, number, number, number]) => [(k[0] + k[2]) / 2, (k[1] + k[3]) / 2] as [number, number];
+      const cerca = cajas.map(({ caja }) => centro(caja)).sort((a, b) => Math.hypot(a[0] - c.lng, a[1] - c.lat) - Math.hypot(b[0] - c.lng, b[1] - c.lat))[0];
+      if (cerca) m.easeTo({ center: cerca, zoom: ZOOM_EFECTOS + 0.8, pitch: 58, bearing: m.getBearing() || -22, duration: 1400 });
+    };
+    // `loaded()` da falso mientras bajan teselas aunque el mapa ya haya cargado: se lleva la cuenta aparte.
+    if (cargado.current) acercar();
+    else m.once("load", acercar);
+    const soltarAcercar = () => m.off("load", acercar);
     let cuadro = 0;
     let previo = 0;
     const inicio = performance.now();
     // Calidad: la mitad de partículas en celular o equipos modestos; si aun así el mapa va lento, se baja otro escalón.
-    calidad.factor = matchMedia("(pointer: coarse)").matches || (navigator.hardwareConcurrency ?? 8) <= 4 ? 0.5 : 1;
+    const celular = matchMedia("(pointer: coarse)").matches;
+    calidad.factor = celular || (navigator.hardwareConcurrency ?? 8) <= 4 ? 0.5 : 1;
+    // Cuadro de los efectos: ~30 por segundo; ~22 en celular, donde cada cuadro redibuja relieve y edificios.
+    const paso = celular ? 45 : 30;
     let [anterior, lentos, medidos] = [0, 0, 0];
     const bucle = (ahora: number) => {
       if (anterior && !document.hidden) {
@@ -662,9 +700,9 @@ export function Mapa(props: MapaProps) {
         }
       }
       anterior = ahora;
-      // ~30 cuadros por segundo, también mientras se arrastra. Sin zonas de amenaza en pantalla no se anima: así el mapa
+      // También mientras se arrastra. Sin zonas de amenaza en pantalla no se anima: así el mapa
       // no se redibuja sin necesidad (lo caro es redibujar el 3D, no actualizar los efectos).
-      if (ahora - previo >= 30 && m.getZoom() >= 12.5 && hayAmenazasEnVista(m, amenazas3d, filtroEscena.zonas)) {
+      if (ahora - previo >= paso && m.getZoom() >= ZOOM_EFECTOS && hayAmenazasEnVista(m, amenazas3d, filtroEscena.zonas)) {
         previo = ahora;
         cuadroAmenazas3d(m, amenazas3d, (ahora - inicio) / 1000);
       }
@@ -672,6 +710,7 @@ export function Mapa(props: MapaProps) {
     };
     cuadro = requestAnimationFrame(bucle);
     return () => {
+      soltarAcercar();
       cancelAnimationFrame(cuadro);
       // Si el mapa ya se desmontó no queda nada que limpiar.
       if (mapa.current === m) limpiarAfectados(m, amenazas3d);

@@ -8,7 +8,7 @@
 
 import type { ExpressionSpecification, Map as MapaML } from "maplibre-gl";
 import type { FeatureCollection, InmuebleMapa, Posicion, Punto, ZonasGeoJSON } from "@cauce/contrato";
-import { BASE_RIO, ardor, capaEscena3d, enPantalla, estadoAgua, estadoDeslizamiento, estadoFuego, filtroEscena, inicioFoco, orillaAgua, reloj, semiancho, type Escena3d, type Ladera, type Rio } from "./escena3d";
+import { BASE_RIO, ardor, enPantalla, estadoAgua, estadoDeslizamiento, estadoFuego, filtroEscena, inicioFoco, orillaAgua, reloj, semiancho, type Escena3d, type Ladera, type Rio } from "./estado3d";
 
 const M_LAT = 110_540;
 const mEste = (lat: number) => 111_320 * Math.cos((lat * Math.PI) / 180);
@@ -223,8 +223,38 @@ export function montarAmenazas3d(m: MapaML, d: DatosAmenazas3d, antesDe?: string
     },
     antesDe,
   );
-  // La capa propia puede sobrevivir a un cambio de estilo: no se agrega dos veces.
-  if (!m.getLayer("escena-3d")) m.addLayer(capaEscena3d("escena-3d", d.escena), antesDe);
+  montadas.set(m, { d, antesDe });
+}
+
+/** Lo que se montó en cada mapa, para agregar la capa de three.js cuando haga falta. */
+const montadas = new WeakMap<MapaML, { d: DatosAmenazas3d; antesDe?: string }>();
+
+/** Agrega (una vez) la capa de agua, lodo y fuego. Se llama al pasar a 3D con los efectos activos. */
+export function activarEscena3d(m: MapaML) {
+  const montada = montadas.get(m);
+  if (montada && !m.getLayer("escena-3d")) ponerEscena3d(m, montada.d, montada.antesDe);
+}
+
+/** three.js solo se baja la primera vez que hace falta (vista 3D con efectos): pesa casi lo mismo que el resto de la página. */
+let escena3d: Promise<typeof import("./escena3d")> | null = null;
+
+/**
+ * La capa de agua, lodo y fuego. Se agrega cuando llega three.js, así que puede quedar un instante sin ella: las demás
+ * capas no la esperan. Entra visible solo si «quemado» lo está (la misma regla de la vista: 3D con efectos).
+ */
+function ponerEscena3d(m: MapaML, d: DatosAmenazas3d, antesDe?: string) {
+  // Si la descarga falla (red mala), se vuelve a intentar la próxima vez que se pida.
+  escena3d ??= import("./escena3d").catch((e: unknown) => {
+    escena3d = null;
+    throw e;
+  });
+  escena3d.then(({ capaEscena3d }) => {
+    // La capa propia puede sobrevivir a un cambio de estilo: no se agrega dos veces. Si el estilo cambió mientras
+    // llegaba three.js, el montaje del estilo nuevo la vuelve a pedir.
+    if (m.getLayer("escena-3d") || !m.getLayer("quemado")) return;
+    m.addLayer(capaEscena3d("escena-3d", d.escena), antesDe && m.getLayer(antesDe) ? antesDe : undefined);
+    m.setLayoutProperty("escena-3d", "visibility", m.getLayoutProperty("quemado", "visibility") ?? "visible");
+  }, () => undefined);
 }
 
 export const CAPAS_AMENAZAS_3D = ["quemado", "brasas", "escena-3d"];
