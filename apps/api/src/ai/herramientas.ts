@@ -4,7 +4,7 @@
 
 import { z } from "zod";
 import { NIVELES, type Contribucion, type Factor, type Inmueble, type ResultadoInmueble } from "@cauce/contrato";
-import { ETIQUETA_MEDIDA, ETIQUETA_MOTIVO, PARAMETROS_PLAN_POR_DEFECTO, asignarMedida, calcularIndicadores, generarPlan, motivosDeVisita } from "@cauce/motor";
+import { ESCALAS, ETIQUETA_MEDIDA, ETIQUETA_MOTIVO, PESOS, PARAMETROS_PLAN_POR_DEFECTO, asignarMedida, calcularIndicadores, generarPlan, motivosDeVisita } from "@cauce/motor";
 import { hoyColombia } from "../visits/visitas.tipos.js";
 import { pasaFiltros } from "../model/filtros.js";
 import { TIPOS_AMENAZA } from "../model/modelo.tipos.js";
@@ -309,6 +309,12 @@ export const HERRAMIENTAS: Herramienta[] = [
         V_f: "vulnerabilidad física: material, estado estructural, ocupación, alcantarillado, eventos previos y visitas técnicas",
         V_s: "vulnerabilidad social: menores, adultos mayores, discapacidad, SISBÉN, tenencia y número de personas",
         E: "exposición: si el inmueble está habitado",
+      },
+      calculo_de_la_amenaza: {
+        formula_latex: `A = ${PESOS.amenaza.nivel}\\,x_{\\text{nivel}} + ${PESOS.amenaza.cercania}\\,x_{\\text{cercanía}} + ${PESOS.amenaza.historial}\\,x_{\\text{historial}}`,
+        x_nivel: `la zona de amenaza donde queda el inmueble: alta ${ESCALAS.nivelAmenaza.alta}, media ${ESCALAS.nivelAmenaza.media}, baja ${ESCALAS.nivelAmenaza.baja}`,
+        x_cercania: `según el tipo: inundación 1 − distancia al cauce / ${ESCALAS.distanciaCauceMax} m; deslizamiento (pendiente − ${ESCALAS.pendienteMin}) / ${ESCALAS.pendienteMax - ESCALAS.pendienteMin}; incendio 1 − distancia a la vegetación / ${ESCALAS.distanciaVegetacionMax} m`,
+        x_historial: "emergencias de la zona desde 2015, frente a la zona que más ha tenido",
       },
       pesos: { w_f: c.parametros.pesos.wf, w_s: c.parametros.pesos.ws },
       cortes_de_nivel: { medio_desde: c.parametros.cortes.medio, alto_desde: c.parametros.cortes.alto, critico_desde: c.parametros.cortes.critico },

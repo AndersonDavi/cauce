@@ -4,7 +4,7 @@
 // plantillas de texto: las cifras salen siempre del motor, nunca de la IA.
 
 import { PREFIJO_API, type EstadoIA, type InmuebleMapa, type MensajeAsistente, type ParametrosModelo, type RespuestaAsistente, type ResultadoInmueble, type ZonasGeoJSON } from "@cauce/contrato";
-import { pesos, type ResultadoPlan } from "@cauce/motor";
+import { ESCALAS, PESOS, pesos, type ResultadoPlan } from "@cauce/motor";
 import { MODO, type VersionCarga } from "./cliente";
 import { hoyLocal, listarAgenda } from "./visitas";
 import { NOMBRE_ASISTENTE } from "../ui/nombre-asistente";
@@ -98,6 +98,11 @@ const CONJUNTO: Record<string, string> = { inmuebles: "Inmuebles", hogares: "Hog
 
 const n = (x: number) => x.toLocaleString("es-CO");
 const millones = pesos;
+/** Decimal con coma dentro de una fórmula LaTeX (0{,}35: sin las llaves KaTeX deja un espacio tras la coma). */
+const coma = (x: number) => String(x).replace(".", "{,}");
+const decimal = (x: number) => String(x).replace(".", ",");
+const PA = PESOS.amenaza;
+const EA = ESCALAS.nivelAmenaza;
 const fecha = (iso: string) => new Date(iso).toLocaleString("es-CO", { dateStyle: "long", timeStyle: "short" });
 const sinTildes = (t: string) =>
   t
@@ -227,8 +232,14 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
         "- $E$, exposición.\n" +
         "Cada factor es un promedio ponderado de variables normalizadas en [0, 1]:\n" +
         "$$V = \\frac{\\sum_{i} p_i\\, x_i}{\\sum_{i} p_i}$$\n" +
-        "Por ejemplo, la cercanía a la amenaza:\n" +
-        "$$x_{\\text{inundación}} = 1 - \\frac{d_{\\text{cauce}}}{300\\ \\text{m}} \\qquad x_{\\text{deslizamiento}} = \\frac{\\text{pendiente} - 5}{45}$$\n" +
+        "La amenaza, por ejemplo, junta tres cosas:\n" +
+        `$$A = ${coma(PA.nivel)}\\,x_{\\text{nivel}} + ${coma(PA.cercania)}\\,x_{\\text{cercanía}} + ${coma(PA.historial)}\\,x_{\\text{historial}}$$\n` +
+        `- $x_{\\text{nivel}}$: la zona de amenaza donde queda el inmueble (alta ${decimal(EA.alta)}, media ${decimal(EA.media)}, baja ${decimal(EA.baja)}).\n` +
+        "- $x_{\\text{cercanía}}$: según el tipo, qué tan cerca está del cauce, qué tan empinado es el terreno o qué tan cerca está de la vegetación:\n" +
+        `$$x_{\\text{inundación}} = 1 - \\frac{d_{\\text{cauce}}}{${ESCALAS.distanciaCauceMax}\\ \\text{m}}$$\n` +
+        `$$x_{\\text{deslizamiento}} = \\frac{\\text{pendiente} - ${ESCALAS.pendienteMin}}{${ESCALAS.pendienteMax - ESCALAS.pendienteMin}}$$\n` +
+        `$$x_{\\text{incendio}} = 1 - \\frac{d_{\\text{vegetación}}}{${ESCALAS.distanciaVegetacionMax}\\ \\text{m}}$$\n` +
+        "- $x_{\\text{historial}}$: las emergencias de la zona desde 2015, frente a la zona que más ha tenido.\n" +
         `Pesos actuales: $w_f$ = ${String(prm.pesos.wf).replace(".", ",")} y $w_s$ = ${String(prm.pesos.ws).replace(".", ",")}.\n` +
         `[[pesos:${prm.pesos.wf},${prm.pesos.ws}]]\n` +
         `Cortes de nivel: medio desde ${prm.cortes.medio}, alto desde ${prm.cortes.alto} y crítico desde ${prm.cortes.critico}.\n` +
