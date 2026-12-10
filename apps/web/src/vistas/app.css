@@ -206,6 +206,79 @@
     gap: 3px;
     font-size: 11px;
   }
+  /* Mapa angosto: cada leyenda es una tarjeta baja en vez de una lista. Las de escala (riesgo, altura) son una barra de
+     colores de menor a mayor con la etiqueta debajo; las demás (amenaza) ponen sus filas una al lado de otra. */
+  /* Todas en una sola tarjeta: tres tarjetas con su borde y su sombra tapaban medio mapa. */
+  .mapa .mapa__leyendas {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 6px;
+    width: 252px;
+    max-width: calc(100% - 2 * var(--margen-mapa) - 56px);
+    padding: 6px 8px;
+    border-radius: var(--radio-m);
+    background: var(--elevada);
+    border: 1px solid var(--borde);
+    box-shadow: var(--sombra-suave);
+  }
+  .mapa .mapa__leyendas:empty {
+    display: none;
+  }
+  .mapa .mapa__leyendas .ui-leyenda {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 3px;
+    padding: 0;
+    max-width: 100%;
+    font-size: 10px;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    border-radius: 0;
+  }
+  .mapa .mapa__leyendas .ui-leyenda .ui-amenaza {
+    width: 14px;
+    height: 14px;
+  }
+  .mapa .mapa__leyendas .ui-leyenda__titulo {
+    flex-basis: 100%;
+    font-size: 10px;
+  }
+  .mapa .mapa__leyendas .ui-leyenda__fila {
+    gap: 3px;
+  }
+  .mapa .mapa__leyendas .ui-leyenda--escala {
+    column-gap: 2px;
+  }
+  /* El riesgo se lista de mayor a menor; la barra va de menor a mayor, como la altura. */
+  .mapa .mapa__leyendas .ui-leyenda--desc {
+    flex-direction: row-reverse;
+  }
+  .mapa .mapa__leyendas .ui-leyenda--escala .ui-leyenda__titulo {
+    order: -1;
+  }
+  .mapa .mapa__leyendas .ui-leyenda--escala .ui-leyenda__fila {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    font-size: 10px;
+    line-height: 1.1;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .mapa .mapa__leyendas .ui-leyenda--escala .ui-punto,
+  .mapa .mapa__leyendas .ui-leyenda--escala .ui-muestra {
+    width: 100%;
+    height: 8px;
+    border-radius: 2px;
+    opacity: 1 !important;
+    outline: none !important;
+  }
 }
 .mapa__controles {
   position: absolute;
@@ -1697,7 +1770,29 @@
 }
 /* Consulta pública: el botón de ubicación de MapLibre va bajo la info; la columna baja un botón más. */
 .mapa:has(.maplibregl-ctrl-geolocate) .mapa__columna {
-  top: calc(var(--margen-mapa) + 170px);
+  top: calc(var(--margen-mapa) + 180px);
+}
+/* En el celular el botón de ubicación es redondo y del tamaño del de Capas, centrado en la misma columna. */
+@media (max-width: 900px) {
+  .mapa .maplibregl-ctrl-group:has(.maplibregl-ctrl-geolocate) {
+    width: 37px;
+    height: 37px;
+    margin-right: calc(var(--margen-mapa) - 4px);
+    border-radius: 50%;
+    overflow: hidden;
+    background: var(--elevada);
+    border: 1px solid var(--borde);
+    box-shadow: var(--sombra-suave);
+  }
+  .mapa .maplibregl-ctrl-group:has(.maplibregl-ctrl-geolocate) button {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+  }
+  /* El ícono de MapLibre es oscuro: en tema oscuro se invierte (y se gira el tono para que el azul siga siendo azul). */
+  [data-tema="oscuro"] .mapa .maplibregl-ctrl-geolocate .maplibregl-ctrl-icon {
+    filter: invert(1) hue-rotate(180deg);
+  }
 }
 .mapa__ruta-flotante {
   position: relative;

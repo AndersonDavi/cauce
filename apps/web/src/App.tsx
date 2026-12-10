@@ -403,7 +403,7 @@ function Territorio({ publico }: { publico: boolean }) {
         {capas.leyendas && (
         <div className="mapa__leyendas">
           {capas.relieve && (
-            <Leyenda titulo="Altura" filas={ALTURAS.slice(0, 5).map((a, i) => ({ color: a.color, etiqueta: i === 4 ? `${a.m} m o más` : `${a.m} m`, forma: "area" as const }))} />
+            <Leyenda escala="asc" titulo="Altura" filas={ALTURAS.slice(0, 5).map((a, i) => ({ color: a.color, etiqueta: i === 4 ? `${a.m}+ m` : `${a.m} m`, forma: "area" as const }))} />
           )}
           {conAgenda && capas.agenda && agendaMapa.todos.length > 0 && (
             <Leyenda
@@ -415,8 +415,8 @@ function Territorio({ publico }: { publico: boolean }) {
               ]}
             />
           )}
-          {!publico && <Leyenda titulo="Riesgo" filas={(["critico", "alto", "medio", "bajo"] as const).map((n) => ({ color: COLOR_NIVEL[n], etiqueta: ETIQUETA_NIVEL[n] }))} />}
-          {publico && capas.zonas && <Leyenda titulo="Riesgo de la zona" filas={TRAMOS_ZONA.map((t) => ({ color: COLOR_NIVEL[t.nivel], etiqueta: t.etiqueta }))} />}
+          {!publico && <Leyenda escala="desc" titulo="Riesgo" filas={(["critico", "alto", "medio", "bajo"] as const).map((n) => ({ color: COLOR_NIVEL[n], etiqueta: ETIQUETA_NIVEL[n] }))} />}
+          {publico && capas.zonas && <Leyenda escala="desc" titulo="Riesgo de la zona" filas={TRAMOS_ZONA.map((t) => ({ color: COLOR_NIVEL[t.nivel], etiqueta: t.etiqueta }))} />}
           {(capas.zonas || capas.cauces) && (
             <Leyenda
               titulo="Amenaza"

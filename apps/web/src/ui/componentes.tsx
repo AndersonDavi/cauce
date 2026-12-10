@@ -534,9 +534,14 @@ export function Esqueleto({ ancho = "100%", alto = 14, style }: { ancho?: number
   return <div className="ui-esqueleto" style={{ width: ancho, height: alto, ...style }} aria-hidden />;
 }
 
-export function Leyenda({ titulo, filas }: { titulo: string; filas: { color: string; etiqueta: ReactNode; forma?: "punto" | "area" | "linea"; icono?: ReactNode }[] }) {
+/**
+ * `escala`: los valores van en orden, de menor a mayor («asc», la altura) o de mayor a menor («desc», el riesgo). En un
+ * mapa angosto la leyenda se dibuja como una barra de colores de menor a mayor en vez de una lista (la regla vive con el
+ * mapa, en app.css).
+ */
+export function Leyenda({ titulo, filas, escala }: { titulo: string; filas: { color: string; etiqueta: ReactNode; forma?: "punto" | "area" | "linea"; icono?: ReactNode }[]; escala?: "asc" | "desc" }) {
   return (
-    <div className="ui-leyenda">
+    <div className={clases("ui-leyenda", escala && "ui-leyenda--escala", escala === "desc" && "ui-leyenda--desc")}>
       <span className="ui-leyenda__titulo">{titulo}</span>
       {filas.map((f, i) => (
         <span key={i} className="ui-leyenda__fila">
