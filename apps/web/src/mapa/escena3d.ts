@@ -71,11 +71,13 @@ export interface Escena3d {
 export const reloj = { t: 0 };
 /** Zonas que pasan los filtros (null: todas). Los efectos de otras zonas no se dibujan. */
 export const filtroEscena: { zonas: Set<string> | null } = { zonas: null };
+/** Zonas que tocan la pantalla (null: sin calcular). Las demás no se animan ni se dibujan: es trabajo que no se ve. */
+export const enPantalla: { zonas: Set<string> | null } = { zonas: null };
 /** Tema del mapa: en claro las llamas van con mezcla normal (la aditiva sobre fondo claro se lava a gris). */
 export const apariencia = { oscuro: true };
 /** Fracción de partículas que se dibuja (1: todas). El mapa la baja en equipos lentos; con menos de 0,5 no hay humo. */
 export const calidad = { factor: 1 };
-const seVe = (id: string) => !filtroEscena.zonas || filtroEscena.zonas.has(id);
+const seVe = (id: string) => (!filtroEscena.zonas || filtroEscena.zonas.has(id)) && (!enPantalla.zonas || enPantalla.zonas.has(id));
 
 export const suave = (x: number) => {
   const k = Math.min(1, Math.max(0, x));
