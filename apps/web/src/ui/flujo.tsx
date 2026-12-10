@@ -6,7 +6,7 @@
 // - Detrás del texto (selector `calma`) las partículas se desvanecen con un borde difuminado, para que se lea.
 // Canvas puro, sin dependencias. Con "reducir movimiento" se dibuja una sola vez y queda quieto.
 // Calidad adaptativa: en equipos modestos arranca con menos partículas; si los cuadros se ponen lentos, quita
-// partículas por tandas y, si ni así alcanza, deja la imagen quieta para no frenar la página.
+// partículas por tandas hasta un mínimo. Nunca se detiene: con el mínimo sigue animando aunque vaya lento.
 
 import { useEffect, useRef } from "react";
 
@@ -46,9 +46,9 @@ const BRASA = ["#ffd166", "#f2994a", "#e5533d", "#a3123a"];
 
 /** Proporción de partículas de cada amenaza (escasas a propósito); el resto son líneas claras. */
 const MEZCLA: [Tipo, number][] = [
-  ["agua", 0.006],
-  ["tierra", 0.005],
-  ["fuego", 0.005],
+  ["agua", 0.00045],
+  ["tierra", 0.00036],
+  ["fuego", 0.00036],
 ];
 
 const elegir = <T,>(v: T[]): T => v[Math.floor(Math.random() * v.length)]!;
@@ -71,14 +71,32 @@ const CUADRO_LENTO = 22;
 const MIN_PARTICULAS = 300;
 const CALMA_BORDE = 70;
 
-export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
+/** Velocidad y opacidad por defecto (1 = las originales). Lento a propósito: en pantallas grandes el fondo mareaba. */
+export const FLUJO_VELOCIDAD = 0.2;
+export const FLUJO_OPACIDAD = 0.9;
+
+export function Flujo({
+  className,
+  densidad = 1,
+  interactivo = true,
+  calma,
+  velocidad = FLUJO_VELOCIDAD,
+  opacidad = FLUJO_OPACIDAD,
+}: {
   className?: string;
   densidad?: number;
   interactivo?: boolean;
+  /** Multiplica la velocidad de todo el movimiento (partículas y ondas). */
+  velocidad?: number;
+  /** Multiplica la opacidad de partículas y ondas. */
+  opacidad?: number;
   /** Selector CSS de los elementos detrás de los cuales las partículas se desvanecen. */
   calma?: string;
 }) {
   const lienzo = useRef<HTMLCanvasElement>(null);
+  // Se leen en cada cuadro: cambiarlos no reinicia la animación.
+  const ajuste = useRef({ velocidad, opacidad });
+  ajuste.current = { velocidad, opacidad };
   // Las ondas van en una capa aparte que se limpia en cada cuadro: anillos nítidos que crecen fluidos, sin el rastro
   // de las partículas (en el mismo lienzo había que dibujarlas a saltos para que el rastro no formara un disco).
   const capa = useRef<HTMLCanvasElement>(null);
@@ -185,14 +203,15 @@ export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
 
     let cuadros = 0;
     const paso = () => {
-      t += 0.0025;
+      const { velocidad: vel, opacidad: op } = ajuste.current;
+      t += 0.0025 * vel;
       // El texto puede moverse (animación de entrada, cambio de tamaño): se vuelve a medir cada segundo.
       if (++cuadros % 60 === 0) medirCalma();
       ctx.fillStyle = "rgba(9,9,11,0.07)";
       ctx.fillRect(0, 0, ancho, alto);
 
       // Emergencias: un pulso rojo cada 3 a 7 s en algún punto.
-      if (!quieto && --siguienteEmergencia <= 0) {
+      if (!quieto && (siguienteEmergencia -= vel) <= 0) {
         lanzarOnda(Math.random() * ancho, Math.random() * alto, "rgba(229,83,61,", 2.2, 220);
         siguienteEmergencia = 180 + Math.random() * 240;
       }
@@ -203,7 +222,7 @@ export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
         const a = angulo(p.x, p.y, t);
         let dx = Math.cos(a) * v;
         let dy = Math.sin(a) * v;
-        p.fase += 0.045;
+        p.fase += 0.045 * vel;
 
         // Las amenazas no siguen la corriente: cada una tiene su movimiento.
         if (p.tipo === "agua") {
@@ -212,7 +231,7 @@ export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
           dy = Math.sin(p.fase) * 1.4 * dpr + dy * 0.25;
         } else if (p.tipo === "tierra") {
           // Deslizamiento: cae y acelera por la ladera, con un leve temblor.
-          p.vy = Math.min(5 * dpr, p.vy + 0.045 * dpr);
+          p.vy = Math.min(5 * dpr, p.vy + 0.045 * dpr * vel);
           dx = p.vx + (Math.random() - 0.5) * 0.6 * dpr;
           dy = p.vy;
         } else if (p.tipo === "fuego") {
@@ -249,20 +268,20 @@ export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
           }
         }
 
-        const nx = p.x + dx;
-        const ny = p.y + dy;
+        const nx = p.x + dx * vel;
+        const ny = p.y + dy * vel;
         ctx.strokeStyle = p.color;
         const alfa = zonasCalma.length ? opacidad(nx, ny) : 1;
         if (p.tipo !== "base") {
           // Halo suave para que las amenazas se distingan de la corriente.
-          ctx.globalAlpha = 0.18 * alfa;
+          ctx.globalAlpha = 0.18 * alfa * op;
           ctx.lineWidth = p.grosor * 3.5;
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
           ctx.lineTo(nx, ny);
           ctx.stroke();
         }
-        ctx.globalAlpha = alfa;
+        ctx.globalAlpha = alfa * op;
         ctx.lineWidth = p.grosor;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
@@ -271,7 +290,7 @@ export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
         ctx.globalAlpha = 1;
         p.x = nx;
         p.y = ny;
-        p.vida--;
+        p.vida -= vel; // la vida se mide en distancia: más lento no acorta el recorrido
         if (p.vida <= 0 || nx < 0 || ny < 0 || nx > ancho || ny > alto) Object.assign(p, nueva());
       }
 
@@ -279,7 +298,7 @@ export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
       ctxOndas.clearRect(0, 0, ancho, alto);
       for (let i = ondas.length - 1; i >= 0; i--) {
         const o = ondas[i]!;
-        o.r += o.velocidad;
+        o.r += o.velocidad * vel;
         if (o.r >= o.max) {
           ondas.splice(i, 1);
           continue;
@@ -288,7 +307,7 @@ export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
         for (let k = 0; k < 3; k++) {
           const r = o.r - k * 26 * dpr;
           if (r <= 0) continue;
-          const alfa = 0.55 * vida ** 1.5 * (1 - k * 0.3);
+          const alfa = 0.55 * vida ** 1.5 * (1 - k * 0.3) * op;
           ctxOndas.strokeStyle = `${o.color}${alfa.toFixed(3)})`;
           ctxOndas.lineWidth = (1.4 - k * 0.3) * dpr;
           ctxOndas.beginPath();
@@ -335,7 +354,6 @@ export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
       let suma = 0;
       let conteo = 0;
       let tandas = 0;
-      let lentasAlMinimo = 0;
       const bucle = (ahora: number) => {
         paso();
         if (previo) {
@@ -351,13 +369,9 @@ export function Flujo({ className, densidad = 1, interactivo = true, calma }: {
           const media = suma / conteo;
           suma = 0;
           conteo = 0;
-          if (++tandas > 1 && media > CUADRO_LENTO) {
-            if (particulas.length > MIN_PARTICULAS) {
-              calidad *= 0.7;
-              particulas.length = Math.max(MIN_PARTICULAS, Math.floor(particulas.length * 0.7));
-            } else if (++lentasAlMinimo >= 2) {
-              return; // ni con el mínimo alcanza: queda la última imagen, quieta
-            }
+          if (++tandas > 1 && media > CUADRO_LENTO && particulas.length > MIN_PARTICULAS) {
+            calidad *= 0.7;
+            particulas.length = Math.max(MIN_PARTICULAS, Math.floor(particulas.length * 0.7));
           }
         }
         cuadro = requestAnimationFrame(bucle);

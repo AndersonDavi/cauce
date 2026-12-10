@@ -77,7 +77,7 @@
   color: var(--tenue);
 }
 
-/* Pie: créditos a la izquierda y pista a la derecha; si no caben, se apilan. */
+/* Pie: créditos de los datos, abajo a la izquierda. */
 .login__pies {
   position: absolute;
   left: clamp(24px, 6vw, 96px);
