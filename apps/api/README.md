@@ -182,9 +182,13 @@ test/                    tests con Vitest y supertest (test/ayudas.ts arma una A
   el texto; queda quién y cuándo. Un borrador descartado sale de la bandeja pero no se borra.
 - Un aviso a hogares lo crea planeación para una zona y un canal; el servidor elige los hogares que aceptaron avisos
   (`acepta_notificaciones`) y prefieren ese canal. El navegador nunca recibe la lista de hogares.
-- Envío: Telegram y correo (Brevo) salen de verdad si están configurados, y solo los avisos a toda la zona, hacia un
-  grupo y un buzón de prueba. SMS, WhatsApp, llamada y todo aviso a un hogar quedan simulados: los datos son sintéticos
-  y no hay teléfonos reales. Si Telegram o Brevo fallan, el aviso queda como `fallida`.
+- Envío: Telegram, WhatsApp (Cloud API de Meta) y correo (Brevo) salen de verdad si están configurados, y solo los
+  avisos a toda la zona, hacia un grupo, unos números de prueba y un buzón de prueba. SMS, llamada y todo aviso a un
+  hogar quedan simulados: los datos son sintéticos y no hay teléfonos reales. Si Telegram, Meta o Brevo fallan, el aviso
+  queda como `fallida`.
+- WhatsApp va como texto libre con el asunto en negrita. Meta solo lo entrega a un número que le escribió al de Cauce en
+  las últimas 24 horas: antes de la demo, cada teléfono de prueba manda «hola» al número de prueba. `enviada` quiere
+  decir que Meta aceptó el mensaje para al menos un número.
 - La detección de alertas, las plantillas y la elección de hogares son las de `apps/web/src/avisos` (las mismas del
   modo mock).
 
@@ -245,8 +249,9 @@ Secretos solo por variables de entorno (`.env`, nunca en el repo). `.env.example
 - `SUPERADMIN_CORREO` y `SUPERADMIN_CLAVE`: la cuenta del superadministrador. `URL_WEB`: dirección de la web para los
   enlaces de invitación y, si es pública, el logo de los correos (por defecto `http://localhost:5173`).
 - `ALMACEN` y `DATABASE_URL`: dónde se guardan los datos.
-- `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`; `BREVO_API_KEY`, `CORREO_REMITENTE` y `CORREO_DESTINO`: avisos reales
-  (opcionales; sin ellos esos canales quedan simulados).
+- `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`; `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` y `WHATSAPP_DESTINOS`
+  (`WHATSAPP_API_VERSION` es opcional, `v23.0` por defecto); `BREVO_API_KEY`, `CORREO_REMITENTE` y `CORREO_DESTINO`:
+  avisos reales (opcionales; sin ellos esos canales quedan simulados).
 
 La redacción usa un servidor de inferencia de QVAC por HTTP (API compatible con OpenAI): el que presta la organización
 del reto o uno propio con `qvac serve --openai`. Variables: `QVAC_URL`, `QVAC_API_KEY` (token Bearer) y `QVAC_MODELO`.

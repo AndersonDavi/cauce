@@ -25,6 +25,8 @@ export interface Config {
   urlWeb: string;
   /** Bot de Telegram para los avisos a la zona. null = el canal queda simulado. */
   telegram: ConfigTelegram | null;
+  /** WhatsApp por la Cloud API de Meta para los avisos a la zona, a números de prueba. null = el canal queda simulado. */
+  whatsapp: ConfigWhatsapp | null;
   /** Correo por Brevo: avisos a la zona (si hay buzón de destino), códigos para recuperar la clave e invitaciones. null = sin correo. */
   correo: ConfigCorreo | null;
   /**
@@ -53,6 +55,17 @@ export interface ConfigTelegram {
   token: string;
   /** Chat o grupo de prueba que recibe los avisos. */
   chat: string;
+}
+
+export interface ConfigWhatsapp {
+  /** Token de acceso de la Cloud API. Nunca se escribe en logs ni en respuestas. */
+  token: string;
+  /** Id del número que envía (Phone number ID en el panel de Meta), no el número en sí. */
+  idNumero: string;
+  /** Números de prueba que reciben los avisos a la zona, solo dígitos con indicativo (573001234567). */
+  destinos: string[];
+  /** Versión de la Graph API, por ejemplo v23.0. */
+  version: string;
 }
 
 export interface ConfigCorreo {

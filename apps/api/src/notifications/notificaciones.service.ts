@@ -186,7 +186,8 @@ export class NotificacionesService implements OnModuleInit, OnModuleDestroy {
     const nuevas = alertas.filter((a) => !conAviso.has(a.id_alerta));
     if (!nuevas.length) return;
 
-    const canales: CanalNotificacion[] = [...CANALES_ALERTA, ...this.envios.canalesReales()];
+    // WhatsApp ya está entre los de la alerta: si además sale de verdad, no se repite el borrador.
+    const canales: CanalNotificacion[] = [...new Set([...CANALES_ALERTA, ...this.envios.canalesReales()])];
     const estaciones = new Map((await this.lluvia.estaciones()).map((e) => [e.id_estacion, e.nombre]));
     const id = await this.ids();
     let k = 0;

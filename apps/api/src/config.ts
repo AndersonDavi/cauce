@@ -3,9 +3,9 @@
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
-import type { Config, ConfigSuperadmin } from "./config.tipos.js";
+import type { Config, ConfigSuperadmin, ConfigWhatsapp } from "./config.tipos.js";
 
-export type { Config, ConfigCorreo, ConfigQvac, ConfigSuperadmin, ConfigTelegram } from "./config.tipos.js";
+export type { Config, ConfigCorreo, ConfigQvac, ConfigSuperadmin, ConfigTelegram, ConfigWhatsapp } from "./config.tipos.js";
 
 export const CONFIG = Symbol("CONFIG");
 
@@ -25,6 +25,24 @@ function leerSuperadmin(env: NodeJS.ProcessEnv, produccion: boolean, claveDemo: 
   }
   if (correo || clave) throw new Error("SUPERADMIN_CORREO y SUPERADMIN_CLAVE van juntas: falta una de las dos");
   return produccion ? null : { correo: "superadmin@cauce.example", clave: claveDemo };
+}
+
+/**
+ * WhatsApp necesita WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID y WHATSAPP_DESTINOS (números de prueba separados por coma,
+ * con indicativo: +57 300 123 4567). Sin alguna de las tres, el canal queda simulado; un número que no se entiende detiene
+ * el arranque para no creer que el aviso llega a donde no llega.
+ */
+function leerWhatsapp(env: NodeJS.ProcessEnv): ConfigWhatsapp | null {
+  const token = env.WHATSAPP_TOKEN?.trim();
+  const idNumero = env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+  const crudos = (env.WHATSAPP_DESTINOS ?? "").split(",").map((d) => d.trim()).filter(Boolean);
+  if (!token || !idNumero || !crudos.length) return null;
+  const destinos = crudos.map((d) => {
+    const digitos = d.replace(/[\s()+-]/g, "");
+    if (!/^\d{8,15}$/.test(digitos)) throw new Error("WHATSAPP_DESTINOS: cada número va con indicativo y solo dígitos, espacios, + o guiones");
+    return digitos;
+  });
+  return { token, idNumero, destinos: [...new Set(destinos)], version: env.WHATSAPP_API_VERSION?.trim() || "v23.0" };
 }
 
 /** «no» apaga el envío sin revisión; un número son minutos (0 = enseguida, admite decimales); vacío, 10. */
@@ -56,6 +74,7 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env): Config {
     urlWeb: (env.URL_WEB || "http://localhost:5173").replace(/\/+$/, ""),
     // Cada canal real necesita todas sus variables; si falta alguna, queda simulado.
     telegram: env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID ? { token: env.TELEGRAM_BOT_TOKEN, chat: env.TELEGRAM_CHAT_ID } : null,
+    whatsapp: leerWhatsapp(env),
     correo: env.BREVO_API_KEY && env.CORREO_REMITENTE ? { claveBrevo: env.BREVO_API_KEY, remitente: env.CORREO_REMITENTE, destino: env.CORREO_DESTINO || null } : null,
     envioSinRevisionMs: minutosSinRevision(env.ENVIO_SIN_REVISION_MIN),
     limiteIngresos: Number(env.LIMITE_INGRESOS_POR_MINUTO) || 10,

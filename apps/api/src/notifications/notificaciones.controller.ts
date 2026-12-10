@@ -40,7 +40,7 @@ export class NotificacionesController {
 
   @Post(":id/aprobar")
   @HttpCode(200)
-  @ApiOperation({ summary: "Aprueba un borrador (con el texto corregido, si viene) y lo envía: Telegram y correo de verdad si están configurados; el resto, simulado" })
+  @ApiOperation({ summary: "Aprueba un borrador (con el texto corregido, si viene) y lo envía: Telegram, WhatsApp y correo de verdad si están configurados; el resto, simulado" })
   @ApiBody({ required: false, schema: { type: "object", properties: { mensaje: { type: "string", maxLength: 1000 } } } })
   aprobar(@Param("id") id: string, @Body() cuerpo: unknown, @UsuarioActual() usuario: Usuario) {
     return this.notificaciones.aprobar(id, cuerpo, usuario);
