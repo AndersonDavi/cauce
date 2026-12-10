@@ -349,7 +349,9 @@ function Territorio({ publico }: { publico: boolean }) {
             <Boton
               variante={animar ? "primario" : "secundario"}
               tamano="s"
+              className="mapa__efectos"
               aria-pressed={animar}
+              aria-label={animar ? "Desactivar efectos" : "Activar efectos"}
               title="Simulación ilustrativa, no un modelo físico: el agua sube desde el cauce, la tierra se desliza en la ladera y el fuego arde en la cobertura vegetal"
               onClick={() => {
                 localStorage.setItem("cauce.animar", animar ? "no" : "si");
@@ -359,7 +361,8 @@ function Territorio({ publico }: { publico: boolean }) {
               <IconoAmenaza tipo="inundacion" tamano={14} />
               <IconoAmenaza tipo="deslizamiento" tamano={14} />
               <IconoAmenaza tipo="incendio_forestal" tamano={14} />
-              {animar ? "Desactivar efectos" : "Activar efectos"}
+              {/* En el celular cabe en la fila del selector de vista: «Efectos», y el relleno dice si están activos. */}
+              {celular ? "Efectos" : animar ? "Desactivar efectos" : "Activar efectos"}
             </Boton>
           )}
         </div>

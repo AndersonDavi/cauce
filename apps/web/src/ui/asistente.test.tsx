@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { enLinea } from "./asistente";
+import { cargarKatex } from "./formula";
+
+// KaTeX se baja aparte la primera vez que hace falta: en el navegador lo pide el componente; aquí se carga antes.
+beforeAll(() => cargarKatex());
 
 const html = (t: string) => renderToStaticMarkup(<>{enLinea(t)}</>);
 

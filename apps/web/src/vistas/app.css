@@ -699,11 +699,20 @@
     bottom: var(--margen-mapa);
     left: var(--margen-mapa);
     right: 48px;
+    gap: 6px;
   }
   /* El botón que abre la lista va justo después del selector de vista, en la misma fila (suelto a la derecha quedaba
      pegado al asistente). */
   .mapa__abrir-panel {
     order: 99;
+  }
+  /* Efectos compacto, en la misma fila del selector de vista: los tres íconos montados y menos relleno. */
+  .mapa__efectos {
+    gap: 6px;
+    padding: 0 10px;
+  }
+  .mapa__efectos .ui-amenaza + .ui-amenaza {
+    margin-left: -12px;
   }
   /* Sin cuenta no está el botón del asistente abajo a la derecha: los controles llegan hasta el borde. */
   .app--publico .mapa__controles {

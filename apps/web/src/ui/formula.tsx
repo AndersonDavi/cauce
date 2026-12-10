@@ -3,23 +3,46 @@
 //   en línea:  $w_f$           en bloque:  $$R = 100 \times A \times (w_f V_f + w_s V_s) \times E$$
 // KaTeX genera HTML propio desde el LaTeX (sin ejecutar scripts); `trust: false` bloquea \href, \url, etc.
 
-import { useLayoutEffect, useMemo, useRef, type ReactNode, Fragment } from "react";
-import katex from "katex";
-import "katex/contrib/mhchem"; // química: \ce{6CO2 + 6H2O -> C6H12O6 + 6O2}
-import "katex/dist/katex.min.css";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, Fragment } from "react";
 import "./formula.css";
 
-function html(latex: string, bloque: boolean): string {
-  return katex.renderToString(latex, { displayMode: bloque, throwOnError: false, trust: false, strict: "ignore", output: "html" });
+type Katex = typeof import("katex").default;
+let katex: Katex | null = null;
+let cargando: Promise<Katex> | null = null;
+
+/**
+ * KaTeX (unos 85 KB comprimidos, más su hoja de estilos y sus fuentes) se baja la primera vez que hay una fórmula en
+ * pantalla, no al abrir la página: casi nadie la ve y con poca señal retrasaba todo lo demás. Si falla, se reintenta.
+ */
+export function cargarKatex(): Promise<Katex> {
+  cargando ??= Promise.all([import("katex"), import("katex/dist/katex.min.css")])
+    .then(async ([k]) => {
+      await import("katex/contrib/mhchem"); // química: \ce{6CO2 + 6H2O -> C6H12O6 + 6O2}
+      katex = k.default;
+      return katex;
+    })
+    .catch((e: unknown) => {
+      cargando = null;
+      throw e;
+    });
+  return cargando;
+}
+
+function html(latex: string, bloque: boolean): string | null {
+  return katex?.renderToString(latex, { displayMode: bloque, throwOnError: false, trust: false, strict: "ignore", output: "html" }) ?? null;
 }
 
 /** Una expresión LaTeX. `bloque` la centra y la agranda (como $$ ... $$); si no cabe a lo ancho, se achica hasta caber. */
 export function Latex({ texto, bloque = false }: { texto: string; bloque?: boolean }) {
-  const h = useMemo(() => html(texto, bloque), [texto, bloque]);
+  const [listo, setListo] = useState(katex !== null);
+  useEffect(() => {
+    if (!listo) cargarKatex().then(() => setListo(true), () => undefined);
+  }, [listo]);
+  const h = useMemo(() => (listo ? html(texto, bloque) : null), [texto, bloque, listo]);
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!bloque || !el) return;
+    if (!bloque || !el || h === null) return;
     const ajustar = () => {
       el.style.fontSize = "";
       // El ancho no baja exactamente en proporción a la letra: unas pocas pasadas hasta que quepa (mínimo la mitad).
@@ -41,6 +64,8 @@ export function Latex({ texto, bloque = false }: { texto: string; bloque?: boole
       ro.disconnect();
     };
   }, [h, bloque]);
+  // Mientras llega KaTeX (o si no llegó) se ve el LaTeX tal cual.
+  if (h === null) return bloque ? <div className="ui-latex ui-latex--bloque">{texto}</div> : <span className="ui-latex">{texto}</span>;
   if (!bloque) return <span className="ui-latex" role="math" aria-label={texto} dangerouslySetInnerHTML={{ __html: h }} />;
   return <div ref={ref} className="ui-latex ui-latex--bloque" role="math" aria-label={texto} dangerouslySetInnerHTML={{ __html: h }} />;
 }
