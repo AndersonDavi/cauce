@@ -23,9 +23,9 @@
 > **¿Qué zonas atiendo primero, con qué medida y por qué?**
 > **¿Cuántos inmuebles críticos bajarían de nivel si se ejecuta el plan?**
 
-Con el sample del reto y $10.000 M de presupuesto, **59 de los 109 inmuebles críticos bajan de nivel (−54 %)** y
-**352 personas salen del riesgo crítico**: 77 menores de 5 años, 49 adultos mayores y 7 personas con discapacidad.
-El plan atiende 14 zonas por $9.987 M, en orden y con el porqué de cada una.
+Con el sample del reto y $10.000 M de presupuesto, **61 de los 109 inmuebles críticos bajan de nivel (−56 %)** y
+**371 personas salen del riesgo crítico**: 78 menores de 5 años, 51 adultos mayores y 7 personas con discapacidad.
+El plan atiende 14 zonas por $9.975 M, con la combinación de medidas que más riesgo baja y el porqué de cada una.
 
 <table>
   <tr>

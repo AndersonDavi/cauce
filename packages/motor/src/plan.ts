@@ -1,5 +1,5 @@
 // Plan de prevención: cada inmueble en riesgo recibe una medida por reglas; se agrupan por zona y medida,
-// se ordenan por beneficio / costo y se eligen de forma greedy dentro del presupuesto.
+// se ordenan por beneficio / costo para leerlos y se elige la combinación que más beneficio suma con el presupuesto.
 
 import type { AlternativaMedida, CostoReferencia, EfectosMedidas, Inmueble, Medida, MetaReduccion, ParametrosPlan, Plan, PlanZona, Posicion, ResultadoInmueble } from "@cauce/contrato";
 import { PARAMETROS_POR_DEFECTO } from "@cauce/contrato";
@@ -233,6 +233,46 @@ export interface ResultadoPlan {
  * Genera el plan a partir de los resultados actuales (`antes`). Solo necesita inmuebles y zonas, no hogares:
  * el efecto de cada medida se simula sobre los factores A, Vf, Vs y E de cada resultado.
  */
+/** Tamaño máximo de la tabla de la mochila (grupos × unidades de presupuesto): por encima, la unidad crece. */
+const MAXIMO_TABLA = 10_000_000;
+
+/**
+ * Mochila 0/1: qué grupos tomar para sumar el mayor beneficio sin pasar el presupuesto. Exacta en millones de pesos: el
+ * costo se redondea hacia arriba y el presupuesto hacia abajo, así que lo elegido nunca pasa del presupuesto real. Si
+ * la tabla quedara enorme (muchos grupos o un presupuesto muy alto), la unidad pasa a varios millones. Si todo cabe, se
+ * toma todo. Devuelve, en el orden recibido, si cada grupo se toma.
+ */
+export function mejorCombinacion(grupos: { costo_cop: number; beneficio: number }[], presupuesto_cop: number): boolean[] {
+  const total = grupos.reduce((s, g) => s + g.costo_cop, 0);
+  if (total <= presupuesto_cop) return grupos.map(() => true);
+  const n = grupos.length;
+  let unidad = 1_000_000;
+  while (n * Math.floor(presupuesto_cop / unidad) > MAXIMO_TABLA) unidad *= 2;
+  const capacidad = Math.floor(presupuesto_cop / unidad);
+  const costo = grupos.map((g) => Math.max(0, Math.ceil(g.costo_cop / unidad)));
+  const mejor = new Float64Array(capacidad + 1);
+  const toma = grupos.map(() => new Uint8Array(capacidad + 1));
+  grupos.forEach((g, i) => {
+    for (let b = capacidad; b >= costo[i]!; b--) {
+      const con = mejor[b - costo[i]!]! + g.beneficio;
+      // Solo si mejora de verdad: a igual beneficio se queda lo que ya estaba (los de más rendimiento van antes).
+      if (con > mejor[b]! + 1e-9) {
+        mejor[b] = con;
+        toma[i]![b] = 1;
+      }
+    }
+  });
+  const elegidos = grupos.map(() => false);
+  let b = capacidad;
+  for (let i = n - 1; i >= 0; i--) {
+    if (toma[i]![b]) {
+      elegidos[i] = true;
+      b -= costo[i]!;
+    }
+  }
+  return elegidos;
+}
+
 export function generarPlan(
   datos: Pick<DatosMotor, "inmuebles" | "zonas"> & { costos?: CostoReferencia[] },
   parametros: ParametrosPlan,
@@ -319,14 +359,27 @@ export function generarPlan(
     };
   });
 
-  // 3. Orden por beneficio / costo y selección greedy dentro del presupuesto.
+  // 3. Orden para leer: por beneficio / costo (rendimiento). Selección: la combinación de grupos que bajan críticos que
+  // más beneficio suma dentro del presupuesto (mochila 0/1); con lo que sobre, los que solo alivian, en su orden.
   candidatos.sort((a, b) => Number(b.bajaCriticos) - Number(a.bajaCriticos) || b.prioridad - a.prioridad || b.fila.criticos_antes - a.fila.criticos_antes);
-  let restante = parametros.presupuesto_cop;
-  const zonas: PlanZona[] = candidatos.map((c, i) => {
-    const dentro = c.fila.costo_cop <= restante;
-    if (dentro) restante -= c.fila.costo_cop;
-    return { orden: i + 1, ...c.fila, dentro_presupuesto: dentro, justificacion: justificar(c.fila, nombreZona.get(c.fila.id_zona) ?? c.fila.id_zona) };
-  });
+  const deCriticos = candidatos.filter((c) => c.bajaCriticos);
+  const elegidos = mejorCombinacion(
+    deCriticos.map((c) => ({ costo_cop: c.fila.costo_cop, beneficio: c.fila.puntos })),
+    parametros.presupuesto_cop,
+  );
+  const ejecutar = new Set(deCriticos.filter((_, i) => elegidos[i]));
+  let restante = parametros.presupuesto_cop - [...ejecutar].reduce((s, c) => s + c.fila.costo_cop, 0);
+  for (const c of candidatos) {
+    if (c.bajaCriticos || c.fila.costo_cop > restante) continue;
+    ejecutar.add(c);
+    restante -= c.fila.costo_cop;
+  }
+  const zonas: PlanZona[] = candidatos.map((c, i) => ({
+    orden: i + 1,
+    ...c.fila,
+    dentro_presupuesto: ejecutar.has(c),
+    justificacion: justificar(c.fila, nombreZona.get(c.fila.id_zona) ?? c.fila.id_zona),
+  }));
 
   // 4. Meta: se recalcula con las medidas que caben en el presupuesto.
   const ejecutados = new Set(zonas.filter((z) => z.dentro_presupuesto).flatMap((z) => z.inmuebles));

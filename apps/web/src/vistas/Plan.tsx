@@ -18,6 +18,7 @@ function PorQueElPuesto({ z }: { z: PlanZona }) {
   const puntos = (n: number) => (Number.isInteger(n) ? numero(n) : unDecimal(n));
   return (
     <p className="plan__regla">
+      {z.dentro_presupuesto ? "" : "No entra: con este presupuesto, la combinación que más puntos suma usa la plata en otras. "}
       Puesto {z.orden} por rendimiento:{" "}
       {bajan === 1 ? "1 crítico baja de nivel (1 punto)" : `${numero(bajan)} críticos bajan de nivel (1 punto cada uno)`}
       {vulnerables > 0
@@ -87,8 +88,8 @@ export function Plan() {
     ventana.addEventListener("load", () => ventana.print());
   };
 
-  // Lo que cabe en el presupuesto va primero; lo que no, en su propio bloque (el plan salta lo que no cabe y sigue con lo
-  // siguiente, así que mezclados se alternarían).
+  // Lo que se hace con el presupuesto va primero; lo que no, en su propio bloque (la combinación elegida no sigue el orden
+  // de la fila, así que mezclados se alternarían).
   const dentro = plan.zonas.filter((z) => z.dentro_presupuesto);
   const fuera = plan.zonas.filter((z) => !z.dentro_presupuesto);
   const grupo = (z: (typeof plan.zonas)[number]) => {
@@ -197,7 +198,7 @@ export function Plan() {
       <section className="plan__zonas">
         <span className="plan__pregunta">¿Qué zonas atiendo primero, con qué medida y por qué?</span>
         <p className="plan__ayuda">
-          En orden de rendimiento: primero lo que baja más inmuebles críticos por cada peso, y cuentan más los inmuebles donde viven menores de 5 años, adultos mayores o personas con discapacidad. Después, lo que solo alivia el riesgo. El presupuesto se llena en ese orden y salta lo que no cabe.
+          En orden de rendimiento: primero lo que baja más inmuebles críticos por cada peso, y cuentan más los inmuebles donde viven menores de 5 años, adultos mayores o personas con discapacidad. Después, lo que solo alivia el riesgo. Con el presupuesto se hace la combinación que más puntos suma, aunque eso deje fuera alguna de más arriba; con lo que sobra, lo que solo alivia.
         </p>
         <h3 className="plan__bloque">Se atienden con {millones(c.presupuesto)}</h3>
         <ol className="plan__lista">{dentro.map(grupo)}</ol>
@@ -205,7 +206,7 @@ export function Plan() {
         {fuera.length > 0 && (
           <>
             <h3 className="plan__bloque">No caben con este presupuesto</h3>
-            <p className="plan__ayuda">Siguen en la fila con su número de orden. Sube el presupuesto para incluirlas.</p>
+            <p className="plan__ayuda">Con su número de orden. Entran si sube el presupuesto o si con ellas se suman más puntos que con las elegidas.</p>
             <ol className="plan__lista">{fuera.map(grupo)}</ol>
           </>
         )}
