@@ -203,7 +203,7 @@ function Territorio({ publico }: { publico: boolean }) {
         )}
         <div className="mapa__controles">
           {!abierto && (
-            <Boton variante="secundario" tamano="s" onClick={() => plegar(true)}>
+            <Boton variante="secundario" tamano="s" className="mapa__abrir-panel" onClick={() => plegar(true)}>
               {publico ? <IconoPanel /> : <IconoFiltro />} {publico ? "Zonas" : "Filtros y lista"}
             </Boton>
           )}
@@ -363,8 +363,10 @@ export function App() {
   const vista: Ruta = soloPublico && ruta !== "sistema" && ruta !== "perfil" ? "publico" : ruta;
 
   return (
-    <div className="app">
+    // Sin cuenta solo hay una vista: sin riel (el mapa gana el ancho); logo, tema e Ingresar van en la barra de arriba.
+    <div className={soloPublico ? "app app--publico" : "app"}>
       {!soloPublico && <GuiaDeUso vista={vista} usuario={c.sesion.usuario} />}
+      {!soloPublico && (
       <RielNavegacion
         marca={<Marca tamano={32} />}
         activo={vista}
@@ -389,13 +391,15 @@ export function App() {
           <>
             <BotonRiel etiqueta={c.tema === "oscuro" ? "Claro" : "Oscuro"} icono={c.tema === "oscuro" ? <IconoSol /> : <IconoLuna />} onClick={() => c.setTema(c.tema === "oscuro" ? "claro" : "oscuro")} />
             {/* Sin cuenta no hay sesión que cerrar: el botón lleva al ingreso. */}
-            <BotonRiel etiqueta={soloPublico ? "Ingresar" : "Salir"} icono={<IconoSalir />} onClick={c.cerrarSesion} />
+            <BotonRiel etiqueta="Salir" icono={<IconoSalir />} onClick={c.cerrarSesion} />
           </>
         }
       />
+      )}
       <div className="app__vista">
         <header className="barra">
           <div className="barra__marca">
+            {soloPublico && <Marca tamano={32} />}
             <div>
               <strong>{TITULO[vista]}</strong>
               <span className="barra__sub">Cauce · plan de prevención del riesgo por zona</span>
@@ -408,9 +412,20 @@ export function App() {
           )}
           {/* La consulta pública no es una cuenta: en vez del menú de usuario, un botón directo al ingreso. */}
           {soloPublico ? (
-            <Boton variante="primario" tamano="s" className="barra__ingresar" onClick={c.cerrarSesion}>
-              Ingresar
-            </Boton>
+            <div className="barra__publico">
+              <Boton
+                tamano="s"
+                className="barra__tema"
+                onClick={() => c.setTema(c.tema === "oscuro" ? "claro" : "oscuro")}
+                aria-label={c.tema === "oscuro" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
+                title={c.tema === "oscuro" ? "Tema claro" : "Tema oscuro"}
+              >
+                {c.tema === "oscuro" ? <IconoSol /> : <IconoLuna />}
+              </Boton>
+              <Boton variante="primario" tamano="s" onClick={c.cerrarSesion}>
+                Ingresar
+              </Boton>
+            </div>
           ) : (
           <MenuUsuario
             nombre={c.perfil?.nombre ?? (c.sesion.usuario || "Usuario de prueba")}

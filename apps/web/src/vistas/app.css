@@ -47,8 +47,23 @@
   color: var(--apagado);
 }
 /* Consulta pública: botón directo al ingreso, a la derecha como el menú de usuario. */
-.barra__ingresar {
+/* Consulta pública: sin riel, el tema y el ingreso a la derecha de la barra. */
+.app--publico {
+  grid-template-columns: 1fr;
+}
+.barra__publico {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
   margin-left: auto;
+}
+.barra__tema.ui-boton {
+  width: 28px;
+  padding: 0;
+}
+.barra__tema svg {
+  width: 16px;
+  height: 16px;
 }
 .barra__carga {
   padding: 4px 10px;
@@ -569,6 +584,10 @@
   .app > .ui-riel {
     order: 2;
   }
+  /* Sin riel tampoco hay barra de abajo en el celular. */
+  .app--publico {
+    grid-template-rows: 1fr;
+  }
   /* El panel sube desde abajo: la fila se anima y el mapa (con sus controles abajo) se encoge con ella. */
   .cuerpo {
     grid-template-columns: 1fr;
@@ -585,6 +604,15 @@
     bottom: var(--margen-mapa);
     left: var(--margen-mapa);
     right: 48px;
+  }
+  /* El botón que abre la lista va a la derecha, donde queda el de plegarla: el dedo no cambia de sitio. */
+  .mapa__abrir-panel {
+    order: 99;
+    margin-left: auto;
+  }
+  /* Sin cuenta no está el botón del asistente abajo a la derecha: los controles llegan hasta el borde. */
+  .app--publico .mapa__controles {
+    right: var(--margen-mapa);
   }
   .mapa__leyendas {
     top: var(--margen-mapa);
