@@ -3,7 +3,7 @@
 // alertas. La dirección se ubica en el navegador y no se manda a ningún lado (Ley 1581).
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Boton, BotonEnlace, CampoTexto, ChipNivel, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, IconoCandado, numero } from "../ui";
+import { Boton, BotonEnlace, CampoTexto, ChipNivel, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, IconoCandado, IconoHecha, numero } from "../ui";
 import type { NivelRiesgo } from "@cauce/contrato";
 import { useCauce } from "../estado/cauce";
 import { useResumenPublico } from "../vistas/Publico";
@@ -200,22 +200,22 @@ function Resultado({ lugar, zonas }: { lugar: Lugar; zonas: ZonaDelPunto[] }) {
   }, [lugar]);
 
   return (
-    <div ref={caja} className="mi-zona__resultado ui-aparecer" role="status" style={{ borderLeftColor: principal ? COLOR_NIVEL[NIVEL_RELACION[principal.relacion]] : COLOR_NIVEL.bajo }}>
-      <p className="publico__sub">
-        Tu punto: {lugar.descripcion}
-        {!lugar.exacto && " (aproximado)"}.{" "}
-        <button type="button" className="mi-zona__quitar" onClick={() => ponerLugar(null)}>
-          Quitar
-        </button>
-      </p>
+    // Una tarjeta limpia: el veredicto con su ícono, los botones a todo el ancho y, al final, el punto y la nota.
+    <div ref={caja} className="mi-zona__resultado ui-aparecer" role="status">
       {zonas.length === 0 ? (
-        <p>
-          <strong>Este punto no está en ninguna zona de amenaza mapeada.</strong> Igual puedes recibir las alertas de la ciudad.
+        <p className="mi-zona__veredicto">
+          <span className="mi-zona__bien" aria-hidden>
+            <IconoHecha tamano={22} />
+          </span>
+          <span>
+            <strong>Este punto no está en ninguna zona de amenaza mapeada.</strong>
+            <span className="publico__sub mi-zona__detalle">Igual puedes recibir las alertas de la ciudad.</span>
+          </span>
         </p>
       ) : (
         zonas.map((z) => (
           <p key={z.id_zona} className="mi-zona__veredicto">
-            <IconoAmenaza tipo={z.tipo_amenaza} tamano={18} />{" "}
+            <IconoAmenaza tipo={z.tipo_amenaza} tamano={28} />
             <span>
               <strong>
                 {TEXTO_RELACION[z.relacion]} {z.nombre_zona}
@@ -232,19 +232,26 @@ function Resultado({ lugar, zonas }: { lugar: Lugar; zonas: ZonaDelPunto[] }) {
           </p>
         ))
       )}
-      <div className="publico__llamar">
+      <div className="mi-zona__botones">
         {hayCanalWhatsapp && (
-          <BotonEnlace variante="primario" tamano="s" href={enlaceWhatsapp(principal)} target="_blank" rel="noopener noreferrer">
+          <BotonEnlace variante="primario" bloque href={enlaceWhatsapp(principal)} target="_blank" rel="noopener noreferrer">
             Recibir alertas por WhatsApp
           </BotonEnlace>
         )}
         {principal && filtros.id_zona !== principal.id_zona && (
-          <Boton tamano="s" onClick={() => verQueHacer(principal.id_zona)}>
+          <Boton bloque onClick={() => verQueHacer(principal.id_zona)}>
             Qué hacer si vives aquí
           </Boton>
         )}
       </div>
-      {hayCanalWhatsapp && <p className="publico__sub">Se abre WhatsApp con el mensaje listo: al enviarlo quedas suscrito a los avisos de {principal ? "esa zona" : "la ciudad"}. Para salir, escribe «salir».</p>}
+      <p className="publico__sub">
+        {lugar.descripcion}
+        {!lugar.exacto && " (aproximado)"} ·{" "}
+        <button type="button" className="mi-zona__quitar" onClick={() => ponerLugar(null)}>
+          Quitar
+        </button>
+        {hayCanalWhatsapp && <> · WhatsApp abre con el mensaje listo; para salir de las alertas, escribe «salir».</>}
+      </p>
     </div>
   );
 }

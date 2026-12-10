@@ -6,7 +6,7 @@
 //      qué hacer, ver las zonas de Barranquilla o ver la casa en el mapa.
 // Se recuerda en este navegador (no hace falta cuenta): al cerrarla, de cualquier forma, no vuelve a salir.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Boton, BotonEnlace, CampoTexto, ChipNivel, Dialogo, ETIQUETA_AMENAZA, IconoAmenaza, IconoHecha, IconoUbicacion, Marca, numero } from "../ui";
 import { CHIP_RELACION, NIVEL_RELACION, NotaPrivacidad, useBuscador, useVerQueHacer, useZonasDelLugar } from "./MiZona";
 import { ponerPestanaPublica, useLugarPublico } from "./estado";
@@ -14,8 +14,11 @@ import { enlaceWhatsapp, hayCanalWhatsapp } from "./canal";
 
 const LLAVE = "cauce.publico.bienvenida";
 
+/** #/publico?bienvenida la abre siempre, aunque este navegador ya la haya visto: para una demo o para mostrarla de nuevo. */
+const forzada = () => /[?&]bienvenida(?:$|[&=])/.test(location.hash);
+
 export function Bienvenida() {
-  const [abierta, setAbierta] = useState(() => localStorage.getItem(LLAVE) !== "vista");
+  const [abierta, setAbierta] = useState(() => forzada() || localStorage.getItem(LLAVE) !== "vista");
   const [paso, setPaso] = useState<"buscar" | "respuesta">("buscar");
   const cerrar = () => {
     localStorage.setItem(LLAVE, "vista");
@@ -23,6 +26,16 @@ export function Bienvenida() {
   };
   const buscador = useBuscador(() => setPaso("respuesta"));
   const lugar = useLugarPublico();
+  // También si el enlace cambia sin recargar la página (se pega #/publico?bienvenida en la misma pestaña).
+  useEffect(() => {
+    const revisar = () => {
+      if (!forzada()) return;
+      setPaso("buscar");
+      setAbierta(true);
+    };
+    addEventListener("hashchange", revisar);
+    return () => removeEventListener("hashchange", revisar);
+  }, []);
 
   return (
     <Dialogo abierto={abierta} onCerrar={cerrar} titulo={paso === "buscar" ? "¿Vives en una zona de riesgo?" : "Tu respuesta"} ancho={440} portada>

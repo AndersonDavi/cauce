@@ -8,7 +8,8 @@ export type Ruta = "territorio" | "publico" | "cargas" | "avisos" | "visitas" | 
 const RUTAS: Ruta[] = ["territorio", "publico", "cargas", "avisos", "visitas", "gestores", ...(import.meta.env.DEV ? (["sistema"] as const) : []), "perfil"];
 
 function leer(): Ruta {
-  const r = location.hash.replace(/^#\/?/, "") as Ruta;
+  // Lo que va después de «?» son opciones de la vista (#/publico?bienvenida), no parte de la ruta.
+  const r = location.hash.replace(/^#\/?/, "").split("?")[0] as Ruta;
   return RUTAS.includes(r) ? r : "territorio";
 }
 
