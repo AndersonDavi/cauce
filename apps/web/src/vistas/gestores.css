@@ -69,9 +69,19 @@
   gap: var(--esp-2);
 }
 .gestores__rol {
-  width: 230px;
-  max-width: 100%;
-  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+.gestores__editar {
+  padding: 0 6px;
+  min-height: 26px;
+}
+.gestores__editar svg {
+  width: 15px;
+  height: 15px;
 }
 /* Sin acceso: la tarjeta se apaga un poco, pero el botón para devolverlo se ve completo. */
 .gestores__tarjeta--sin-acceso .gestores__datos {

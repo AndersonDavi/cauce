@@ -162,7 +162,8 @@
 /* Va en un portal sobre <body> con position: fixed; top/left/min-width/max-height los fija ubicarLista() (ver Selector). */
 .ui-lista {
   position: fixed;
-  z-index: 100;
+  /* Por encima de las ventanas modales (.ui-dialogo, 200): un selector dentro de una ventana abre su lista encima. */
+  z-index: 300;
   top: 0;
   left: 0;
   box-sizing: border-box;
@@ -668,6 +669,12 @@
 }
 
 /* Campo de texto */
+/* En un formulario el selector se alinea con los campos de texto: misma altura y tamaño de letra. Fuera de formularios
+   (filtros del mapa) se queda compacto. */
+form .ui-select {
+  height: 40px;
+  font-size: var(--texto-m);
+}
 .ui-input {
   height: 40px;
   padding: 0 var(--esp-3);
@@ -1679,6 +1686,26 @@ a.ui-boton--primario {
   min-height: 0;
   overflow-y: auto;
   padding: var(--esp-4);
+}
+/* Confirmación (DialogoConfirmar): la pregunta y, abajo a la derecha, cancelar y confirmar. */
+.ui-confirmacion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+.ui-confirmacion__texto {
+  font-size: var(--texto-s);
+  line-height: 1.55;
+  color: var(--apagado);
+}
+.ui-confirmacion__texto strong {
+  color: var(--texto);
+}
+.ui-confirmacion__botones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--esp-2);
 }
 @keyframes ui-dialogo-velo {
   from {

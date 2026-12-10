@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Gestor, RolGestor } from "@cauce/contrato";
-import { Aviso, Boton, BotonConfirmar, CampoTexto, Chip, COLOR_ESTADO_CUENTA, Comprobacion, Esqueleto, Selector, Tarjeta, fechaLarga, numero } from "../ui";
+import { Aviso, Boton, CampoTexto, Chip, COLOR_ESTADO_CUENTA, Comprobacion, DialogoConfirmar, Esqueleto, IconoEditar, Selector, Tarjeta, fechaLarga, numero } from "../ui";
 import { useCauce } from "../estado/cauce";
 import { cambiarRolGestor, desactivarGestor, ErrorGestores, invitarGestor, listarGestores, reactivarGestor, reenviarInvitacion } from "../api/gestores";
 import "./gestores.css";
@@ -25,6 +25,9 @@ export function Gestores() {
   const yo = useCauce().perfil?.id_usuario;
   const [gestores, setGestores] = useState<Gestor[] | null>(null);
   const [cambiando, setCambiando] = useState<string | null>(null);
+  // Cambiar el rol y quitar el acceso se confirman en una ventana: nada cambia con un solo clic.
+  const [accion, setAccion] = useState<{ tipo: "rol" | "quitar"; g: Gestor } | null>(null);
+  const [rolNuevo, setRolNuevo] = useState<RolGestor | "">("");
   const [errorLista, setErrorLista] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const [reenviando, setReenviando] = useState<string | null>(null);
@@ -68,6 +71,7 @@ export function Gestores() {
       setAviso({ tipo: "error", texto: e instanceof Error ? e.message : String(e) });
     } finally {
       setCambiando(null);
+      setAccion(null);
     }
   };
 
@@ -112,22 +116,25 @@ export function Gestores() {
                     <div className="gestores__datos">
                       <strong>{g.nombre}</strong>
                       <span className="gestores__nota">{g.correo}</span>
-                      {/* El rol de otro superadministrador o el propio no se cambian desde aquí (lo dice la API). */}
-                      {g.rol === "superadmin" || g.id_usuario === yo || g.estado === "desactivada" ? (
-                        <span className="gestores__nota">{ETIQUETA_ROL[g.rol] ?? g.rol}</span>
-                      ) : (
-                        <div className="gestores__rol">
-                          <Selector
-                            etiqueta="Rol"
-                            valor={g.rol}
-                            todas={null}
-                            opciones={ROLES}
-                            onCambio={(rol) =>
-                              void cambiar(g, () => cambiarRolGestor(g.id_usuario, rol as RolGestor), (n) => `${n.nombre} ahora es ${ETIQUETA_ROL[n.rol]}. Vale desde su siguiente acción en Cauce.`)
-                            }
-                          />
-                        </div>
-                      )}
+                      <span className="gestores__rol">
+                        {ETIQUETA_ROL[g.rol] ?? g.rol}
+                        {/* El rol de otro superadministrador, el propio o el de una cuenta sin acceso no se cambian (lo dice la API). */}
+                        {g.rol !== "superadmin" && g.id_usuario !== yo && g.estado !== "desactivada" && (
+                          <Boton
+                            tamano="s"
+                            variante="fantasma"
+                            className="gestores__editar"
+                            aria-label={`Cambiar el rol de ${g.nombre}`}
+                            title="Cambiar el rol"
+                            onClick={() => {
+                              setRolNuevo(g.rol as RolGestor);
+                              setAccion({ tipo: "rol", g });
+                            }}
+                          >
+                            <IconoEditar />
+                          </Boton>
+                        )}
+                      </span>
                     </div>
                     <div className="gestores__estado">
                       <Chip color={COLOR_ESTADO_CUENTA[g.estado]}>{ESTADO[g.estado]}</Chip>
@@ -151,14 +158,9 @@ export function Gestores() {
                             Devolver acceso
                           </Boton>
                         ) : (
-                          <BotonConfirmar
-                            variante="secundario"
-                            etiqueta="Quitar acceso"
-                            pregunta={<>¿Quitar el acceso a <strong>{g.nombre}</strong>? No podrá entrar y la sesión que tenga abierta se cierra.</>}
-                            confirmar="Sí, quitar"
-                            ocupado={cambiando === g.id_usuario}
-                            onConfirmar={() => void cambiar(g, () => desactivarGestor(g.id_usuario), (n) => `${n.nombre} ya no tiene acceso a Cauce.`)}
-                          />
+                          <Boton tamano="s" onClick={() => setAccion({ tipo: "quitar", g })}>
+                            Quitar acceso
+                          </Boton>
                         )
                       )}
                     </div>
@@ -169,6 +171,37 @@ export function Gestores() {
           )}
         </section>
       </div>
+
+      <DialogoConfirmar
+        abierto={accion?.tipo === "quitar"}
+        titulo="Quitar el acceso"
+        confirmar="Quitar acceso"
+        ocupado={!!cambiando}
+        onCerrar={() => setAccion(null)}
+        onConfirmar={() => accion && void cambiar(accion.g, () => desactivarGestor(accion.g.id_usuario), (n) => `${n.nombre} ya no tiene acceso a Cauce.`)}
+      >
+        <p>
+          ¿Quitar el acceso a <strong>{accion?.g.nombre}</strong> ({accion?.g.correo})?
+        </p>
+        <p>No podrá entrar ni recuperar la clave, y la sesión que tenga abierta se cierra. Se lo puedes devolver después.</p>
+      </DialogoConfirmar>
+
+      <DialogoConfirmar
+        abierto={accion?.tipo === "rol"}
+        titulo={`Cambiar el rol de ${accion?.g.nombre ?? ""}`}
+        confirmar="Cambiar rol"
+        ocupado={!!cambiando}
+        deshabilitado={!rolNuevo || rolNuevo === accion?.g.rol}
+        onCerrar={() => setAccion(null)}
+        onConfirmar={() =>
+          accion && rolNuevo && void cambiar(accion.g, () => cambiarRolGestor(accion.g.id_usuario, rolNuevo), (n) => `${n.nombre} ahora es ${ETIQUETA_ROL[n.rol]}. Vale desde su siguiente acción en Cauce.`)
+        }
+      >
+        <p>
+          Hoy es <strong>{ETIQUETA_ROL[accion?.g.rol ?? ""]}</strong>. El rol nuevo vale desde su siguiente acción en Cauce: verá y podrá hacer lo de ese rol.
+        </p>
+        <Selector etiqueta="Rol nuevo" valor={rolNuevo} todas={null} opciones={ROLES} onCambio={(v) => setRolNuevo(v as RolGestor)} />
+      </DialogoConfirmar>
     </div>
   );
 }
