@@ -137,7 +137,8 @@ function Territorio({ publico }: { publico: boolean }) {
   // «Solo mi agenda»: el mapa se acerca a las visitas agendadas y atenúa los demás inmuebles (como una intervención del
   // plan abierta). Sin visitas agendadas no hay nada que mostrar y vuelve a todo.
   const [soloAgenda, setSoloAgenda] = useState(false);
-  const idsAgenda = useMemo(() => new Set(agendaMapa.todos.map((p) => p.id_inmueble)), [agendaMapa.todos]);
+  // «Solo mi agenda» enfoca la ruta del día elegido: al cambiar de día, la cámara va a esas visitas.
+  const idsAgenda = useMemo(() => new Set(agendaMapa.ruta.map((p) => p.id_inmueble)), [agendaMapa.ruta]);
   const verSoloAgenda = soloAgenda && conAgenda && idsAgenda.size > 0;
   const nombreSoloAgenda = rol === "campo" ? "Solo mi agenda" : "Solo la agenda";
   const { localidad, barrio, id_zona } = c.filtros;
@@ -206,8 +207,12 @@ function Territorio({ publico }: { publico: boolean }) {
                     soloMarcados
                     marcas={Object.fromEntries(agendaMapa.dias.map((d) => [d, agendaMapa.todos.filter((p) => p.dia === d).length]))}
                     onCambio={(d) => {
+                      // Elegir un día es ver solo esa ruta: el mapa se acerca a sus visitas y el globo se cierra.
                       setDiaRuta(d);
                       setCalendarioRuta(false);
+                      setCapas({ ...capas, agenda: true });
+                      setSoloAgenda(true);
+                      setVerRuta(false);
                     }}
                   />
                 )}
@@ -219,10 +224,10 @@ function Territorio({ publico }: { publico: boolean }) {
                   {agendaMapa.ruta.length > MAXIMO_PARADAS ? ` Google Maps abre las primeras ${MAXIMO_PARADAS}.` : ""}
                 </span>
                 <div className="mapa__ruta-acciones">
-                  <BotonEnlace tamano="s" variante="primario" href={enlaceRuta(agendaMapa.ruta)} target="_blank" rel="noopener noreferrer">
+                  <BotonEnlace tamano="s" variante="primario" href={enlaceRuta(agendaMapa.ruta)} target="_blank" rel="noopener noreferrer" onClick={() => setVerRuta(false)}>
                     Abrir en Google Maps
                   </BotonEnlace>
-                  <Boton tamano="s" aria-pressed={verSoloAgenda} onClick={() => { setCapas({ ...capas, agenda: true }); setSoloAgenda(!verSoloAgenda); }}>
+                  <Boton tamano="s" aria-pressed={verSoloAgenda} onClick={() => { setCapas({ ...capas, agenda: true }); setSoloAgenda(!verSoloAgenda); setVerRuta(false); }}>
                     {verSoloAgenda ? "Ver todo" : nombreSoloAgenda}
                   </Boton>
                   <BotonEnlace tamano="s" variante="fantasma" href="#/visitas" className="mapa__ruta-ver">
@@ -340,7 +345,8 @@ function Territorio({ publico }: { publico: boolean }) {
           <div className="mapa__ruta-flotante">
             <button
               type="button"
-              className={verRuta ? "mapa__ruta-boton mapa__ruta-boton--abierto" : "mapa__ruta-boton"}
+              // Resaltado si el globo está abierto o si «Solo mi agenda» está activo (desde aquí se vuelve a ver todo).
+              className={verRuta || verSoloAgenda ? "mapa__ruta-boton mapa__ruta-boton--abierto" : "mapa__ruta-boton"}
               aria-expanded={verRuta}
               aria-label={`${tituloRuta(agendaMapa.dia!)}: ${agendaMapa.ruta.length} visita${agendaMapa.ruta.length === 1 ? "" : "s"}`}
               title="Ruta del día"

@@ -518,6 +518,12 @@ export function Mapa(props: MapaProps) {
       const id = e.features?.[0]?.properties?.id as string | undefined;
       if (id) ultimas.current.onSeleccion(id);
     });
+    // Celular: la ficha es una hoja sobre el mapa; tocar el mapa fuera de un inmueble o una visita la cierra.
+    m.on("click", (e) => {
+      if (!ultimas.current.seleccion || !matchMedia("(max-width: 900px)").matches) return;
+      const capas = ["inmuebles", "inmuebles-3d", "agenda-punto"].filter((id) => m.getLayer(id));
+      if (!m.queryRenderedFeatures(e.point, { layers: capas }).length) ultimas.current.onSeleccion(null);
+    });
     m.on("mouseenter", "agenda-punto", () => (m.getCanvas().style.cursor = "pointer"));
     m.on("mouseleave", "agenda-punto", () => (m.getCanvas().style.cursor = ""));
     m.on("click", "inmuebles-3d", elegir);
