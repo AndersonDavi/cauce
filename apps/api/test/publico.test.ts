@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { NIVELES, PARAMETROS_POR_DEFECTO, type Hogar, type Inmueble, type ResultadoInmueble, type ResumenZonaPublico, type ZonasGeoJSON } from "@cauce/contrato";
 import { crearPrueba, datosInternos, type Prueba } from "./ayudas.js";
+import { ModeloService } from "../src/model/modelo.service.js";
 
 /** Rutas de funcionarios: ninguna responde sin sesión. */
 const RUTAS_CON_SESION = ["/zonas", "/inmuebles", "/inmuebles/INM-00001", "/eventos", "/costos", "/modelo/parametros", "/resultados", "/resultados.csv", "/indicadores"];
@@ -134,6 +135,33 @@ describe("sin datos cargados", () => {
     for (const ruta of RUTAS_PUBLICAS) {
       const r = await vacia.publico().get(`/api/v1${ruta}`).expect(409);
       expect(r.body.error).toMatch(/Todavía no hay/);
+    }
+  });
+});
+
+describe("caché de la consulta pública", () => {
+  it("responde con Cache-Control para que nginx, un CDN y el navegador la guarden", async () => {
+    for (const ruta of RUTAS_PUBLICAS) {
+      const r = await prueba.publico().get(`/api/v1${ruta}`).expect(200);
+      expect(r.headers["cache-control"]).toBe("public, max-age=30, stale-while-revalidate=60");
+    }
+  });
+
+  it("con caché, el motor corre una vez aunque lleguen muchas visitas a la vez", async () => {
+    const conCache = await crearPrueba({ CACHE_PUBLICO_S: "30" });
+    try {
+      const modelo = conCache.app.get(ModeloService);
+      let calculos = 0;
+      const original = modelo.calculo.bind(modelo);
+      modelo.calculo = (...args: Parameters<typeof original>) => {
+        calculos++;
+        return original(...args);
+      };
+      const respuestas = await Promise.all(Array.from({ length: 20 }, () => conCache.publico().get("/api/v1/publico/zonas").expect(200)));
+      expect(calculos).toBe(1);
+      expect(new Set(respuestas.map((r) => JSON.stringify(r.body))).size).toBe(1);
+    } finally {
+      await conCache.app.close();
     }
   });
 });

@@ -60,6 +60,8 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env): Config {
     envioSinRevisionMs: minutosSinRevision(env.ENVIO_SIN_REVISION_MIN),
     limiteIngresos: Number(env.LIMITE_INGRESOS_POR_MINUTO) || 10,
     limiteRecuperacion: Number(env.LIMITE_RECUPERACION) || 5,
+    // La consulta pública es lo que más visitas recibe: su respuesta se guarda unos segundos (30 por defecto).
+    cachePublicoMs: (env.CACHE_PUBLICO_S === undefined || env.CACHE_PUBLICO_S.trim() === "" ? 30 : Math.max(0, Number(env.CACHE_PUBLICO_S) || 0)) * 1000,
     produccion,
   };
 }

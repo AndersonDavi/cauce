@@ -34,6 +34,8 @@ export interface Config {
   envioSinRevisionMs: number | null;
   /** Ingresos por minuto desde una misma dirección antes de responder 429. */
   limiteIngresos: number;
+  /** Cuánto se guarda la respuesta de la consulta pública (ms); 0 la calcula en cada visita. */
+  cachePublicoMs: number;
   /** Pedidos de código para recuperar la clave cada 10 minutos desde una misma dirección. */
   limiteRecuperacion: number;
   /** NODE_ENV=production. En desarrollo, sin Brevo, el código de recuperación y el enlace de invitación salen en el log para poder probar. */

@@ -43,7 +43,7 @@ export async function datosInternos(prueba: Prueba): Promise<{ inmuebles: Inmueb
 
 export async function crearPrueba(env: NodeJS.ProcessEnv = {}): Promise<Prueba> {
   // El superadministrador va por variables, como en producción: así existe también en los tests con NODE_ENV=production.
-  const base = { ALMACEN: "memoria", SECRETO_SESION: "secreto-de-prueba", CLAVE_DEMO: CLAVE_DE_PRUEBA, SUPERADMIN_CORREO: CORREO_SUPERADMIN, SUPERADMIN_CLAVE: CLAVE_SUPERADMIN, LIMITE_INGRESOS_POR_MINUTO: "1000", LIMITE_RECUPERACION: "1000" };
+  const base = { ALMACEN: "memoria", SECRETO_SESION: "secreto-de-prueba", CLAVE_DEMO: CLAVE_DE_PRUEBA, SUPERADMIN_CORREO: CORREO_SUPERADMIN, SUPERADMIN_CLAVE: CLAVE_SUPERADMIN, LIMITE_INGRESOS_POR_MINUTO: "1000", LIMITE_RECUPERACION: "1000", CACHE_PUBLICO_S: "0" };
   const app = await crearApp(leerConfig({ ...base, ...env }), { silenciosa: true });
   await app.init();
   const servidor = app.getHttpServer();
