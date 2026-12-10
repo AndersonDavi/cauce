@@ -4,7 +4,7 @@
 // plantillas de texto: las cifras salen siempre del motor, nunca de la IA.
 
 import { PREFIJO_API, type EstadoIA, type Inmueble, type MensajeAsistente, type ParametrosModelo, type RespuestaAsistente, type ResultadoInmueble, type ZonasGeoJSON } from "@cauce/contrato";
-import type { ResultadoPlan } from "@cauce/motor";
+import { pesos, type ResultadoPlan } from "@cauce/motor";
 import { MODO, type VersionCarga } from "./cliente";
 import { NOMBRE_ASISTENTE } from "../ui/nombre-asistente";
 
@@ -89,7 +89,7 @@ const MEDIDA: Record<string, string> = {
 const CONJUNTO: Record<string, string> = { inmuebles: "Inmuebles", hogares: "Hogares", zonas: "Zonas", eventos: "Eventos", costos: "Costos" };
 
 const n = (x: number) => x.toLocaleString("es-CO");
-const millones = (cop: number) => `$${n(Math.round(cop / 1_000_000))} M`;
+const millones = pesos;
 const fecha = (iso: string) => new Date(iso).toLocaleString("es-CO", { dateStyle: "long", timeStyle: "short" });
 const sinTildes = (t: string) =>
   t
