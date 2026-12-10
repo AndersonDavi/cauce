@@ -2,7 +2,7 @@
 // En real va a /auth/yo; con los datos de ejemplo se guarda en este navegador (api/perfil.ts).
 
 import { useState, type FormEvent } from "react";
-import { Aviso, Boton, CampoFoto, CampoTexto, Chip, Esqueleto, Tarjeta } from "../ui";
+import { Aviso, Boton, CampoFoto, CampoTexto, Chip, Esqueleto, Tarjeta, useErroresEnVivo } from "../ui";
 import {
   actualizarPerfil,
   cambiarClave,
@@ -18,7 +18,7 @@ import {
 import { MODO } from "../api/cliente";
 import { useCauce } from "../estado/cauce";
 
-const ROL: Record<string, string> = { planeacion: "Planeación", campo: "Funcionario de campo", admin_datos: "Administrador de datos" };
+const ROL: Record<string, string> = { planeacion: "Planeación", campo: "Funcionario de campo", admin_datos: "Administrador de datos", superadmin: "Superadministrador" };
 
 /** Lleva el foco (y la vista) al primer campo con error. */
 const enfocarPrimero = (ids: string[]) => {
@@ -31,7 +31,7 @@ function Datos() {
   const { perfil, setPerfil } = useCauce();
   const [nombre, setNombre] = useState(perfil!.nombre);
   const [correo, setCorreo] = useState(perfil!.correo);
-  const [errores, setErrores] = useState<ErroresPerfil>({});
+  const { errores, validarAhora } = useErroresEnVivo<ErroresPerfil>(() => validarPerfil({ nombre, correo }), [nombre, correo]);
   const [estado, setEstado] = useState<{ texto: string; tipo: "ok" | "error" } | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [subiendoFoto, setSubiendoFoto] = useState(false);
@@ -39,8 +39,7 @@ function Datos() {
 
   const guardar = async (e: FormEvent) => {
     e.preventDefault();
-    const err = validarPerfil({ nombre, correo });
-    setErrores(err);
+    const err = validarAhora();
     setEstado(null);
     if (Object.keys(err).length) return enfocarPrimero(["perfil-nombre", "perfil-correo"].filter((id) => err[id.replace("perfil-", "") as keyof ErroresPerfil]));
     setGuardando(true);
@@ -88,7 +87,7 @@ function Datos() {
           <span className="ui-campo__etiqueta">Rol</span>
           <span className="perfil__rol">
             <Chip color="var(--tinta)">{ROL[perfil!.rol] ?? perfil!.rol}</Chip>
-            <span className="perfil__nota">Lo asigna el administrador de datos.</span>
+            <span className="perfil__nota">{perfil!.rol === "superadmin" ? "Lo define la configuración del servidor." : "Lo asigna el superadministrador."}</span>
           </span>
         </div>
         {estado && <Aviso tipo={estado.tipo}>{estado.texto}</Aviso>}
@@ -107,14 +106,13 @@ function Clave() {
   const [actual, setActual] = useState("");
   const [nueva, setNueva] = useState("");
   const [confirmacion, setConfirmacion] = useState("");
-  const [errores, setErrores] = useState<ErroresClave>({});
+  const { errores, setErrores, validarAhora } = useErroresEnVivo<ErroresClave>(() => validarClave({ actual, nueva, confirmacion }, pideActual), [actual, nueva, confirmacion]);
   const [estado, setEstado] = useState<{ texto: string; tipo: "ok" | "error" } | null>(null);
   const [guardando, setGuardando] = useState(false);
 
   const guardar = async (e: FormEvent) => {
     e.preventDefault();
-    const err = validarClave({ actual, nueva, confirmacion }, pideActual);
-    setErrores(err);
+    const err = validarAhora();
     setEstado(null);
     if (Object.keys(err).length) return enfocarPrimero((["actual", "nueva", "confirmacion"] as const).filter((k) => err[k]).map((k) => `clave-${k}`));
     setGuardando(true);

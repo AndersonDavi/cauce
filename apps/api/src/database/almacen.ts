@@ -1,6 +1,9 @@
 // Dónde viven los datos. Los servicios solo conocen esta interfaz; detrás puede haber memoria o Postgres.
 
-import type { Carga, ConjuntoDatos, CostoReferencia, EntradaAuditoria, EventoHistorico, Hogar, Inmueble, Notificacion, ParametrosModelo, Plan, Visita, ZonasGeoJSON } from "@cauce/contrato";
+import type { VisitaProgramada, Carga, ConjuntoDatos, CostoReferencia, EntradaAuditoria, EventoHistorico, Hogar, Inmueble, Notificacion, ParametrosModelo, Plan, Visita, ZonasGeoJSON } from "@cauce/contrato";
+
+/** Lo que se guarda de una visita programada: si ya se cumplió se calcula al leer, con las visitas. */
+export type ProgramadaGuardada = Omit<VisitaProgramada, "id_visita">;
 
 /** Lo que trae cada conjunto de datos. */
 export interface DatosConjunto {
@@ -37,13 +40,20 @@ export interface RegistroFicha {
 export const ALMACEN = Symbol("ALMACEN");
 
 export interface Almacen {
-  /** Las versiones no se modifican ni se borran: son el rastro de auditoría. */
+  /**
+   * Las versiones no se modifican ni se borran: son el rastro de auditoría. Una versión lista (con datos) queda como la
+   * vigente de su conjunto.
+   */
   guardarVersion(version: Version): Promise<void>;
   /** Historial completo, de la más antigua a la más reciente. */
   cargas(): Promise<Carga[]>;
   version(id_carga: string): Promise<Version | null>;
-  /** Versión vigente de un conjunto: la última carga lista. */
+  /** Versión vigente de un conjunto: la última lista que se subió o la que se eligió con `usarVersion`. */
   vigente<C extends ConjuntoDatos>(conjunto: C): Promise<{ carga: Carga; datos: DatosConjunto[C] } | null>;
+  /** id de la versión vigente de cada conjunto que tenga una. */
+  idsVigentes(): Promise<Partial<Record<ConjuntoDatos, string>>>;
+  /** Deja una versión lista como la vigente de su conjunto. Quien llama ya comprobó que existe y que está lista. */
+  usarVersion(conjunto: ConjuntoDatos, id_carga: string): Promise<void>;
   totalCargas(): Promise<number>;
   /** Pesos y cortes del modelo que guardó planeación; null si nadie los ha cambiado (se usan los de por defecto). */
   parametros(): Promise<ParametrosModelo | null>;
@@ -78,4 +88,9 @@ export interface Almacen {
   guardarVisita(visita: Visita): Promise<void>;
   /** En el orden en que se registraron. */
   visitas(): Promise<Visita[]>;
+
+  /** Agenda de visitas. Una programada no se edita: se quita y se programa otra. */
+  guardarProgramada(p: ProgramadaGuardada): Promise<void>;
+  programadas(): Promise<ProgramadaGuardada[]>;
+  quitarProgramada(id_programada: string): Promise<void>;
 }

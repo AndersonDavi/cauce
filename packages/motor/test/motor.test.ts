@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PARAMETROS_POR_DEFECTO, type Inmueble } from "@cauce/contrato";
-import { asignarMedida, calcularIndicadores, calcularRiesgo, crearContexto, evaluarInmueble, generarPlan, nivelDe, PARAMETROS_PLAN_POR_DEFECTO, puntajeDe, reponderar, type DatosMotor } from "../src/index.js";
+import { MINIMO_INMUEBLES_VULNERABLES, PARAMETROS_POR_DEFECTO, type Inmueble } from "@cauce/contrato";
+import { alternativaDe, asignarMedida, calcularIndicadores, concluir, calcularRiesgo, crearContexto, evaluarInmueble, generarPlan, mejorCombinacion, nivelDe, PARAMETROS_PLAN_POR_DEFECTO, puntajeDe, reponderar, type DatosMotor } from "../src/index.js";
 
 const MOCK = join(import.meta.dirname, "..", "..", "..", "apps", "web", "public", "mock");
 const leer = (n: string) => JSON.parse(readFileSync(join(MOCK, `${n}.json`), "utf8"));
@@ -70,10 +70,16 @@ describe("riesgo sobre el sample", () => {
 
   it("reponderar cambia puntajes sin necesitar hogares", () => {
     const soloFisica = { ...PARAMETROS_POR_DEFECTO, pesos: { wf: 1, ws: 0 } };
-    const r = reponderar(resultados, datos.inmuebles, soloFisica);
+    const r = reponderar(resultados, soloFisica);
     for (const x of r.slice(0, 20)) expect(x.puntaje).toBeCloseTo(100 * x.A * x.Vf * x.E, 0);
     expect(r.map((x) => x.posicion)).toEqual(r.map((_, i) => i + 1));
-    expect(reponderar(resultados, datos.inmuebles, PARAMETROS_POR_DEFECTO).map((x) => x.puntaje)).toEqual(resultados.map((x) => x.puntaje));
+    // Con los mismos pesos queda igual, posiciones incluidas: el desempate es la posición que ya traía.
+    expect(reponderar(resultados, PARAMETROS_POR_DEFECTO)).toEqual(resultados);
+  });
+
+  it("las etiquetas del factor social no dicen quién vive en el inmueble", () => {
+    for (const r of resultados.slice(0, 50))
+      for (const c of r.contribuciones.filter((x) => x.factor === "social")) expect(c.etiqueta).not.toMatch(/\d+ (menores|adultos|personas|con discapacidad)|SISBÉN [A-D]|Tenencia:/);
   });
 
   it("reubicar lleva el puntaje a 0", () => {
@@ -115,6 +121,80 @@ describe("plan", () => {
     expect(gastado).toBeLessThanOrEqual(PARAMETROS_PLAN_POR_DEFECTO.presupuesto_cop);
   });
 
+  it("elige la combinación que más puntos suma: nunca menos que llenar el presupuesto en orden de rendimiento", () => {
+    for (const presupuesto_cop of [1_000_000_000, 2_500_000_000, 3_000_000_000, 7_500_000_000, 10_000_000_000, 15_000_000_000]) {
+      const { plan } = generarPlan(datos, { ...PARAMETROS_PLAN_POR_DEFECTO, presupuesto_cop }, ids, antes);
+      const deCriticos = plan.zonas.filter((z) => z.puntos! > 0);
+      const elegidos = deCriticos.filter((z) => z.dentro_presupuesto).reduce((s, z) => s + z.puntos!, 0);
+      let restante = presupuesto_cop;
+      let enOrden = 0;
+      for (const z of deCriticos) {
+        if (z.costo_cop > restante) continue;
+        restante -= z.costo_cop;
+        enOrden += z.puntos!;
+      }
+      expect(elegidos).toBeGreaterThanOrEqual(enOrden - 1e-9);
+    }
+    // Con $2.500 M el orden se queda corto: llenar en orden no alcanza el óptimo.
+    const { plan } = generarPlan(datos, { ...PARAMETROS_PLAN_POR_DEFECTO, presupuesto_cop: 2_500_000_000 }, ids, antes);
+    expect(plan.meta.inmuebles_bajan).toBeGreaterThan(16);
+  });
+
+  it("mejorCombinacion coincide con probar todas las combinaciones", () => {
+    let semilla = 7;
+    const azar = () => ((semilla = (semilla * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648);
+    for (let caso = 0; caso < 200; caso++) {
+      const grupos = Array.from({ length: 1 + Math.floor(azar() * 9) }, () => ({ costo_cop: Math.round(1 + azar() * 3_000) * 1_000_000, beneficio: Math.round(azar() * 40) / 2 }));
+      const presupuesto_cop = Math.round(azar() * 8_000) * 1_000_000;
+      let mejor = 0;
+      for (let m = 0; m < 1 << grupos.length; m++) {
+        let costo = 0;
+        let beneficio = 0;
+        grupos.forEach((g, i) => {
+          if (m & (1 << i)) {
+            costo += g.costo_cop;
+            beneficio += g.beneficio;
+          }
+        });
+        if (costo <= presupuesto_cop) mejor = Math.max(mejor, beneficio);
+      }
+      const toma = mejorCombinacion(grupos, presupuesto_cop);
+      expect(grupos.filter((_, i) => toma[i]).reduce((s, g) => s + g.costo_cop, 0)).toBeLessThanOrEqual(presupuesto_cop);
+      expect(grupos.filter((_, i) => toma[i]).reduce((s, g) => s + g.beneficio, 0)).toBeCloseTo(mejor, 9);
+    }
+  });
+
+  it("primero van las intervenciones que bajan críticos; después, las que solo alivian", () => {
+    const { plan } = generarPlan(datos, PARAMETROS_PLAN_POR_DEFECTO, ids, antes);
+    const bajan = (z: (typeof plan.zonas)[number]) => z.criticos_antes > z.criticos_despues;
+    const primeras = plan.zonas.filter(bajan);
+    expect(primeras.length).toBeGreaterThan(0);
+    expect(plan.zonas.slice(0, primeras.length)).toEqual(primeras);
+  });
+
+  it("ninguna intervención dice cuántas personas o vulnerables tiene (una sola casa quedaría señalada)", () => {
+    const { plan } = generarPlan(datos, PARAMETROS_PLAN_POR_DEFECTO, ids, antes);
+    expect(plan.zonas.some((z) => z.inmuebles.length === 1)).toBe(true);
+    for (const z of plan.zonas) {
+      for (const campo of ["personas", "menores_5", "adultos_mayores", "personas_discapacidad", "vulnerables_bajan", "puntos", "puntos_por_mil_millones"]) expect(z).not.toHaveProperty(campo);
+      expect(z.justificacion).not.toMatch(/personas|menores|adultos mayores|discapacidad/);
+    }
+    // El total del plan sí, si bajan suficientes inmuebles; con muy pocos, no.
+    expect(plan.meta.inmuebles_bajan).toBeGreaterThanOrEqual(MINIMO_INMUEBLES_VULNERABLES);
+    expect(plan.meta.vulnerables_bajan.menores_5).toBeGreaterThan(0);
+    const corto = generarPlan(datos, { ...PARAMETROS_PLAN_POR_DEFECTO, presupuesto_cop: 300_000_000 }, ids, antes).plan;
+    expect(corto.meta.inmuebles_bajan).toBeLessThan(MINIMO_INMUEBLES_VULNERABLES);
+    expect(corto.meta.vulnerables_bajan).toEqual({ menores_5: null, adultos_mayores: null, personas_discapacidad: null });
+  });
+
+  it("los indicadores no dan vulnerables con filtros ni en niveles con muy pocos inmuebles", () => {
+    expect(calcularIndicadores(datos, antes).critico.menores_5).toBeGreaterThan(0);
+    const conFiltros = calcularIndicadores(datos, antes.slice(0, 40), { conFiltros: true });
+    expect(conFiltros.critico).toMatchObject({ inmuebles: 40, menores_5: null, adultos_mayores: null, personas_discapacidad: null });
+    const pocos = calcularIndicadores(datos, antes.slice(0, 3));
+    expect(pocos.critico).toMatchObject({ inmuebles: 3, menores_5: null });
+  });
+
   it("sin presupuesto no baja ningún crítico", () => {
     const { plan } = generarPlan(datos, { ...PARAMETROS_PLAN_POR_DEFECTO, presupuesto_cop: 0 }, ids, antes);
     expect(plan.meta.inmuebles_bajan).toBe(0);
@@ -142,6 +222,37 @@ describe("plan", () => {
     const { plan, despues } = generarPlan(datos, PARAMETROS_PLAN_POR_DEFECTO, ids, antes);
     expect(despues.filter((r) => r.nivel === "critico")).toHaveLength(plan.meta.criticos_despues);
     expect(plan.meta.criticos_antes - plan.meta.criticos_despues).toBe(plan.meta.inmuebles_bajan);
+  });
+});
+
+describe("mitigar vs. reubicar", () => {
+  const antes = calcularRiesgo(datos, PARAMETROS_POR_DEFECTO);
+  const { plan } = generarPlan(datos, PARAMETROS_PLAN_POR_DEFECTO, ids, antes);
+
+  it("compara solo mitigar y reubicar, siempre con la otra opción", () => {
+    for (const z of plan.zonas) {
+      const otra = alternativaDe(z.medida);
+      if (!otra) expect(z.alternativa).toBeUndefined();
+      else {
+        expect(z.alternativa?.medida).toBe(otra);
+        expect(z.alternativa!.costo_cop).toBeGreaterThan(0);
+        expect(z.alternativa!.conclusion.length).toBeGreaterThan(20);
+      }
+    }
+    expect(plan.zonas.some((z) => z.medida === "reubicar" && z.alternativa)).toBe(true);
+  });
+
+  it("reubicar deja a todos los inmuebles fuera de riesgo crítico", () => {
+    for (const z of plan.zonas.filter((z) => z.alternativa?.medida === "reubicar")) expect(z.alternativa!.criticos_despues).toBe(0);
+  });
+
+  it("la conclusión dice por qué se queda la medida elegida", () => {
+    const elegida = { medida: "mitigar_obra" as const, costo_cop: 100e6, criticos_antes: 4, criticos_despues: 0 };
+    expect(concluir(elegida, { medida: "reubicar", costo_cop: 500e6, criticos_despues: 0 })).toMatch(/logra lo mismo por menos/);
+    expect(concluir(elegida, { medida: "reubicar", costo_cop: 90e6, criticos_despues: 0 })).toMatch(/no saca a las familias/);
+    expect(concluir({ ...elegida, criticos_despues: 2 }, { medida: "reubicar", costo_cop: 500e6, criticos_despues: 0 })).toMatch(/presupuesto alcanza/);
+    expect(concluir({ ...elegida, medida: "reubicar" }, { medida: "mitigar_obra", costo_cop: 50e6, criticos_despues: 0 })).toMatch(/regla R1/);
+    expect(concluir({ ...elegida, criticos_antes: 1 }, { medida: "reubicar", costo_cop: 500e6, criticos_despues: 0 })).toMatch(/el mismo inmueble crítico/);
   });
 });
 

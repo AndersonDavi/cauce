@@ -3,21 +3,26 @@
 // última carga) y la IA solo redacta. En mock se responde aquí con las mismas cifras que ya calculó el navegador y
 // plantillas de texto: las cifras salen siempre del motor, nunca de la IA.
 
-import { PREFIJO_API, type EstadoIA, type Inmueble, type MensajeAsistente, type ParametrosModelo, type RespuestaAsistente, type ResultadoInmueble, type ZonasGeoJSON } from "@cauce/contrato";
-import type { ResultadoPlan } from "@cauce/motor";
+import { PREFIJO_API, type EstadoIA, type InmuebleMapa, type MensajeAsistente, type ParametrosModelo, type RespuestaAsistente, type ResultadoInmueble, type ZonasGeoJSON } from "@cauce/contrato";
+import { pesos, type ResultadoPlan } from "@cauce/motor";
 import { MODO, type VersionCarga } from "./cliente";
+import { hoyLocal, listarAgenda } from "./visitas";
 import { NOMBRE_ASISTENTE } from "../ui/nombre-asistente";
 
 /** Lo que el asistente puede consultar (en mock): lo mismo que ya muestra la app. */
 export interface ContextoAsistente {
   simulacion: ResultadoPlan | null;
   presupuesto: number;
+  /** Lo que costaría atender todo: el tope del deslizador de presupuesto. */
+  costoTotal: number;
   parametros: ParametrosModelo;
   resultados: ResultadoInmueble[];
-  inmueblePorId: Map<string, Inmueble>;
+  inmueblePorId: Map<string, InmuebleMapa>;
   zonas: ZonasGeoJSON;
   historial: VersionCarga[];
   vigentes: Record<string, string>;
+  /** Quién pregunta: el funcionario de campo consulta su agenda; planeación, la de todos. */
+  usuario?: { nombre: string; rol: string };
 }
 
 export const SUGERENCIAS = [
@@ -48,6 +53,7 @@ export function accionesDeTexto(texto: string, acciones: { etiqueta: string; rut
 }
 
 const ZONAS = "¿Qué zonas atiendo primero, con qué medida y por qué?";
+export const AGENDA = "¿Qué visitas tengo pendientes?";
 const BAJAN = "¿Cuántos inmuebles críticos bajarían de nivel con el plan?";
 const CALCULO = "¿Cómo se calcula el riesgo?";
 const PEOR_ZONA = "¿Qué zona tiene más riesgo?";
@@ -67,14 +73,16 @@ const SIGUE_DE: Record<string, string[]> = {
   emergencias: [PEOR_ZONA, ZONAS],
   parametros_modelo: [ZONAS, PEOR_ZONA],
   ultima_carga: ["¿Cómo cargo datos nuevos?", ZONAS],
+  mi_agenda: ["¿Cómo se calcula el riesgo?", ZONAS],
 };
 
 /**
  * Sugerencias del chat. En la bienvenida, las de siempre. Después de cada respuesta, máximo dos y solo las que siguen de
  * esa respuesta (por la herramienta que usó), sin repetir lo ya preguntado: si no hay una buena continuación, ninguna.
  */
-export function sugerenciasSiguientes(preguntadas: string[], ultimaHerramienta?: string): string[] {
-  if (preguntadas.length === 0) return SUGERENCIAS.slice(0, 4);
+export function sugerenciasSiguientes(preguntadas: string[], ultimaHerramienta?: string, rol?: string): string[] {
+  // Al funcionario de campo, lo primero que le sirve es su agenda.
+  if (preguntadas.length === 0) return rol === "campo" ? [AGENDA, ...SUGERENCIAS.slice(0, 3)] : SUGERENCIAS.slice(0, 4);
   const hechas = new Set(preguntadas.map((t) => sinTildes(t).trim()));
   return (ultimaHerramienta ? (SIGUE_DE[ultimaHerramienta] ?? []) : []).filter((q) => !hechas.has(sinTildes(q).trim())).slice(0, 2);
 }
@@ -89,7 +97,7 @@ const MEDIDA: Record<string, string> = {
 const CONJUNTO: Record<string, string> = { inmuebles: "Inmuebles", hogares: "Hogares", zonas: "Zonas", eventos: "Eventos", costos: "Costos" };
 
 const n = (x: number) => x.toLocaleString("es-CO");
-const millones = (cop: number) => `$${n(Math.round(cop / 1_000_000))} M`;
+const millones = pesos;
 const fecha = (iso: string) => new Date(iso).toLocaleString("es-CO", { dateStyle: "long", timeStyle: "short" });
 const sinTildes = (t: string) =>
   t
@@ -129,7 +137,7 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
     const lineas = top.map(
       (z) =>
         `${z.orden}. **${z.id_zona} · ${nombreZona(c.zonas, z.id_zona)}**: ${MEDIDA[z.medida] ?? z.medida}. ${z.regla}. ` +
-        `${n(z.criticos_antes)} → ${n(z.criticos_despues)} críticos, ${n(z.personas)} personas, ${millones(z.costo_cop)}.`,
+        `${n(z.criticos_antes)} → ${n(z.criticos_despues)} críticos, ${n(z.inmuebles.length)} inmuebles, ${millones(z.costo_cop)}.`,
     );
     return {
       texto:
@@ -143,7 +151,22 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
     };
   }
 
-  // 2. ¿Cuántos críticos bajan?
+  // 2. ¿Cuánto presupuesto hay? (va antes que "cuántos críticos": "¿cuánto cuesta?" no es esa pregunta)
+  if (/presupuest|cuanto (cuesta|vale|costaria|cuestan|se invierte|dinero|plata)|cuanta plata|inversion|invertir|costo (del plan|total)/.test(p)) {
+    if (!plan) return sinDatos();
+    const m = plan.meta;
+    return {
+      texto:
+        `El plan se simula con un presupuesto de **${millones(c.presupuesto)}**: se invierten ${millones(m.costo_total_cop)} en ${n(m.zonas_atendidas)} zonas ` +
+        `y ${n(m.inmuebles_bajan)} de ${n(m.criticos_antes)} inmuebles críticos bajan de nivel. ` +
+        `Atender todo costaría ${millones(c.costoTotal)}. El presupuesto se cambia con el deslizador de la pestaña Plan.`,
+      fuente: "plantilla",
+      herramientas: [{ nombre: "simular_plan", resumen: `presupuesto ${millones(c.presupuesto)}` }],
+      acciones: [{ etiqueta: "Ver el plan", ruta: "#/territorio?pestana=plan" }],
+    };
+  }
+
+  // 3. ¿Cuántos críticos bajan?
   if (tiene("cuantos", "criticos", "bajarian", "bajan de nivel", "reduce", "reduccion")) {
     if (!plan) return sinDatos();
     const m = plan.meta;
@@ -151,8 +174,11 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
     return {
       texto:
         `Si se ejecuta el plan, **${n(m.inmuebles_bajan)} de ${n(m.criticos_antes)} inmuebles críticos bajan de nivel** (−${pct} %). ` +
-        `Son ${n(m.personas_bajan)} personas que salen de riesgo crítico: ${n(m.vulnerables_bajan.menores_5)} menores de 5, ` +
-        `${n(m.vulnerables_bajan.adultos_mayores)} adultos mayores y ${n(m.vulnerables_bajan.personas_discapacidad)} personas con discapacidad. ` +
+        `Son ${n(m.personas_bajan)} personas que salen de riesgo crítico` +
+        // Sin vulnerables si bajan muy pocos inmuebles: la cifra señalaría casas.
+        (m.vulnerables_bajan.menores_5 === null
+          ? ". "
+          : `: ${n(m.vulnerables_bajan.menores_5)} menores de 5, ${n(m.vulnerables_bajan.adultos_mayores ?? 0)} adultos mayores y ${n(m.vulnerables_bajan.personas_discapacidad ?? 0)} personas con discapacidad. `) +
         `Se invierten ${millones(m.costo_total_cop)} de ${millones(c.presupuesto)} en ${n(m.zonas_atendidas)} zonas.`,
       fuente: "plantilla",
       herramientas: [{ nombre: "simular_plan", resumen: `${n(m.inmuebles_bajan)} críticos bajan` }],
@@ -160,7 +186,7 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
     };
   }
 
-  // 3. ¿Cuándo fue la última carga?
+  // 4. ¿Cuándo fue la última carga?
   if (tiene("ultima carga", "ultimo cargue", "ultimo carga", "cuando se cargo", "cuando fue", "version vigente", "actualizad")) {
     const lineas = Object.entries(c.vigentes)
       .map(([conjunto, id]) => {
@@ -176,7 +202,7 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
     };
   }
 
-  // 4. ¿Cómo cargo datos?
+  // 5. ¿Cómo cargo datos?
   if (tiene("cargo", "cargar", "subir", "subo", "plantilla", "formato", "csv", "excel", "xlsx")) {
     return {
       texto:
@@ -190,7 +216,7 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
     };
   }
 
-  // 5. ¿Cómo se calcula el riesgo?
+  // 6. ¿Cómo se calcula el riesgo?
   if (tiene("calcula", "formula", "puntaje", "modelo", "como se mide", "nivel de riesgo")) {
     const prm = c.parametros;
     return {
@@ -258,7 +284,8 @@ export function responderLocal(pregunta: string, c: ContextoAsistente): Respuest
 
   return {
     texto:
-      "Todavía no sé responder eso con los datos de ejemplo. Puedo decirte qué zonas atender primero, cuántos críticos bajan con el plan, cuándo fue la última carga, cómo cargar datos o cómo se calcula el riesgo.",
+      // Sin nombrar la pantalla «Cargar datos»: accionesDeTexto pondría su botón, que aquí no viene al caso.
+      "Todavía no sé responder eso con los datos de ejemplo. Puedo decirte qué zonas atender primero, cuántos críticos bajan con el plan, cuánto presupuesto usa, cuándo fue la última carga, cómo se suben archivos o cómo se calcula el riesgo.",
     fuente: "plantilla",
     herramientas: [],
     acciones: [],
@@ -310,5 +337,28 @@ export async function preguntar(pregunta: string, historial: MensajeAsistente[],
   }
   // Una pausa corta para que se note que "piensa" (la respuesta local es instantánea).
   await new Promise((ok) => setTimeout(ok, 650));
+  if (/agenda|pendiente|visitas tengo|ruta de hoy|que visito/.test(sinTildes(pregunta))) return responderAgenda(c);
   return responderLocal(pregunta, c);
+}
+
+/** Con los datos de ejemplo: la agenda guardada en el navegador, como la responde la API sin modelo. */
+async function responderAgenda(c: ContextoAsistente): Promise<RespuestaAsistente> {
+  const propia = c.usuario?.rol === "campo";
+  const agenda = (await listarAgenda(propia ? c.usuario!.nombre : undefined)).filter((p) => !p.id_visita);
+  const hoy = hoyLocal();
+  const deHoy = agenda.filter((p) => p.fecha === hoy).length;
+  const dia = (f: string) => (f < hoy ? "atrasada, " : f === hoy ? "hoy, " : f === hoyLocal(1) ? "mañana, " : "");
+  const lineas = agenda.slice(0, 15).map((p) => {
+    const inm = c.inmueblePorId.get(p.id_inmueble);
+    const r = c.resultados.find((x) => x.id_inmueble === p.id_inmueble);
+    return `- ${dia(p.fecha)}${new Date(`${p.fecha}T12:00:00`).toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" })}: ${p.id_inmueble}${inm ? ` en ${inm.barrio} (${nombreZona(c.zonas, inm.id_zona)})` : ""}${r ? `, riesgo ${r.nivel === "critico" ? "crítico" : r.nivel}` : ""}${propia ? "" : `, ${p.funcionario}`}`;
+  });
+  return {
+    texto: agenda.length
+      ? `${propia ? "Tienes" : "Hay"} ${n(agenda.length)} visita${agenda.length === 1 ? "" : "s"} pendiente${agenda.length === 1 ? "" : "s"}${deHoy ? `, ${n(deHoy)} para hoy` : ""}:\n${lineas.join("\n")}`
+      : "No hay visitas pendientes en la agenda. En Visitas, «Por visitar» dice a qué vivienda ir primero.",
+    fuente: "plantilla",
+    herramientas: [{ nombre: "mi_agenda", resumen: `${n(agenda.length)} pendientes` }],
+    acciones: [{ etiqueta: "Ver la ruta en el mapa", ruta: "#/territorio" }],
+  };
 }

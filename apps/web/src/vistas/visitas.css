@@ -1,0 +1,236 @@
+/* Visitas de campo: una columna angosta, pensada para el celular. Los componentes son de src/ui; aquí solo la disposición. */
+
+.visitas {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--esp-4);
+  background: var(--superficie);
+}
+.visitas__contenido {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+}
+.visitas__filtros {
+  display: grid;
+  gap: var(--esp-2);
+}
+.visitas__casilla {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px; /* área de toque cómoda en el celular */
+  font-size: var(--texto-s);
+}
+.visitas__casilla input {
+  width: 18px;
+  height: 18px;
+}
+.visitas__nota {
+  margin: 0;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+.visitas__lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.visitas__tarjeta,
+.visitas__ficha {
+  display: grid;
+  gap: 4px;
+  font-size: var(--texto-s);
+}
+.visitas__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.visitas__posicion {
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--apagado);
+}
+.visitas__direccion {
+  display: block;
+  font-size: var(--texto-m);
+}
+.visitas__sub {
+  display: block;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+.visitas__acciones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--esp-2);
+  margin-top: var(--esp-2);
+}
+.visitas__observaciones {
+  margin: 4px 0 0;
+  font-size: var(--texto-s);
+  white-space: pre-wrap;
+}
+.visitas__formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+.visitas__titulo {
+  margin: 0 0 4px;
+  font-size: var(--texto-l);
+}
+
+/* Quien supervisa (planeación, superadministrador): más ancho, cifras arriba y dos columnas. */
+.visitas__contenido--ancho {
+  max-width: 1240px;
+}
+.visitas__cifras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--esp-3);
+}
+.visitas__columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--esp-4);
+}
+.visitas__seccion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  min-width: 0;
+}
+.visitas__subtitulo {
+  margin: 0;
+  font-size: var(--texto-m);
+}
+@container pagina (max-width: 820px) {
+  .visitas__columnas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Agenda y prioridad de visita. */
+.visitas__motivos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.visitas__acciones--tres {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.visitas__acciones--una {
+  grid-template-columns: auto;
+  justify-content: end;
+}
+.visitas__agenda {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+.visitas__dia {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+.visitas__dia-titulo {
+  margin: 0;
+  font-size: var(--texto-s);
+}
+.visitas__dia-titulo--atrasada {
+  color: var(--senal-alerta);
+}
+.visitas__tarjeta--hecha {
+  opacity: 0.7;
+}
+.visitas__cambio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
+
+/* Agenda como calendario: el mes arriba y las visitas del día elegido debajo. */
+.visitas__agenda > .ui-segmentado {
+  align-self: flex-start;
+}
+.visitas__agenda-calendario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+/* Barra de la agenda: lista o calendario y, al lado, los filtros rápidos por estado. */
+.visitas__agenda-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+.visitas__agenda-barra > .ui-segmentado--lleno {
+  flex: 1 1 260px;
+}
+.visitas__cuenta {
+  margin-left: 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+/* Cada cita de la agenda lleva una franja del color de su estado a la izquierda; la atrasada, además, un tinte rojo. */
+.visitas__cita {
+  border-left: 3px solid var(--borde);
+}
+.visitas__cita--pendiente {
+  border-left-color: var(--tinta);
+}
+.visitas__cita--atrasada {
+  border-left-color: var(--senal-alerta);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--senal-alerta) 9%, transparent), transparent 50%), var(--elevada);
+}
+.visitas__cita--hecha {
+  border-left-color: #f2c94c;
+}
+.visitas__quien {
+  margin-left: auto;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--apagado);
+}
+
+/* Contenido de la tarjeta de «por visitar»: cabecera, dirección, motivos. */
+.visitas__cuerpo {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+/* Planeación: la acción (Agendar / En la agenda) en una columna propia a la derecha, centrada; así la tarjeta no gasta
+   una fila solo para el botón. En una tarjeta angosta vuelve abajo. */
+.visitas__tarjeta--lado {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--esp-3);
+}
+.visitas__tarjeta--lado > .visitas__acciones {
+  margin-top: 0;
+}
+@container pagina (max-width: 480px) {
+  .visitas__tarjeta--lado {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .visitas__tarjeta--lado > .visitas__acciones {
+    margin-top: var(--esp-2);
+  }
+}

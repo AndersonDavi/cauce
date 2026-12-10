@@ -6,17 +6,25 @@ import {
   type Carga,
   type ConjuntoDatos,
   type CostoReferencia,
+  type DesafioSegundoFactor,
   type EstacionLluvia,
   type EventoHistorico,
   type Hogar,
   type Inmueble,
+  type InmuebleMapa,
   type InmueblesGeoJSON,
   type LecturaLluvia,
+  type ParametrosModelo,
+  type PeticionSimulacion,
+  type RespuestaIngreso,
   type ResultadoInmueble,
+  type Sesion,
+  type Simulacion,
   type ZonasGeoJSON,
   PARAMETROS_POR_DEFECTO,
+  sinPersonas,
 } from "@cauce/contrato";
-import { calcularRiesgo } from "@cauce/motor";
+import { calcularIndicadores, calcularRiesgo, EFECTOS_POR_DEFECTO, generarPlan, reponderar } from "@cauce/motor";
 import { leerCsv, limpiarInmuebles } from "../carga/limpieza";
 import { CLAVE, fusionarPor, limpiarCostos, limpiarEventos, limpiarHogares, limpiarZonas } from "../carga/conjuntos";
 
@@ -24,7 +32,8 @@ export const MODO: "mock" | "real" = import.meta.env.VITE_API === "real" ? "real
 
 export interface DatosApp {
   zonas: ZonasGeoJSON;
-  inmuebles: Inmueble[];
+  /** Sin datos de las personas de cada inmueble: la API no los manda (los totales llegan por /simulacion). */
+  inmuebles: InmuebleMapa[];
   eventos: EventoHistorico[];
   costos: CostoReferencia[];
   estaciones: EstacionLluvia[];
@@ -32,8 +41,10 @@ export interface DatosApp {
   carga: Carga;
   /** Con la API: todas las cargas (cada una de un conjunto). Con los datos de ejemplo no viene. */
   cargas?: Carga[];
-  /** Resultados oficiales de la carga (con los pesos por defecto). El front solo los repondera o simula. */
+  /** Resultados oficiales de la carga. El front solo los repondera o simula. */
   resultadosBase: ResultadoInmueble[];
+  /** Con la API: los pesos y cortes guardados por planeación (con ellos salen /resultados, las fichas y los planes). */
+  parametros?: ParametrosModelo;
 }
 
 async function json<T>(url: string): Promise<T> {
@@ -68,7 +79,13 @@ export function vigilarSesion(alVencer: () => void): () => void {
  * Ingreso con la API (modo real): POST /auth/login. Guarda el token de sesión que usan las demás llamadas y devuelve el
  * rol que dice el servidor (no el que se elige en el formulario).
  */
-export async function ingresar(usuario: string, clave: string): Promise<{ usuario: string; rol: "planeacion" | "campo" | "admin_datos" }> {
+/** Rol de una cuenta con clave (no la consulta pública). */
+export type RolCuenta = "planeacion" | "campo" | "admin_datos" | "superadmin";
+
+/** Lo que deja el ingreso: la sesión abierta, o el desafío de la verificación en dos pasos (superadministrador). */
+export type ResultadoIngreso = { usuario: string; rol: RolCuenta } | { desafio: DesafioSegundoFactor };
+
+export async function ingresar(usuario: string, clave: string): Promise<ResultadoIngreso> {
   const r = await fetch(`${PREFIJO_API}/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -78,13 +95,34 @@ export async function ingresar(usuario: string, clave: string): Promise<{ usuari
     const cuerpo = (await r.json().catch(() => null)) as { error?: string } | null;
     throw new Error(r.status === 401 ? "Usuario o contraseña incorrectos." : (cuerpo?.error ?? `${r.status} al ingresar`));
   }
-  const d = (await r.json()) as { token: string; usuario: { rol: "planeacion" | "campo" | "admin_datos" } };
+  const d = (await r.json()) as RespuestaIngreso;
+  if ("segundo_factor" in d) return { desafio: d };
   localStorage.setItem("cauce.token", d.token);
   return { usuario: usuario.trim(), rol: d.usuario.rol };
 }
 
-/** Hogares del modo mock: el navegador hace de servidor y los necesita para puntuar una carga nueva. */
+/** Verificación en dos pasos: termina el ingreso con el código de la app (y, la primera vez, la clave definitiva). */
+async function segundoFactor(ruta: string, cuerpo: object, usuario: string): Promise<{ usuario: string; rol: RolCuenta }> {
+  const r = await fetch(`${PREFIJO_API}${ruta}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
+  if (!r.ok) {
+    const e = (await r.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(r.status === 429 ? "Demasiados intentos: espera un momento y vuelve a intentar." : (e?.error ?? `${r.status} al verificar`));
+  }
+  const s = (await r.json()) as Sesion;
+  localStorage.setItem("cauce.token", s.token);
+  return { usuario: usuario.trim(), rol: s.usuario.rol };
+}
+export const configurarSegundoFactor = (desafio: string, codigo: string, nueva: string, usuario: string) =>
+  segundoFactor("/auth/segundo-factor/configurar", { desafio, codigo, nueva }, usuario);
+export const verificarSegundoFactor = (desafio: string, codigo: string, usuario: string) => segundoFactor("/auth/segundo-factor", { desafio, codigo }, usuario);
+
+/**
+ * Solo mock: el navegador hace de servidor y guarda aparte lo que la API real nunca manda (los hogares y los inmuebles
+ * con sus personas) para puntuar, sacar los indicadores y simular el plan. Las pantallas no los ven: `DatosApp` solo
+ * lleva los inmuebles sin personas, igual que con la API.
+ */
 let hogaresMock: Hogar[] = [];
+let inmueblesMock: Inmueble[] = [];
 
 async function cargarMock(): Promise<DatosApp> {
   const base = `${import.meta.env.BASE_URL}mock/`;
@@ -98,15 +136,16 @@ async function cargarMock(): Promise<DatosApp> {
     json<LecturaLluvia[]>(`${base}lluvia.json`),
     json<Carga>(`${base}carga.json`),
   ]);
-  // Solo en mock el navegador calcula con los hogares, haciendo de servidor. En real nunca los recibe.
+  // Solo en mock el navegador calcula con los hogares y las personas, haciendo de servidor. En real nunca los recibe.
   hogaresMock = hogares;
+  inmueblesMock = inmuebles;
   const resultadosBase = calcularRiesgo({ inmuebles, hogares, zonas, eventos }, PARAMETROS_POR_DEFECTO);
-  return { zonas, inmuebles, eventos, costos, estaciones, lluvia, carga, resultadosBase };
+  return { zonas, inmuebles: inmuebles.map(sinPersonas), eventos, costos, estaciones, lluvia, carga, resultadosBase };
 }
 
 async function cargarReal(): Promise<DatosApp> {
   const api = (ruta: string) => `${PREFIJO_API}${ruta}`;
-  const [zonas, inmueblesGeo, eventos, costos, estaciones, lluvia, cargas, resultadosBase] = await Promise.all([
+  const [zonas, inmueblesGeo, eventos, costos, estaciones, lluvia, cargas, resultadosBase, parametros] = await Promise.all([
     json<ZonasGeoJSON>(api("/zonas")),
     json<InmueblesGeoJSON>(api("/inmuebles")),
     json<EventoHistorico[]>(api("/eventos")),
@@ -115,12 +154,13 @@ async function cargarReal(): Promise<DatosApp> {
     json<LecturaLluvia[]>(api("/lluvia")),
     json<Carga[]>(api("/cargas")),
     json<ResultadoInmueble[]>(api("/resultados")),
+    json<ParametrosModelo>(api("/modelo/parametros")),
   ]);
   // Cada carga es de un conjunto: la de la cabecera es la de inmuebles (no la última, que puede ser de costos).
   const listas = cargas.filter((c) => c.estado === "lista");
   const carga = listas.filter((c) => c.conjunto === "inmuebles").at(-1) ?? listas.at(-1);
   if (!carga) throw new Error("Todavía no hay una carga de datos lista");
-  return { zonas, inmuebles: inmueblesGeo.features.map((f) => f.properties), eventos, costos, estaciones, lluvia, carga, cargas, resultadosBase };
+  return { zonas, inmuebles: inmueblesGeo.features.map((f) => f.properties), eventos, costos, estaciones, lluvia, carga, cargas, resultadosBase, parametros };
 }
 
 export const cargarDatos = (): Promise<DatosApp> => (MODO === "real" ? cargarReal() : cargarMock());
@@ -146,11 +186,61 @@ export type VersionCarga = { [C in ConjuntoDatos]: { conjunto: C; carga: Carga; 
  */
 export type ModoCarga = "completo" | "cambios";
 
-/** Solo mock: hogares vigentes (el navegador hace de servidor). */
+/** Solo mock: hogares e inmuebles completos vigentes (el navegador hace de servidor). */
 export const hogaresVigentesMock = () => hogaresMock;
 export const usarHogaresMock = (h: Hogar[]) => {
   hogaresMock = h;
 };
+export const inmueblesVigentesMock = () => inmueblesMock;
+export const usarInmueblesMock = (i: Inmueble[]) => {
+  inmueblesMock = i;
+};
+
+/**
+ * Indicadores, plan y después con los pesos, cortes, presupuesto y filtros que se estén probando. Con la API los
+ * calcula el servidor (POST /simulacion), porque necesitan las personas de cada inmueble y esas no salen de la API.
+ * En mock los calcula el navegador con los datos completos que guarda aparte, igual que lo haría el servidor.
+ */
+export async function simular(peticion: PeticionSimulacion, datos: DatosApp, senal?: AbortSignal): Promise<Simulacion> {
+  if (MODO === "real") {
+    const token = localStorage.getItem("cauce.token");
+    const r = await fetch(`${PREFIJO_API}/simulacion`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(peticion),
+      signal: senal,
+    });
+    if (!r.ok) {
+      const cuerpo = (await r.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(cuerpo?.error ?? `${r.status} al simular`);
+    }
+    return (await r.json()) as Simulacion;
+  }
+  return simularMock(peticion, datos);
+}
+
+function simularMock(peticion: PeticionSimulacion, datos: DatosApp): Simulacion {
+  const { modelo, presupuesto_cop, filtros = {} } = peticion;
+  const antes = reponderar(datos.resultadosBase, modelo);
+  const completos = { inmuebles: inmueblesMock, zonas: datos.zonas, costos: datos.costos };
+  const porId = new Map(inmueblesMock.map((i) => [i.id_inmueble, i]));
+  const pasa = (r: ResultadoInmueble) => {
+    const i = porId.get(r.id_inmueble);
+    return (
+      !!i &&
+      (!filtros.localidad || i.localidad === filtros.localidad) &&
+      (!filtros.barrio || i.barrio === filtros.barrio) &&
+      (!filtros.id_zona || i.id_zona === filtros.id_zona) &&
+      (!filtros.tipo_amenaza || i.tipo_amenaza === filtros.tipo_amenaza) &&
+      (!filtros.nivel || r.nivel === filtros.nivel)
+    );
+  };
+  const parametros = { presupuesto_cop, modelo, efectos: EFECTOS_POR_DEFECTO };
+  const ids = { id_plan: "simulacion", id_carga: datos.carga.id_carga, autor: "planeacion", fecha: new Date().toISOString() };
+  const { plan, despues } = generarPlan(completos, parametros, ids, antes);
+  const costo_total_cop = generarPlan(completos, { ...parametros, presupuesto_cop: Number.MAX_SAFE_INTEGER }, ids, antes).plan.meta.costo_total_cop;
+  return { indicadores: calcularIndicadores(completos, antes.filter(pasa), { conFiltros: Object.values(filtros).some(Boolean) }), plan, despues, costo_total_cop };
+}
 
 /** Historial de cargas: en real lo da el servidor; en mock vive en la sesión del navegador. */
 export async function listarCargas(): Promise<Carga[]> {
@@ -190,6 +280,48 @@ async function limpiarArchivo(conjunto: ConjuntoDatos, archivo: File, modo: Modo
 export function registrosDe(v: VersionCarga): number {
   if (v.conjunto === "zonas") return v.datos?.features.length ?? 0;
   return v.datos?.length ?? 0;
+}
+
+/**
+ * Clave olvidada, paso 1: POST /auth/recuperar. La API manda un código de 6 dígitos al correo de la cuenta y responde
+ * 204 exista o no (para no revelar qué correos tienen cuenta), así que aquí no hay "correo no encontrado".
+ */
+export async function pedirCodigo(correo: string): Promise<void> {
+  const r = await fetch(`${PREFIJO_API}/auth/recuperar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ correo: correo.trim() }) });
+  if (!r.ok) {
+    const cuerpo = (await r.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(r.status === 429 ? "Pediste demasiados códigos. Espera unos minutos y vuelve a intentar." : (cuerpo?.error ?? `${r.status} al pedir el código`));
+  }
+}
+
+/** Clave olvidada, paso 2: POST /auth/recuperar/confirmar. Cambia la clave y abre la sesión, como el ingreso. */
+export async function confirmarCodigo(correo: string, codigo: string, nueva: string): Promise<{ usuario: string; rol: RolCuenta }> {
+  const r = await fetch(`${PREFIJO_API}/auth/recuperar/confirmar`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ correo: correo.trim(), codigo: codigo.trim(), nueva }),
+  });
+  if (!r.ok) {
+    const cuerpo = (await r.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(cuerpo?.error ?? `${r.status} al cambiar la clave`);
+  }
+  const d = (await r.json()) as { token: string; usuario: { rol: RolCuenta; correo?: string } };
+  localStorage.setItem("cauce.token", d.token);
+  return { usuario: correo.trim(), rol: d.usuario.rol };
+}
+
+/**
+ * Vuelve a una versión anterior de un conjunto (POST /cargas/:id/usar, issue #54). Mientras la API no tenga la ruta
+ * (404) se dice claro, en vez de cambiar solo la etiqueta de la versión.
+ */
+export async function activarCarga(id_carga: string): Promise<void> {
+  const token = localStorage.getItem("cauce.token");
+  const r = await fetch(`${PREFIJO_API}/cargas/${encodeURIComponent(id_carga)}/usar`, { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (r.status === 404) throw new Error("Volver a una versión anterior todavía no está disponible con la API: la vigente es siempre la última que se subió.");
+  if (!r.ok) {
+    const cuerpo = (await r.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(cuerpo?.error ?? `${r.status} al usar ${id_carga}`);
+  }
 }
 
 /**
@@ -243,6 +375,6 @@ export async function subirCarga(
 }
 
 /** Solo mock: puntajes oficiales con los datos vigentes (el servidor lo haría al procesar una carga). */
-export function puntuarMock(datos: Pick<DatosApp, "inmuebles" | "zonas" | "eventos">): ResultadoInmueble[] {
-  return calcularRiesgo({ inmuebles: datos.inmuebles, hogares: hogaresMock, zonas: datos.zonas, eventos: datos.eventos }, PARAMETROS_POR_DEFECTO);
+export function puntuarMock(datos: Pick<DatosApp, "zonas" | "eventos">): ResultadoInmueble[] {
+  return calcularRiesgo({ inmuebles: inmueblesMock, hogares: hogaresMock, zonas: datos.zonas, eventos: datos.eventos }, PARAMETROS_POR_DEFECTO);
 }

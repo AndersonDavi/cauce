@@ -32,6 +32,22 @@ interface ServidorVisto {
 const SIN_MODELO = "Sin modelo: respuestas de plantilla";
 const SIN_SERVIDOR = "Sin servidor de QVAC configurado";
 
+/**
+ * Dónde corre el servidor, por su dirección. «local»: este mismo equipo (o el anfitrión, desde Docker). «red»: una IP
+ * privada o un nombre .local. «remoto»: cualquier otra cosa, que se usa por API.
+ */
+export function ubicacionQvac(url: string): "local" | "red" | "remoto" {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  } catch {
+    return "remoto";
+  }
+  if (host === "localhost" || host.endsWith(".localhost") || host === "host.docker.internal" || host === "::1" || /^127\./.test(host)) return "local";
+  if (/^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host) || host.endsWith(".local") || /^f[cd]/.test(host)) return "red";
+  return "remoto";
+}
+
 const numero = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : null);
 
 /** La parte de la respuesta del servidor que se usa. */
@@ -56,7 +72,9 @@ export class QvacCliente {
   private modeloVisto: string | null = null;
   private servidorVisto: ServidorVisto | null = null;
 
-  constructor(@Inject(CONFIG) private readonly config: Config) {}
+  constructor(@Inject(CONFIG) private readonly config: Config) {
+    if (config.qvac) this.tiempos.limiteMs = config.qvac.limiteMs;
+  }
 
   get configurado(): boolean {
     return this.config.qvac !== null;
@@ -99,10 +117,10 @@ export class QvacCliente {
    */
   async estado(): Promise<EstadoIA> {
     const qvac = this.config.qvac;
-    if (!qvac) return { modelo: SIN_MODELO, servidor: SIN_SERVIDOR, disponible: false, ultima: null };
+    if (!qvac) return { modelo: SIN_MODELO, servidor: SIN_SERVIDOR, ubicacion: null, disponible: false, ultima: null };
     if (!this.servidorVisto || Date.now() - this.servidorVisto.cuando > VIGENCIA_ESTADO_MS) this.servidorVisto = await this.consultarServidor();
     const visto = this.servidorVisto;
-    return { modelo: qvac.modelo ?? visto.modelo ?? this.modeloVisto ?? "Modelo sin identificar", servidor: visto.servidor, disponible: visto.disponible, ultima: this.ultima };
+    return { modelo: qvac.modelo ?? visto.modelo ?? this.modeloVisto ?? "Modelo sin identificar", servidor: visto.servidor, ubicacion: ubicacionQvac(qvac.url), disponible: visto.disponible, ultima: this.ultima };
   }
 
   /** GET /v1/models: qué modelo sirve y quién lo sirve ("llamacpp"). Si no responde, se marca como no disponible. */
@@ -153,6 +171,12 @@ export class QvacCliente {
     const qvac = this.config.qvac;
     if (!qvac) return null;
 
+    // Qwen3 en local: `/no_think` en el mensaje de sistema evita que razone antes de responder.
+    if (qvac.sinRazonar && Array.isArray(peticion.messages)) {
+      const mensajes = peticion.messages as { role: string; content: unknown }[];
+      peticion = { ...peticion, messages: mensajes.map((m, i) => (i === mensajes.findIndex((x) => x.role === "system") && typeof m.content === "string" ? { ...m, content: `${m.content}
+/no_think` } : m)) };
+    }
     const cuerpo = JSON.stringify({
       ...(qvac.modelo ? { model: qvac.modelo } : {}),
       temperature: 0.2,

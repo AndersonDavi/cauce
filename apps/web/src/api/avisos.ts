@@ -255,3 +255,20 @@ export async function descartarAviso(ctx: ContextoAvisos, filas: NotificacionVis
   b.descartadas.push(...marcadas);
   guardar();
 }
+
+/** ¿Hay simulacros y aclaraciones? Solo con la API: el envío sin revisión vive en el servidor. */
+export async function conEnvioSinRevision(): Promise<boolean> {
+  return usarApi();
+}
+
+/** Simulacro de lluvia en una zona (POST /alertas/simular): deja la alerta y sus borradores, que salen solos si nadie los revisa. */
+export async function simularAlerta(id_zona: string): Promise<AlertaLluvia> {
+  if (!(await usarApi())) throw new Error("El simulacro necesita la API.");
+  return llamar<AlertaLluvia>("POST", "/alertas/simular", { id_zona });
+}
+
+/** Aclara un aviso ya enviado (POST /notificaciones/:id/aclarar), una vez por canal. */
+export async function aclararAviso(ids: string[]): Promise<Notificacion[]> {
+  if (!(await usarApi())) throw new Error("La aclaración necesita la API.");
+  return Promise.all(ids.map((id) => llamar<Notificacion>("POST", `/notificaciones/${encodeURIComponent(id)}/aclarar`, {})));
+}

@@ -8,16 +8,19 @@ const clases = (...c: (string | false | undefined | null)[]) => c.filter(Boolean
 // ---------- Botón ----------
 
 export interface BotonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variante?: "primario" | "secundario" | "fantasma";
+  /** `peligro`: acciones destructivas (quitar un acceso, borrar…), en rojo. */
+  variante?: "primario" | "secundario" | "fantasma" | "peligro";
   tamano?: "m" | "s";
   /** Ocupa todo el ancho (formularios). */
   bloque?: boolean;
+  /** Esquinas como las de los campos, no de píldora: para un botón que va en la misma fila que selectores. */
+  comoCampo?: boolean;
   /** React 19 pasa `ref` como una propiedad más; sirve para devolver el foco a un botón. */
   ref?: Ref<HTMLButtonElement>;
 }
 
-export function Boton({ variante = "secundario", tamano = "m", bloque, className, type = "button", ...resto }: BotonProps) {
-  return <button type={type} className={clases("ui-boton", `ui-boton--${variante}`, tamano === "s" && "ui-boton--s", bloque && "ui-boton--bloque", className)} {...resto} />;
+export function Boton({ variante = "secundario", tamano = "m", bloque, comoCampo, className, type = "button", ...resto }: BotonProps) {
+  return <button type={type} className={clases("ui-boton", `ui-boton--${variante}`, tamano === "s" && "ui-boton--s", bloque && "ui-boton--bloque", comoCampo && "ui-boton--campo", className)} {...resto} />;
 }
 
 /** Enlace con la forma de un botón: acciones que navegan (abrir en otra pestaña, llamar con tel:). */
@@ -29,6 +32,46 @@ export function BotonCerrar({ onClick, etiqueta = "Cerrar" }: { onClick: () => v
         <path d="M6 6l12 12M18 6 6 18" />
       </svg>
     </button>
+  );
+}
+
+/**
+ * Botón flotante «volver arriba» para paneles con scroll interno. Va como último hijo del contenido: busca solo el
+ * contenedor que hace scroll, aparece cuando la persona ya bajó bastante (incluido el final de la lista) y lo
+ * devuelve al inicio con scroll suave.
+ */
+export function BotonSubir({ etiqueta = "Volver arriba", desde = 400 }: { etiqueta?: string; desde?: number }) {
+  const ancla = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [contenedor, setContenedor] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    let el = ancla.current?.parentElement ?? null;
+    while (el && !/(auto|scroll)/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+    setContenedor(el);
+  }, []);
+
+  useEffect(() => {
+    if (!contenedor) return;
+    const revisar = () => setVisible(contenedor.scrollTop > desde);
+    revisar();
+    contenedor.addEventListener("scroll", revisar, { passive: true });
+    return () => contenedor.removeEventListener("scroll", revisar);
+  }, [contenedor, desde]);
+
+  const subir = () => {
+    const reducido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    contenedor?.scrollTo({ top: 0, behavior: reducido ? "auto" : "smooth" });
+  };
+
+  return (
+    <div ref={ancla} className="ui-subir">
+      <button type="button" className="ui-subir__boton" data-visible={visible} tabIndex={visible ? 0 : -1} aria-hidden={!visible} aria-label={etiqueta} title={etiqueta} onClick={subir}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
+        </svg>
+      </button>
+    </div>
   );
 }
 
@@ -48,22 +91,18 @@ export function Segmentado<T extends string>({ opciones, valor, onCambio, lleno,
   const [indicador, setIndicador] = useState<CSSProperties>({ opacity: 0 });
   useLayoutEffect(() => {
     const medir = () => {
-      const activo = contenedor.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
-      if (activo) setIndicador({ width: activo.offsetWidth, transform: `translateX(${activo.offsetLeft - 3}px)`, left: 3, opacity: 1 });
-      // Si las opciones se desplazan de lado (celular), la elegida queda a la vista.
       const c = contenedor.current;
-      if (activo && c && c.scrollWidth > c.clientWidth) {
-        const izq = activo.offsetLeft - 3;
-        const der = activo.offsetLeft + activo.offsetWidth + 3 - c.clientWidth;
-        if (c.scrollLeft > izq) c.scrollTo({ left: izq, behavior: "smooth" });
-        else if (c.scrollLeft < der) c.scrollTo({ left: der, behavior: "smooth" });
-      }
+      const activo = c?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+      if (!c || !activo) return;
+      setIndicador({ width: activo.offsetWidth, height: activo.offsetHeight, transform: `translate(${activo.offsetLeft - 3}px, ${activo.offsetTop - 3}px)`, left: 3, top: 3, opacity: 1 });
+      // Lleno y sin espacio, la fila se desliza de lado: la elegida queda a la vista, centrada si se puede.
+      if (lleno && c.scrollWidth > c.clientWidth) c.scrollTo({ left: activo.offsetLeft - (c.clientWidth - activo.offsetWidth) / 2, behavior: "smooth" });
     };
     medir();
     const ro = new ResizeObserver(medir);
     if (contenedor.current) ro.observe(contenedor.current);
     return () => ro.disconnect();
-  }, [valor, opciones.length]);
+  }, [valor, opciones.length, lleno]);
   return (
     <div ref={contenedor} role="group" aria-label={etiqueta} className={clases("ui-segmentado", lleno && "ui-segmentado--lleno")}>
       <span className="ui-segmentado__indicador" style={indicador} aria-hidden />
@@ -73,6 +112,58 @@ export function Segmentado<T extends string>({ opciones, valor, onCambio, lleno,
         </button>
       ))}
     </div>
+  );
+}
+
+// ---------- Tirador de ancho ----------
+
+/**
+ * Franja para ajustar el ancho de un panel que crece hacia la derecha: se arrastra con el mouse o el dedo, o se mueve con
+ * las flechas (Shift para pasos largos, Inicio y Fin para los extremos); doble clic vuelve al ancho inicial. Quien lo
+ * usa lo ubica sobre el borde (className) y guarda el valor.
+ */
+export function TiradorAncho({ valor, min, max, inicial, onCambio, etiqueta, className }: { valor: number; min: number; max: number; inicial: number; onCambio: (ancho: number) => void; etiqueta: string; className?: string }) {
+  const arrastre = useRef<{ x: number; ancho: number } | null>(null);
+  const limitar = (n: number) => Math.round(Math.min(max, Math.max(min, n)));
+  const terminar = () => {
+    arrastre.current = null;
+    document.documentElement.classList.remove("ui-arrastrando-ancho");
+  };
+  useEffect(() => terminar, []);
+  const teclas = (e: KeyboardEvent<HTMLDivElement>) => {
+    const paso = e.shiftKey ? 80 : 20;
+    const destino = { ArrowLeft: valor - paso, ArrowRight: valor + paso, Home: min, End: max }[e.key];
+    if (destino === undefined) return;
+    e.preventDefault();
+    onCambio(limitar(destino));
+  };
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={etiqueta}
+      aria-valuenow={Math.round(valor)}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      tabIndex={0}
+      title="Arrastra para cambiar el ancho · doble clic: ancho inicial"
+      className={clases("ui-tirador", className)}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        arrastre.current = { x: e.clientX, ancho: valor };
+        document.documentElement.classList.add("ui-arrastrando-ancho");
+      }}
+      onPointerMove={(e) => {
+        const a = arrastre.current;
+        if (a) onCambio(limitar(a.ancho + e.clientX - a.x));
+      }}
+      onPointerUp={terminar}
+      onPointerCancel={terminar}
+      onKeyDown={teclas}
+      onDoubleClick={() => onCambio(limitar(inicial))}
+    />
   );
 }
 
@@ -89,6 +180,23 @@ const ALTO_MINIMO_LISTA = 120;
  * de la ventana, y hacia arriba cuando abajo no hay espacio. Escribe los estilos directo en el nodo para no
  * re-renderizar al hacer scroll.
  */
+/** ¿Se ve el campo? Dentro de la ventana y de cada contenedor con scroll o recorte que lo contiene. */
+function campoVisible(campo: HTMLElement): boolean {
+  const r = campo.getBoundingClientRect();
+  let arriba = 0;
+  let abajo = document.documentElement.clientHeight;
+  for (let p = campo.parentElement; p && p !== document.body; p = p.parentElement) {
+    const s = getComputedStyle(p);
+    if (s.overflowY === "visible" && s.overflowX === "visible") continue;
+    const c = p.getBoundingClientRect();
+    arriba = Math.max(arriba, c.top);
+    abajo = Math.min(abajo, c.bottom);
+  }
+  // Basta con que asome la mitad del campo.
+  const medio = r.top + r.height / 2;
+  return medio >= arriba && medio <= abajo;
+}
+
 function ubicarLista(campo: HTMLElement, lista: HTMLElement) {
   // Hay pantallas con tema propio: la lista, al salir a <body>, conserva el de la zona donde está el campo.
   const tema = campo.closest<HTMLElement>("[data-tema]")?.dataset.tema;
@@ -129,8 +237,10 @@ function ubicarLista(campo: HTMLElement, lista: HTMLElement) {
 export interface OpcionSelector {
   valor: string;
   etiqueta: string;
-  /** Ícono opcional a la izquierda (p. ej. la insignia de una amenaza). */
+  /** Ícono opcional a la izquierda (p. ej. la insignia de una amenaza o la foto de una persona). */
   icono?: ReactNode;
+  /** Una línea más pequeña bajo la etiqueta, solo en la lista (p. ej. cuántas visitas tiene ese día). */
+  detalle?: string;
 }
 
 /**
@@ -191,8 +301,15 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
   // reubica al hacer scroll en cualquier contenedor o al cambiar el tamaño de la ventana.
   useLayoutEffect(() => {
     if (!abierto) return;
-    const colocar = () => {
-      if (campoRef.current && cajaRef.current) ubicarLista(campoRef.current, cajaRef.current);
+    const colocar = (e?: Event) => {
+      // El scroll de la propia lista no mueve el campo.
+      if (e && cajaRef.current?.contains(e.target as Node)) return;
+      const campo = campoRef.current;
+      if (!campo || !cajaRef.current) return;
+      // Si el campo salió de la parte visible de su panel (lo tapó el scroll), la lista se cierra: si no, quedaría
+      // flotando sola encima de lo demás.
+      if (!campoVisible(campo)) return setAbierto(false);
+      ubicarLista(campo, cajaRef.current);
     };
     colocar();
     window.addEventListener("scroll", colocar, true);
@@ -340,7 +457,10 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
                 onClick={() => elegir(i)}
               >
                 {o.icono}
-                <span className="ui-lista__texto">{o.etiqueta}</span>
+                <span className="ui-lista__texto">
+                  {o.etiqueta}
+                  {o.detalle && <span className="ui-lista__detalle">{o.detalle}</span>}
+                </span>
                 {o.valor === valor && (
                   <svg className="ui-lista__marca" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                     <path d="M5 12.5 10 17 19 7" />
@@ -367,9 +487,14 @@ export function Tarjeta({ children, className, style }: { children: ReactNode; c
   );
 }
 
-export function Cifra({ valor, etiqueta, detalle, color, compacta }: { valor: ReactNode; etiqueta: ReactNode; detalle?: ReactNode; color?: string; compacta?: boolean }) {
+export function Cifra({ valor, etiqueta, detalle, color, compacta, icono }: { valor: ReactNode; etiqueta: ReactNode; detalle?: ReactNode; color?: string; compacta?: boolean; icono?: ReactNode }) {
   return (
     <div className={clases("ui-cifra", compacta && "ui-cifra--compacta")}>
+      {icono && (
+        <span className="ui-cifra__icono" style={color ? { color } : undefined}>
+          {icono}
+        </span>
+      )}
       <span className="ui-cifra__valor" style={color ? { color } : undefined}>
         {valor}
       </span>
@@ -502,7 +627,15 @@ export function NumeroAnimado({ valor, formato = String }: { valor: number; form
 
 // ---------- Chip de color genérico (medidas, amenazas) ----------
 
-export function Chip({ color, children }: { color: string; children: ReactNode }) {
+/** Etiqueta corta con un punto de color, o con un ícono (`icono`): entonces el ícono y un fondo suave toman ese color. */
+export function Chip({ color, icono, children }: { color: string; icono?: ReactNode; children: ReactNode }) {
+  if (icono)
+    return (
+      <span className="ui-chip ui-chip--icono" style={{ "--chip": color } as CSSProperties}>
+        <span className="ui-chip__icono">{icono}</span>
+        {children}
+      </span>
+    );
   return (
     <span className="ui-chip">
       <Punto color={color} />
@@ -513,7 +646,9 @@ export function Chip({ color, children }: { color: string; children: ReactNode }
 
 // ---------- Campo de texto ----------
 
-export function CampoTexto({ etiqueta, valor, onCambio, tipo = "text", obligatorio, error, placeholder, autoComplete, id }: {
+export function CampoTexto({ etiqueta, valor, onCambio, tipo = "text", obligatorio, error, placeholder, autoComplete, id, ayuda }: {
+  /** Línea bajo el campo cuando no hay error: una pista o el resultado de una comprobación (`Comprobacion`). */
+  ayuda?: ReactNode;
   etiqueta: string;
   valor: string;
   onCambio: (v: string) => void;
@@ -541,8 +676,24 @@ export function CampoTexto({ etiqueta, valor, onCambio, tipo = "text", obligator
         aria-invalid={!!error}
         aria-required={obligatorio}
       />
-      {error && <span className="ui-campo__error">{error}</span>}
+      {error ? <span className="ui-campo__error">{error}</span> : ayuda && <span className="ui-campo__ayuda">{ayuda}</span>}
     </label>
+  );
+}
+
+/** Resultado de una comprobación en vivo bajo un campo (p. ej. si un correo está libre): girando mientras consulta, visto si sirve. */
+export function Comprobacion({ estado, children }: { estado: "comprobando" | "ok"; children: ReactNode }) {
+  return (
+    <span className={clases("ui-comprobacion", estado === "ok" && "ui-comprobacion--ok")} role="status">
+      {estado === "comprobando" ? (
+        <span className="ui-giro ui-giro--s" aria-hidden />
+      ) : (
+        <svg className="ui-visto ui-visto--s" viewBox="0 0 24 24" aria-hidden>
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+      )}
+      {children}
+    </span>
   );
 }
 

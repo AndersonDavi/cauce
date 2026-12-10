@@ -45,12 +45,22 @@ export interface ResultadoInmueble {
 /** Lo que pide el entregable 2: id_inmueble, puntaje, nivel y posición. */
 export type FilaResultados = Pick<ResultadoInmueble, "id_inmueble" | "puntaje" | "nivel" | "posicion">;
 
-export interface ConteoNivel {
+/**
+ * Por debajo de esta cantidad de inmuebles, un total de menores de 5, adultos mayores o personas con discapacidad casi
+ * señala casas concretas: no se da. Tampoco se da con filtros (un barrio y un nivel pueden dejar un solo inmueble).
+ */
+export const MINIMO_INMUEBLES_VULNERABLES = 10;
+
+/** Personas vulnerables de un grupo; `null` si el grupo es tan chico que señalaría casas (o hay filtros). */
+export interface Vulnerables {
+  menores_5: number | null;
+  adultos_mayores: number | null;
+  personas_discapacidad: number | null;
+}
+
+export interface ConteoNivel extends Vulnerables {
   inmuebles: number;
   personas: number;
-  menores_5: number;
-  adultos_mayores: number;
-  personas_discapacidad: number;
 }
 
 export type Indicadores = Record<NivelRiesgo, ConteoNivel>;

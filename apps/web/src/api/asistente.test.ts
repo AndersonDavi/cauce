@@ -37,6 +37,7 @@ const contexto: ContextoAsistente = {
     despues: [],
   } as unknown as ResultadoPlan,
   presupuesto: 10_000_000_000,
+  costoTotal: 26_000_000_000,
   parametros: PARAMETROS_POR_DEFECTO,
   resultados: [],
   inmueblePorId: new Map(),
@@ -87,6 +88,19 @@ describe("asistente (respuestas locales)", () => {
 
   it("ignora tildes y mayúsculas, y sin coincidencias ofrece lo que sabe hacer", () => {
     expect(responderLocal("COMO CARGO un csv", contexto).acciones[0]?.ruta).toBe("#/cargas");
-    expect(responderLocal("¿cuál es la capital de Francia?", contexto).texto).toContain("Todavía no sé");
+    const otra = responderLocal("¿cuál es la capital de Francia?", contexto);
+    expect(otra.texto).toContain("Todavía no sé");
+    // Lo que sabe hacer no trae el botón de Cargar datos: no tiene que ver con la pregunta.
+    expect(accionesDeTexto(otra.texto, otra.acciones)).toEqual([]);
+  });
+
+  it("responde cuánto presupuesto hay con el plan: lo invertido, las zonas y lo que costaría todo", () => {
+    for (const q of ["Cuanto presupuesto hay", "¿Cuánto cuesta el plan?", "¿cuánta plata se necesita?"]) {
+      const r = responderLocal(q, contexto);
+      expect(r.herramientas[0]?.nombre).toBe("simular_plan");
+      expect(r.texto).toContain("14 zonas");
+      expect(r.texto).toMatch(/Atender todo costaría \$\s?26\.000 M/);
+      expect(accionesDeTexto(r.texto, r.acciones)).toEqual([{ etiqueta: "Ver el plan", ruta: "#/territorio?pestana=plan" }]);
+    }
   });
 });

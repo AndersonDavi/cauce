@@ -3,8 +3,8 @@
 
 import type { CSSProperties } from "react";
 import type { FichaFamilia } from "@cauce/contrato";
-import { BotonEnlace, ChipNivel, CodigoQR, COLOR_NIVEL, Esqueleto, ETIQUETA_AMENAZA, fechaLarga, IconoAmenaza, InsigniaIA, Marca } from "../ui";
-import { FRASE_NIVEL, MENSAJE_SIN_PUNTO_ENCUENTRO, textoMedida } from "./contenido";
+import { BotonEnlace, CodigoQR, COLOR_NIVEL, EscalaNivel, Esqueleto, ETIQUETA_AMENAZA, fechaLarga, IconoAmenaza, InsigniaIA, Marca } from "../ui";
+import { FRASE_NIVEL, MENSAJE_SIN_PUNTO_ENCUENTRO, SI_PASA, textoMedida } from "./contenido";
 import "./ficha.css";
 
 const MOMENTOS = [
@@ -13,10 +13,29 @@ const MOMENTOS = [
   { clave: "despues", titulo: "Después" },
 ] as const;
 
+/** Ilustraciones monocromas de "Qué hacer", una por amenaza y momento (`inundacion-antes.webp`, ...). */
+const ILUSTRACIONES: Record<string, string> = Object.fromEntries(
+  Object.entries(import.meta.glob<string>("./ilustraciones/*.webp", { eager: true, query: "?url", import: "default" })).map(([ruta, url]) => [
+    ruta.replace("./ilustraciones/", "").replace(".webp", ""),
+    url,
+  ]),
+);
+
+/** Una acción con su verbo en negrita: «**Sal** hacia…», «**No cruces** corrientes…». */
+function Accion({ texto }: { texto: string }) {
+  const palabras = texto.split(" ");
+  const n = palabras[0] === "No" ? 2 : 1;
+  return (
+    <li>
+      <strong>{palabras.slice(0, n).join(" ")}</strong> {palabras.slice(n).join(" ")}
+    </li>
+  );
+}
+
 /** Mientras llega la ficha: mismo marco que la hoja para que no salte al cargar. */
 export function FichaEsqueleto() {
   return (
-    <div className="ficha" aria-busy aria-label="Cargando la ficha">
+    <div className="ficha" data-tema="claro" aria-busy aria-label="Cargando la ficha">
       <Esqueleto ancho={140} alto={30} />
       <Esqueleto ancho="70%" alto={28} />
       <Esqueleto alto={88} />
@@ -34,8 +53,10 @@ export function FichaEsqueleto() {
  */
 export function FichaHoja({ ficha, enlace, vistaPrevia }: { ficha: FichaFamilia; enlace?: string; vistaPrevia?: boolean }) {
   const frase = FRASE_NIVEL[ficha.nivel];
+  const siPasa = SI_PASA[ficha.tipo_amenaza];
   return (
-    <article className={vistaPrevia ? "ficha ficha--previa" : "ficha"} aria-label={`Ficha para la familia de ${ficha.direccion_aprox}`}>
+    // Siempre en claro, aunque la app esté en oscuro: se lee mejor al sol y es como sale en papel.
+    <article className={vistaPrevia ? "ficha ficha--previa" : "ficha"} data-tema="claro" aria-label={`Ficha para la familia de ${ficha.direccion_aprox}`}>
       <header className="ficha__marca">
         <Marca tamano={30} />
         <div>
@@ -52,13 +73,35 @@ export function FichaHoja({ ficha, enlace, vistaPrevia }: { ficha: FichaFamilia;
       </div>
 
       <section className="ficha__nivel" style={{ "--color-nivel": COLOR_NIVEL[ficha.nivel] } as CSSProperties} aria-label="Nivel de riesgo">
-        <ChipNivel nivel={ficha.nivel} grande>
-          {frase.titulo}
-        </ChipNivel>
-        <p className="ficha__frase">{frase.detalle}</p>
-        <span className="ficha__amenaza">
-          <IconoAmenaza tipo={ficha.tipo_amenaza} tamano={22} /> Amenaza: {ETIQUETA_AMENAZA[ficha.tipo_amenaza].toLowerCase()}
-        </span>
+        <div className="ficha__nivel-texto">
+          <h2 className="ficha__nivel-titulo">{frase.titulo}</h2>
+          <p className="ficha__frase">{frase.detalle}</p>
+          <EscalaNivel nivel={ficha.nivel} />
+        </div>
+        <div className="ficha__amenaza">
+          <IconoAmenaza tipo={ficha.tipo_amenaza} tamano={44} />
+          <span className="ficha__amenaza-texto">
+            <small>Amenaza</small>
+            <strong>{ETIQUETA_AMENAZA[ficha.tipo_amenaza]}</strong>
+          </span>
+        </div>
+      </section>
+
+      {/* Lo urgente, arriba: qué hacer ya, a dónde ir y a quién llamar con un toque. */}
+      <section className="ficha__urgente" aria-label={siPasa.titulo}>
+        <h2>{siPasa.titulo}</h2>
+        <p className="ficha__urgente-accion">{siPasa.accion}</p>
+        <div className="ficha__contactos">
+          {ficha.contactos.map((c) => (
+            <BotonEnlace key={c.telefono} href={`tel:${c.telefono}`} className="ficha__llamar" aria-label={`Llamar a ${c.nombre}, ${c.telefono}`}>
+              <strong>{c.telefono}</strong>
+              <span>{c.nombre}</span>
+            </BotonEnlace>
+          ))}
+        </div>
+        <p className="ficha__encuentro">
+          <strong>Punto de encuentro:</strong> {ficha.punto_encuentro ?? MENSAJE_SIN_PUNTO_ENCUENTRO}
+        </p>
       </section>
 
       {ficha.texto && <p className="ficha__texto">{ficha.texto.texto}</p>}
@@ -77,36 +120,27 @@ export function FichaHoja({ ficha, enlace, vistaPrevia }: { ficha: FichaFamilia;
       </section>
 
       <section className="ficha__bloque">
-        <h2 className="ficha__titulo-amenaza">
-          Qué hacer <IconoAmenaza tipo={ficha.tipo_amenaza} tamano={20} titulo />
-        </h2>
+        <h2>Qué hacer</h2>
         <div className="ficha__momentos">
-          {MOMENTOS.map((m) => (
+          {MOMENTOS.map((m, i) => (
             <div key={m.clave} className="ficha__momento">
-              <h3>{m.titulo}</h3>
-              <ul className="ficha__lista">
-                {ficha.que_hacer[m.clave].map((t) => (
-                  <li key={t}>{t}</li>
-                ))}
-              </ul>
+              {ILUSTRACIONES[`${ficha.tipo_amenaza}-${m.clave}`] && (
+                <img className="ficha__ilus" src={ILUSTRACIONES[`${ficha.tipo_amenaza}-${m.clave}`]} alt="" loading="lazy" />
+              )}
+              <div className="ficha__momento-texto">
+                <h3>
+                  <span className="ficha__paso">{i + 1}</span>
+                  {m.titulo}
+                </h3>
+                <ul className="ficha__lista">
+                  {ficha.que_hacer[m.clave].map((t) => (
+                    <Accion key={t} texto={t} />
+                  ))}
+                </ul>
+              </div>
             </div>
           ))}
         </div>
-      </section>
-
-      <section className="ficha__bloque">
-        <h2>A quién llamar</h2>
-        <div className="ficha__contactos">
-          {ficha.contactos.map((c) => (
-            <BotonEnlace key={c.telefono} href={`tel:${c.telefono}`} className="ficha__llamar" aria-label={`Llamar a ${c.nombre}, ${c.telefono}`}>
-              <strong>{c.telefono}</strong>
-              <span>{c.nombre}</span>
-            </BotonEnlace>
-          ))}
-        </div>
-        <p className="ficha__encuentro">
-          <strong>Punto de encuentro:</strong> {ficha.punto_encuentro ?? MENSAJE_SIN_PUNTO_ENCUENTRO}
-        </p>
       </section>
 
       {ficha.medida && (

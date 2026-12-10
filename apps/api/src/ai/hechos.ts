@@ -61,9 +61,6 @@ export function hechosDeZona(calculo: Calculo, eventos: EventoHistorico[], id_zo
     puesto: orden.findIndex(([id]) => id === id_zona) + 1,
     zonas: zonas.size,
     personas: 0,
-    menores_5: 0,
-    adultos_mayores: 0,
-    personas_discapacidad: 0,
     razones: [],
     medida: null,
     emergencias: 0,
@@ -81,9 +78,6 @@ export function hechosDeZona(calculo: Calculo, eventos: EventoHistorico[], id_zo
     if (medida) medidas.set(medida, (medidas.get(medida) ?? 0) + 1);
     if (!enRiesgo(resultado.nivel)) continue;
     hechos.personas += inmueble.num_personas;
-    hechos.menores_5 += inmueble.menores_5;
-    hechos.adultos_mayores += inmueble.adultos_mayores;
-    hechos.personas_discapacidad += inmueble.personas_discapacidad;
     for (const c of resultado.contribuciones) if (c.factor !== "exposicion") aportes.set(c.variable, (aportes.get(c.variable) ?? 0) + c.aporte);
   }
   hechos.razones = [...aportes.entries()]

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Hogar, Inmueble, ZonasGeoJSON } from "@cauce/contrato";
 import { QvacCliente } from "../src/ai/qvac.cliente.js";
 import { cifrasDe } from "../src/ai/revision.js";
-import { crearPrueba, type Prueba } from "./ayudas.js";
+import { crearPrueba, datosInternos, type Prueba } from "./ayudas.js";
 
 const RUTA = "/api/v1/ia/redactar";
 const TOKEN = "token-de-prueba";
@@ -152,7 +152,12 @@ describe("con QVAC", () => {
   });
 
   it("al servidor no le llegan identificadores, dirección ni teléfono del hogar", async () => {
-    const ficha: { inmueble: Inmueble; hogares: Hogar[] } = (await conQvac.como("campo").get("/api/v1/inmuebles/INM-00001").expect(200)).body;
+    // Los hogares no salen por la API: se toman de adentro para revisar que tampoco le lleguen al modelo.
+    const internos = await datosInternos(conQvac);
+    const ficha: { inmueble: Inmueble; hogares: Hogar[] } = {
+      inmueble: internos.inmuebles.find((i) => i.id_inmueble === "INM-00001")!,
+      hogares: internos.hogares.filter((h) => h.id_inmueble === "INM-00001"),
+    };
     const hogar = ficha.hogares.find((h) => h.id_hogar === HOGAR_QUE_ACEPTA)!;
 
     await redactar(conQvac, { tipo: "mensaje", id: HOGAR_QUE_ACEPTA, canal: "llamada" }, "campo").expect(200);
@@ -213,5 +218,27 @@ describe("con QVAC", () => {
     const r = await redactar(caido, { tipo: "zona", id: idZona }).expect(200);
     expect(r.body.fuente).toBe("plantilla");
     await caido.app.close();
+  });
+});
+
+describe("QVAC en local (QVAC_SIN_RAZONAR y QVAC_LIMITE_S)", () => {
+  it("con QVAC_SIN_RAZONAR=1 agrega /no_think al mensaje de sistema; sin la variable, no", async () => {
+    // Otra zona: la de siempre ya quedó redactada (en caché) en las pruebas de arriba.
+    const zonas: ZonasGeoJSON = (await conQvac.como("planeacion").get("/api/v1/zonas").expect(200)).body;
+    const otra = zonas.features.map((f) => f.properties.id_zona).filter((z) => z !== idZona).at(-1)!;
+    await redactar(conQvac, { tipo: "zona", id: otra }).expect(200);
+    const normal = qvac.peticiones.at(-1)!.cuerpo.messages.find((m) => m.role === "system")!;
+    expect(normal.content).not.toMatch(/\/no_think/);
+
+    const local = await crearPrueba({ QVAC_URL: qvac.url, QVAC_API_KEY: TOKEN, QVAC_SIN_RAZONAR: "1", QVAC_LIMITE_S: "120" });
+    try {
+      expect(local.app.get(QvacCliente).tiempos.limiteMs).toBe(120_000);
+      await redactar(local, { tipo: "zona", id: idZona }).expect(200);
+      const mensajes = qvac.peticiones.at(-1)!.cuerpo.messages;
+      expect(mensajes.find((m) => m.role === "system")!.content).toMatch(/\n\/no_think$/);
+      expect(mensajes.filter((m) => m.role !== "system").some((m) => /no_think/.test(m.content))).toBe(false);
+    } finally {
+      await local.app.close();
+    }
   });
 });

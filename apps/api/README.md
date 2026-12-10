@@ -33,6 +33,48 @@ Con todo el stack (nginx, API y Postgres con PostGIS) ver [infra/README.md](../.
 La clave de los tres es `CLAVE_DEMO` (por defecto `cauce-demo`). Son cuentas de demostración: nunca una clave real.
 Las cuentas viven en el proceso, así que los cambios de perfil y de clave se pierden al reiniciar.
 
+## Superadministrador y gestores
+
+El superadministrador entra a todas las rutas y es el único que crea las cuentas de los gestores. Sale de
+`SUPERADMIN_CORREO` y `SUPERADMIN_CLAVE` (van las dos o ninguna; ingresa con ese correo o con el usuario `superadmin`).
+Sin ellas, en desarrollo hay uno de prueba (`superadmin`, `superadmin@cauce.example`, clave `CLAVE_DEMO`) y en
+producción no hay ninguno: una cuenta que crea cuentas no puede tener una clave conocida.
+
+**Verificación en dos pasos (#75).** El superadministrador, además de la clave, usa un código de una app de
+autenticación (TOTP, RFC 6238: SHA-1, 6 dígitos, 30 segundos; Google Authenticator, Microsoft Authenticator…).
+- `POST /auth/login` no le entrega la sesión, sino un desafío (`segundo_factor`, `desafio`), que vence a los 5 minutos,
+  sirve una vez y no da acceso a nada más.
+- La primera vez es `"configurar"` y trae `otpauth_uri` para el QR. `POST /auth/segundo-factor/configurar` con
+  `desafio`, `codigo` y `nueva` comprueba el código, guarda el secreto, cambia la clave temporal del `.env` por la
+  definitiva (tiene que ser distinta) y abre la sesión.
+- Las siguientes es `"verificar"`: `POST /auth/segundo-factor` con `desafio` y `codigo`.
+- 5 códigos equivocados anulan el desafío, y un código ya usado no vuelve a servir.
+- El superadministrador no recupera la clave por correo: abriría la sesión sin el segundo paso. Recupera el acceso desde
+  la configuración del servidor.
+- El secreto vive en memoria, como las cuentas: al reiniciar la API se configura de nuevo con la clave del `.env`.
+
+- `POST /usuarios` con `nombre`, `correo` y `rol` (`planeacion`, `campo` o `admin_datos`) crea la cuenta sin clave y
+  manda al correo, por Brevo, un enlace `URL_WEB/#/invitacion/<token>`. Si el correo no sale, la cuenta no queda creada.
+- El token son 32 bytes al azar; se guarda solo su huella (SHA-256), vence a las 48 horas y sirve una sola vez. Va
+  después del `#`, así que no llega al servidor web ni a sus registros.
+- `POST /auth/invitacion` (sin sesión) dice de quién es la invitación; `POST /auth/invitacion/aceptar` recibe el token
+  y la clave nueva, activa la cuenta y abre la sesión. Las dos tienen límite de intentos por dirección IP.
+- Mientras no elija su clave, la cuenta no ingresa ni puede pedir un código de recuperación.
+- `POST /usuarios/:id/invitacion` manda un enlace nuevo (no antes de un minuto) y anula el anterior.
+- `GET /usuarios` lista las cuentas con su `estado` (`invitado`, `activo` o `desactivada`) y hasta cuándo sirve el enlace.
+- `PATCH /usuarios/:id` con `rol` cambia el rol de un gestor: vale desde su siguiente llamada. `POST /usuarios/:id/desactivar`
+  le quita el acceso (no ingresa ni recupera la clave, su enlace pendiente se anula y sus sesiones dejan de valer) y
+  `POST /usuarios/:id/reactivar` se lo devuelve. Ninguna de las tres sobre otro superadministrador ni sobre la propia cuenta (403).
+- Invitar, reenviar y activar quedan en la auditoría (acción `cuenta`), sin el token.
+- Sin Brevo, en desarrollo el enlace sale en el log de la API (para probar en local); en producción `POST /usuarios`
+  responde 503 y no crea nada.
+- Las cuentas creadas y las invitaciones viven en el proceso, como las de prueba: se pierden al reiniciar la API.
+
+```bash
+TOKEN=$(curl -s -X POST http://127.0.0.1:8787/api/v1/auth/login -H "Content-Type: application/json" -d '{"usuario":"superadmin","clave":"cauce-demo"}' | node -pe "JSON.parse(require('fs').readFileSync(0)).token")
+curl -X POST http://127.0.0.1:8787/api/v1/usuarios -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"nombre":"Ana Ruiz","correo":"ana@ejemplo.test","rol":"campo"}'
+```
+
 Cómo se cuidan las claves:
 
 - Nunca se guarda una clave ni un código en claro: solo su huella con scrypt y una sal aleatoria propia de cada cuenta.
@@ -43,6 +85,10 @@ Cómo se cuidan las claves:
   exista o no la cuenta. El código vence a los 10 minutos, admite 5 intentos y no se manda otro antes de un minuto.
   `POST /auth/recuperar/confirmar` cambia la clave y abre la sesión. Sin Brevo, en desarrollo el código sale en el log
   de la API (para probar en local); en producción no sale en ningún lado.
+- El correo del código (`src/auth/correo-recuperacion.ts`) lleva HTML con los colores de la app y texto plano. El código
+  va en el asunto y en la primera frase ("Tu código de verificación de Cauce es 123456") para que Gmail en el celular
+  ofrezca copiarlo desde la notificación. El logo es `infra/correo/logo.png`, que nginx sirve en
+  `<URL_WEB>/correo/logo.png`. Si `URL_WEB` es localhost o una IP local, la marca va sin imagen (Gmail no puede pedirla).
 
 ```bash
 curl -X POST http://127.0.0.1:8787/api/v1/auth/login -H "Content-Type: application/json" -d '{"usuario":"planeacion","clave":"cauce-demo"}'
@@ -55,9 +101,11 @@ El token va en `Authorization: Bearer <token>` y dura 8 horas.
 | Grupo | Rutas |
 | --- | --- |
 | Sesión | `POST /auth/login`, `GET` y `PATCH /auth/yo`, `PUT` y `DELETE /auth/yo/foto`, `POST /auth/yo/clave`, `POST /auth/recuperar` y `POST /auth/recuperar/confirmar` (sin sesión) |
-| Cargas | `POST /cargas` (multipart: `archivo`, `conjunto`, `modo`), `GET /cargas`, `GET /cargas/:id`, `GET /cargas/diferencia` |
+| Gestores | `GET /usuarios`, `POST /usuarios`, `POST /usuarios/:id/invitacion`, `PATCH /usuarios/:id`, `POST /usuarios/:id/desactivar`, `POST /usuarios/:id/reactivar` (superadministrador); `POST /auth/invitacion` y `POST /auth/invitacion/aceptar` (sin sesión) |
+| Cargas | `POST /cargas` (multipart: `archivo`, `conjunto`, `modo`), `GET /cargas`, `GET /cargas/:id`, `GET /cargas/diferencia`, `POST /cargas/:id/usar` |
 | Datos | `GET /zonas`, `GET /inmuebles`, `GET /inmuebles/:id`, `GET /eventos`, `GET /costos` |
 | Modelo | `GET` y `PUT /modelo/parametros`, `GET /resultados`, `GET /resultados.csv`, `GET /indicadores` |
+| Simulación | `POST /simulacion` (pesos, cortes, presupuesto y filtros → indicadores, plan y después, solo agregados) |
 | Planes | `POST /planes/simular`, `POST /planes`, `GET /planes`, `GET /planes/:id`, `POST /planes/:id/aprobar` |
 | Auditoría | `GET /auditoria` |
 | Pública | `GET /publico/zonas`, `GET /publico/zonas.geojson` (sin sesión, solo agregados por zona) |
@@ -66,7 +114,13 @@ El token va en `Authorization: Bearer <token>` y dura 8 horas.
 | Notificaciones | `GET /notificaciones`, `POST /notificaciones`, `POST /notificaciones/:id/aprobar`, `POST /notificaciones/:id/descartar` |
 | Fichas para la familia | `POST /fichas` (planeación y campo), `GET /fichas/:codigo` (sin sesión) |
 | Visitas de campo | `GET /visitas` (`funcionario` opcional), `POST /visitas` (campo) |
+| Agenda de visitas | `GET /visitas/agenda` (`funcionario` opcional), `POST /visitas/agenda`, `DELETE /visitas/agenda/:id` (campo y planeación) |
 | IA | `POST /ia/redactar` (`tipo`: `zona` o `mensaje`; `id`; `canal` opcional), `POST /ia/preguntar` (`pregunta`, `historial` y `vista`), `GET /ia/estado` (modelo del servidor de QVAC y tokens y tiempos de la última respuesta) |
+
+Versión en uso: una carga lista queda como la vigente de su conjunto apenas se sube. `POST /cargas/:id/usar`
+(planeación y administración de datos) vuelve a una versión anterior lista del mismo conjunto, responde 409 si tiene
+errores o ya está en uso y lo registra en la auditoría (`uso_carga`). Los resultados y el plan se recalculan solos: el
+modelo guarda sus cálculos por las versiones vigentes. `GET /cargas` marca la vigente de cada conjunto con `vigente: true`.
 
 Quién puede usar cada ruta no se decide aquí: lo dice `RUTAS` en `@cauce/contrato`. Un guardia global lo lee; una ruta
 que no está en el contrato queda solo para funcionarios, salvo que se marque con `@Publica()`.
@@ -144,12 +198,22 @@ test/                    tests con Vitest y supertest (test/ayudas.ts arma una A
   de emergencia. Nada del hogar. La medida es la del último plan aprobado; sin plan aprobado, no se anuncia ninguna.
 - `POST /visitas` registra la visita a nombre de quien tiene la sesión. El estado observado queda como registro y no
   cambia el puntaje hasta una nueva carga de inmuebles. En la auditoría no van las observaciones, que son texto libre.
+- **Agenda de visitas.** `POST /visitas/agenda` programa un inmueble para un día (de hoy hasta 60 días adelante, hora de
+  Colombia). El funcionario de campo programa para sí; planeación indica el `funcionario`. Un inmueble no se programa dos
+  veces para el mismo funcionario mientras esté pendiente. La programada se cumple sola: `GET /visitas/agenda` le pone el
+  `id_visita` de la primera visita de ese funcionario a ese inmueble registrada después de programarla. Una pendiente se
+  quita con `DELETE /visitas/agenda/:id` (el funcionario de campo, solo de su agenda); una hecha queda.
+- **A qué ir primero** lo decide el motor (`priorizarVisitas`): construcciones nuevas sin visita técnica, luego estado o
+  material sin dato (imputado), luego riesgo crítico o alto nunca visitado, y el resto de crítico y alto; dentro de cada
+  grupo, por la posición del plan. `riesgoConVisita` da el riesgo de la vivienda con el estado observado: lo ve
+  planeación, y el plan cambia cuando esos datos entran en una carga.
 
 ## Almacén
 
 - `ALMACEN=memoria`: todo en el proceso. Para desarrollo y tests; se pierde al reiniciar.
 - `ALMACEN=postgres`: TypeORM sobre Postgres con PostGIS. Tablas `cargas` (cada versión con su reporte y sus datos
-  en JSONB; no se modifican ni se borran) y `parametros_modelo`. Además, los puntos de cada versión de inmuebles y las
+  en JSONB; no se modifican ni se borran), `vigentes` (qué versión está en uso en cada conjunto) y `parametros_modelo`.
+  Además, los puntos de cada versión de inmuebles y las
   geometrías de zonas quedan en `inmuebles_geo` y `zonas_geo` (EPSG:4326, índice GiST), listas para consultas
   espaciales o para abrirlas en QGIS.
 
@@ -178,6 +242,8 @@ Secretos solo por variables de entorno (`.env`, nunca en el repo). `.env.example
 
 - `SECRETO_SESION`: firma de los tokens. Sin él se genera uno al arrancar y las sesiones se pierden al reiniciar.
 - `CLAVE_DEMO`: clave de los usuarios de prueba.
+- `SUPERADMIN_CORREO` y `SUPERADMIN_CLAVE`: la cuenta del superadministrador. `URL_WEB`: dirección de la web para los
+  enlaces de invitación y, si es pública, el logo de los correos (por defecto `http://localhost:5173`).
 - `ALMACEN` y `DATABASE_URL`: dónde se guardan los datos.
 - `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`; `BREVO_API_KEY`, `CORREO_REMITENTE` y `CORREO_DESTINO`: avisos reales
   (opcionales; sin ellos esos canales quedan simulados).

@@ -27,6 +27,12 @@ export const EsquemaNuevaNotificacion = z.object({
 /** Cuerpo de POST /notificaciones/:id/aprobar: el texto corregido es opcional. */
 export const EsquemaAprobacion = z.object({ mensaje: z.string().trim().min(1).max(MAXIMO_MENSAJE).optional() }).passthrough();
 
+/** Cuerpo de POST /alertas/simular. */
+export const EsquemaSimulacro = z.object({ id_zona: z.string().trim().min(1).max(40) }).passthrough();
+
+/** Cuerpo de POST /notificaciones/:id/aclarar: el texto es opcional (si no viene, va el de la plantilla). */
+export const EsquemaAclaracion = z.object({ mensaje: z.string().trim().min(1).max(MAXIMO_MENSAJE).optional() }).passthrough();
+
 /** Resultado de intentar enviar una notificación aprobada. */
 export type ResultadoEnvio = Extract<EstadoNotificacion, "enviada" | "simulada" | "fallida">;
 

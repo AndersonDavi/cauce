@@ -1,0 +1,17 @@
+/* Clave olvidada en el ingreso: el enlace bajo los botones. La tarjeta usa los estilos de login.css. */
+
+.login__olvido {
+  align-self: center;
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--apagado);
+  font: inherit;
+  font-size: var(--texto-s);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.login__olvido:hover {
+  color: var(--texto);
+}

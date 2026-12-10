@@ -1,10 +1,24 @@
 // Estado compartido de la app: sesión, datos, parámetros del modelo y del plan, filtros, selección, rol y tema.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { PARAMETROS_POR_DEFECTO, type ConjuntoDatos, type Inmueble, type NivelRiesgo, type ParametrosModelo, type ParametrosPlan, type ResultadoInmueble, type TipoAmenaza, type Usuario } from "@cauce/contrato";
-import { calcularIndicadores, EFECTOS_POR_DEFECTO, generarPlan, PARAMETROS_PLAN_POR_DEFECTO, reponderar, type ResultadoPlan } from "@cauce/motor";
+import { PARAMETROS_POR_DEFECTO, sinPersonas, type ConjuntoDatos, type Indicadores, type InmuebleMapa, type NivelRiesgo, type ParametrosModelo, type PeticionSimulacion, type ResultadoInmueble, type Simulacion, type TipoAmenaza, type Usuario } from "@cauce/contrato";
+import { PARAMETROS_PLAN_POR_DEFECTO, reponderar, type ResultadoPlan } from "@cauce/motor";
 import { cargarPerfil } from "../api/perfil";
-import { cargarDatos, hogaresVigentesMock, MODO, puntuarMock, usarHogaresMock, vigilarSesion, type DatosApp, type VersionCarga } from "../api/cliente";
+import { cargarPublico, type DatosPublicos } from "../api/publico";
+import {
+  activarCarga,
+  cargarDatos,
+  hogaresVigentesMock,
+  inmueblesVigentesMock,
+  MODO,
+  puntuarMock,
+  simular,
+  usarHogaresMock,
+  usarInmueblesMock,
+  vigilarSesion,
+  type DatosApp,
+  type VersionCarga,
+} from "../api/cliente";
 
 export interface Filtros {
   localidad: string;
@@ -22,12 +36,14 @@ export type VistaMapa = "antes" | "despues";
 /** Sesión temporal de diseño: el login acepta campos vacíos. La real vendrá de POST /auth/login. */
 export interface SesionLocal {
   usuario: string;
-  rol: "planeacion" | "campo" | "admin_datos" | "publico";
+  rol: "planeacion" | "campo" | "admin_datos" | "superadmin" | "publico";
 }
 export type Tema = "claro" | "oscuro";
 
 interface EstadoCauce {
   datos: DatosApp | null;
+  /** Consulta pública con la API: agregados por zona y polígonos (sin inmuebles ni hogares). */
+  publico: DatosPublicos | null;
   error: string | null;
   /** Versiones de los datos, la más reciente primero. En mock viven en la sesión del navegador. */
   historial: VersionCarga[];
@@ -35,7 +51,9 @@ interface EstadoCauce {
   vigentes: Record<ConjuntoDatos, string>;
   agregarVersion: (v: VersionCarga) => void;
   /** Pasa a trabajar con otra versión: el mapa, la lista y el plan se recalculan con ella. */
-  usarVersion: (v: VersionCarga) => void;
+  usarVersion: (v: VersionCarga) => Promise<void>;
+  /** Con la API, una carga lista queda en uso apenas se sube: se toma como vigente y se recargan los datos. */
+  tomarSubida: (v: VersionCarga) => void;
   /** Solo mock: quita del historial una versión que no está vigente (en real las versiones son el rastro de auditoría). */
   descartarVersion: (v: VersionCarga) => void;
   parametros: ParametrosModelo;
@@ -43,7 +61,7 @@ interface EstadoCauce {
   /** Resultados con los parámetros actuales, en orden de prioridad. */
   resultados: ResultadoInmueble[];
   resultadoPorId: Map<string, ResultadoInmueble>;
-  inmueblePorId: Map<string, Inmueble>;
+  inmueblePorId: Map<string, InmuebleMapa>;
   filtros: Filtros;
   setFiltros: (f: Filtros) => void;
   /** Ids que pasan los filtros. */
@@ -52,11 +70,15 @@ interface EstadoCauce {
   zonasVisibles: Set<string> | null;
   seleccion: string | null;
   seleccionar: (id: string | null) => void;
+  /** Intervención del plan que está abierta: el mapa se acerca a sus inmuebles, atenúa el resto y marca su zona. */
+  intervencion: Intervencion | null;
+  setIntervencion: (i: Intervencion | null) => void;
   rol: Rol;
   setRol: (r: Rol) => void;
   tema: Tema;
   setTema: (t: Tema) => void;
-  indicadores: ReturnType<typeof calcularIndicadores> | null;
+  /** Totales por nivel (con los filtros): los calcula el servidor; null mientras llegan. */
+  indicadores: Indicadores | null;
   sesion: SesionLocal | null;
   /** Perfil de quien inició sesión (nombre, correo, foto); null en la consulta pública o mientras carga. */
   perfil: Usuario | null;
@@ -76,13 +98,19 @@ interface EstadoCauce {
 
 const Contexto = createContext<EstadoCauce | null>(null);
 
+/** Una intervención del plan en el mapa: su zona y sus inmuebles. */
+export interface Intervencion {
+  id_zona: string;
+  inmuebles: Set<string>;
+}
+
 export function useCauce(): EstadoCauce {
   const c = useContext(Contexto);
   if (!c) throw new Error("useCauce fuera de CauceProvider");
   return c;
 }
 
-export function pasaFiltros(inm: Inmueble, nivel: NivelRiesgo | undefined, f: Filtros): boolean {
+export function pasaFiltros(inm: InmuebleMapa, nivel: NivelRiesgo | undefined, f: Filtros): boolean {
   return (
     (!f.localidad || inm.localidad === f.localidad) &&
     (!f.barrio || inm.barrio === f.barrio) &&
@@ -100,6 +128,7 @@ export function CauceProvider({ children }: { children: ReactNode }) {
   const [parametros, setParametros] = useState<ParametrosModelo>(PARAMETROS_POR_DEFECTO);
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VACIOS);
   const [seleccion, setSeleccion] = useState<string | null>(null);
+  const [intervencion, setIntervencion] = useState<Intervencion | null>(null);
   const [rol, setRol] = useState<Rol>(() => ((JSON.parse(localStorage.getItem("cauce.sesion") ?? "null") as SesionLocal | null)?.rol === "publico" ? "publico" : "planeacion"));
   const [tema, setTemaEstado] = useState<Tema>(temaInicial);
   const [sesion, setSesion] = useState<SesionLocal | null>(() => JSON.parse(localStorage.getItem("cauce.sesion") ?? "null") as SesionLocal | null);
@@ -133,6 +162,20 @@ export function CauceProvider({ children }: { children: ReactNode }) {
     [cerrarSesion],
   );
 
+  // Consulta pública con la API: viene de las rutas públicas (#48), también para los funcionarios que abren esa vista:
+  // el navegador ya no puede armar el resumen porque no recibe cuántas personas viven en cada inmueble.
+  const [publico, setPublico] = useState<DatosPublicos | null>(null);
+  useEffect(() => {
+    if (MODO !== "real" || !sesion) return setPublico(null);
+    const soloPublico = sesion.rol === "publico";
+    if (soloPublico) setError(null);
+    cargarPublico().then(setPublico, (e: unknown) => {
+      // Para un funcionario es solo la vista de consulta: si falla, no tumba el resto de la app.
+      if (soloPublico) setError(e instanceof Error ? e.message : String(e));
+      else console.error("No se pudo cargar la consulta pública:", e);
+    });
+  }, [sesion]);
+
   const [historial, setHistorial] = useState<VersionCarga[]>([]);
   const [vigentes, setVigentes] = useState<Record<ConjuntoDatos, string>>({ inmuebles: "", hogares: "", zonas: "", eventos: "", costos: "" });
 
@@ -141,9 +184,19 @@ export function CauceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (llaveDatos === null || (MODO === "real" && sesion?.rol === "publico")) return;
     setError(null);
-    cargarDatos().then(
+    // Si la API no responde (se está reiniciando o no hay red), se reintenta sola: cuando vuelve, o carga los datos o
+    // responde 401 a un token que ya no conoce y la guardia de sesión lleva al ingreso. Sin esto la pantalla se quedaba
+    // esperando para siempre.
+    let vivo = true;
+    let intento = 0;
+    let espera: ReturnType<typeof setTimeout> | undefined;
+    const intentar = (): Promise<void> => cargarDatos().then(
       (d) => {
+        if (!vivo) return;
+        setError(null);
         setDatos(d);
+        // Con la API se parte de los pesos guardados (#38): así la lista, el plan y la API dan las mismas cifras.
+        if (d.parametros) setParametros(d.parametros);
         // La carga inicial es la primera versión de cada conjunto.
         const id = d.carga.id_carga;
         const mock = MODO === "mock";
@@ -180,8 +233,9 @@ export function CauceProvider({ children }: { children: ReactNode }) {
           return;
         }
         const hogares = hogaresVigentesMock();
+        const inmuebles = inmueblesVigentesMock();
         setHistorial([
-          version("inmuebles", d.inmuebles, d.inmuebles.length),
+          version("inmuebles", inmuebles, inmuebles.length),
           version("hogares", hogares, hogares.length),
           version("zonas", d.zonas, d.zonas.features.length),
           version("eventos", d.eventos, d.eventos.length),
@@ -189,29 +243,51 @@ export function CauceProvider({ children }: { children: ReactNode }) {
         ]);
         setVigentes({ inmuebles: id, hogares: id, zonas: id, eventos: id, costos: id });
       },
-      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+      (e: unknown) => {
+        if (!vivo) return;
+        const texto = e instanceof Error ? e.message : String(e);
+        // Sin respuesta de la API (red caída) o un 5xx del proxy o del servidor: se reintenta. Otro error se muestra.
+        const sinServidor = MODO === "real" && (e instanceof TypeError || /^5\d\d /.test(texto));
+        if (!sinServidor) return setError(texto);
+        setError("no hay conexión con el servidor. Se vuelve a intentar sola en unos segundos.");
+        espera = setTimeout(() => void intentar(), Math.min(10_000, 2_000 * ++intento));
+      },
     );
+    void intentar();
+    return () => {
+      vivo = false;
+      clearTimeout(espera);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [llaveDatos]);
 
   const mismaVersion = (a: VersionCarga, b: VersionCarga) => a.conjunto === b.conjunto && a.carga.id_carga === b.carga.id_carga;
   const agregarVersion = useCallback((v: VersionCarga) => setHistorial((h) => [v, ...h.filter((o) => !mismaVersion(o, v))]), []);
   const descartarVersion = useCallback((v: VersionCarga) => setHistorial((h) => h.filter((o) => !mismaVersion(o, v))), []);
-  const usarVersion = useCallback((v: VersionCarga) => {
+  // Con la API la versión vigente la decide el servidor: se marca y se vuelven a pedir los datos.
+  const tomarSubida = useCallback((v: VersionCarga) => {
     setSeleccion(null);
     setFiltros(FILTROS_VACIOS);
     setVigentes((x) => ({ ...x, [v.conjunto]: v.carga.id_carga }));
+    cargarDatos().then(setDatos, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  }, []);
+  const usarVersion = useCallback(async (v: VersionCarga) => {
     if (v.datos === null) {
-      // En real la versión vigente la decide el servidor: se vuelven a pedir los datos.
-      cargarDatos().then(setDatos, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+      // Primero la API; si no puede, la versión vigente no cambia (ni la etiqueta ni los datos).
+      await activarCarga(v.carga.id_carga);
+      tomarSubida(v);
       return;
     }
+    setSeleccion(null);
+    setFiltros(FILTROS_VACIOS);
+    setVigentes((x) => ({ ...x, [v.conjunto]: v.carga.id_carga }));
     // Mock: el navegador hace de servidor y vuelve a puntuar con los datos de la versión.
     setDatos((d) => {
       if (!d) return d;
       switch (v.conjunto) {
         case "inmuebles": {
-          const n = { ...d, carga: v.carga, inmuebles: v.datos! };
+          usarInmueblesMock(v.datos!);
+          const n = { ...d, carga: v.carga, inmuebles: v.datos!.map(sinPersonas) };
           return { ...n, resultadosBase: puntuarMock(n) };
         }
         case "hogares":
@@ -230,7 +306,7 @@ export function CauceProvider({ children }: { children: ReactNode }) {
           return { ...d, costos: v.datos! };
       }
     });
-  }, []);
+  }, [tomarSubida]);
 
   useEffect(() => {
     document.documentElement.dataset.tema = tema;
@@ -242,7 +318,7 @@ export function CauceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const inmueblePorId = useMemo(() => new Map((datos?.inmuebles ?? []).map((i) => [i.id_inmueble, i])), [datos]);
-  const resultados = useMemo(() => (datos ? reponderar(datos.resultadosBase, datos.inmuebles, parametros) : []), [datos, parametros]);
+  const resultados = useMemo(() => (datos ? reponderar(datos.resultadosBase, parametros) : []), [datos, parametros]);
   const resultadoPorId = useMemo(() => new Map(resultados.map((r) => [r.id_inmueble, r])), [resultados]);
   const visibles = useMemo(
     () => new Set(resultados.filter((r) => pasaFiltros(inmueblePorId.get(r.id_inmueble)!, r.nivel, filtros)).map((r) => r.id_inmueble)),
@@ -252,25 +328,50 @@ export function CauceProvider({ children }: { children: ReactNode }) {
     if (Object.values(filtros).every((v) => !v)) return null;
     return new Set([...visibles].map((id) => inmueblePorId.get(id)!.id_zona));
   }, [filtros, visibles, inmueblePorId]);
-  const indicadores = useMemo(() => (datos ? calcularIndicadores(datos, resultados.filter((r) => visibles.has(r.id_inmueble))) : null), [datos, resultados, visibles]);
+  // Indicadores, plan y tope del presupuesto necesitan las personas de cada inmueble, que el navegador no recibe: los
+  // calcula el servidor (POST /simulacion) con los pesos, cortes, presupuesto y filtros del momento. Mientras llega la
+  // respuesta se queda la anterior; una respuesta vieja que llegue tarde se descarta.
+  const [simulado, setSimulado] = useState<Simulacion | null>(null);
+  useEffect(() => {
+    if (!datos) return setSimulado(null);
+    const filtrosApi = Object.fromEntries(Object.entries(filtros).filter(([, v]) => v)) as PeticionSimulacion["filtros"];
+    const peticion: PeticionSimulacion = { modelo: parametros, presupuesto_cop: presupuesto, filtros: filtrosApi };
+    const control = new AbortController();
+    // Con la API se espera a que se deje de mover el control; en mock el cálculo es local e inmediato.
+    const espera = setTimeout(
+      () =>
+        simular(peticion, datos, control.signal).then(setSimulado, (e: unknown) => {
+          if (!control.signal.aborted) console.error("No se pudo simular:", e);
+        }),
+      MODO === "real" ? 200 : 0,
+    );
+    return () => {
+      clearTimeout(espera);
+      control.abort();
+    };
+  }, [datos, parametros, presupuesto, filtros]);
 
-  const ids = useMemo(() => ({ id_plan: "simulacion", id_carga: datos?.carga.id_carga ?? "", autor: sesion?.usuario || "planeacion", fecha: new Date().toISOString() }), [datos, sesion]);
-  const parametrosPlan = useMemo<ParametrosPlan>(() => ({ presupuesto_cop: presupuesto, modelo: parametros, efectos: EFECTOS_POR_DEFECTO }), [presupuesto, parametros]);
-  const simulacion = useMemo(() => (datos ? generarPlan(datos, parametrosPlan, ids, resultados) : null), [datos, parametrosPlan, ids, resultados]);
-  const costoTotal = useMemo(
-    () => (datos ? generarPlan(datos, { ...parametrosPlan, presupuesto_cop: Number.MAX_SAFE_INTEGER }, ids, resultados).plan.meta.costo_total_cop : 0),
-    // El tope no depende del presupuesto elegido.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [datos, parametros, resultados],
-  );
+  const indicadores = simulado?.indicadores ?? null;
+  const costoTotal = simulado?.costo_total_cop ?? 0;
+  // El después trae factores y nivel; las contribuciones (que no cambian con el plan) se toman del resultado actual.
+  const simulacion = useMemo<ResultadoPlan | null>(() => {
+    if (!simulado) return null;
+    const despues = simulado.despues.flatMap((d) => {
+      const r = resultadoPorId.get(d.id_inmueble);
+      return r ? [{ ...r, ...d }] : [];
+    });
+    return { plan: simulado.plan, despues };
+  }, [simulado, resultadoPorId]);
   const despuesPorId = useMemo(() => new Map((simulacion?.despues ?? []).map((r) => [r.id_inmueble, r])), [simulacion]);
 
   const valor: EstadoCauce = {
     datos,
+    publico,
     error,
     historial,
     vigentes,
     agregarVersion,
+    tomarSubida,
     usarVersion,
     descartarVersion,
     parametros,
@@ -284,6 +385,8 @@ export function CauceProvider({ children }: { children: ReactNode }) {
     zonasVisibles,
     seleccion,
     seleccionar: setSeleccion,
+    intervencion,
+    setIntervencion,
     rol,
     setRol,
     tema,

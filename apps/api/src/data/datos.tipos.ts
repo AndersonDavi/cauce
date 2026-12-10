@@ -1,10 +1,12 @@
 // Tipos del módulo de datos.
 
-import type { Hogar, Inmueble, ResultadoInmueble } from "@cauce/contrato";
+import type { InmuebleMapa, ResultadoInmueble } from "@cauce/contrato";
 
-/** Ficha de un inmueble para el funcionario. Los hogares son datos personales (Ley 1581): no salen en rutas públicas. */
+/**
+ * Ficha de un inmueble para el funcionario. No lleva hogares ni conteos de personas: esos datos (Ley 1581) se quedan en
+ * la API, que los usa para calcular, y solo salen como totales agregados.
+ */
 export interface FichaInmueble {
-  inmueble: Inmueble;
+  inmueble: InmuebleMapa;
   resultado: ResultadoInmueble;
-  hogares: Hogar[];
 }

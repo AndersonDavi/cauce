@@ -12,7 +12,9 @@ export type TipoHallazgo =
   /** Un número o una categoría que no se pudo leer (texto donde va un número, valor que no existe): se imputa. */
   | "valor_corregido"
   /** Dato personal que venía completo (p. ej. un teléfono): se enmascara antes de guardarlo (Ley 1581). */
-  | "dato_sensible";
+  | "dato_sensible"
+  /** Columna que pesa en el riesgo y no vino en el archivo (personas, año, material…): ids = nombres de columna. */
+  | "columna_ausente";
 
 export interface Hallazgo {
   tipo: TipoHallazgo;
@@ -45,6 +47,11 @@ export interface Carga {
   conjunto?: ConjuntoDatos;
   /** Registros válidos de la versión (inmuebles, hogares, elementos de zona, eventos o costos). */
   registros?: number;
+  /**
+   * true si es la versión en uso de su conjunto. Lo dicen `GET /cargas`, `GET /cargas/:id` y `POST /cargas/:id/usar`.
+   * La vigente es la última versión lista que se subió, o la que se eligió después con `POST /cargas/:id/usar`.
+   */
+  vigente?: boolean;
 }
 
 /** Diferencias entre dos versiones, para el historial. */

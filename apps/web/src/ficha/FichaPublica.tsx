@@ -41,7 +41,7 @@ export function FichaPublica({ codigo }: { codigo: string }) {
   }, [estado]);
 
   return (
-    <main className="ficha-pagina">
+    <main className="ficha-pagina" data-tema="claro">
       <div className="ficha-pagina__interior">
         {estado.tipo === "cargando" && <FichaEsqueleto />}
 

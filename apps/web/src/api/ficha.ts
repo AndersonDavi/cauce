@@ -2,13 +2,13 @@
 // En mock el navegador hace de servidor: arma la ficha con los datos ya cargados (inmueble, resultado del motor y medida
 // del plan) y el código sale del id del inmueble, así un enlace abierto más tarde en el mismo navegador resuelve.
 
-import { PREFIJO_API, type EventoHistorico, type FichaFamilia, type Inmueble, type PlanZona, type ResultadoInmueble } from "@cauce/contrato";
+import { PREFIJO_API, type EventoHistorico, type FichaFamilia, type InmuebleMapa, type PlanZona, type ResultadoInmueble } from "@cauce/contrato";
 import { MODO } from "./cliente";
 import { codigoDeInmueble, construirFicha, eventosPorZona, medidaDelPlan, normalizarCodigo } from "../ficha/contenido";
 
 /** Lo que el navegador necesita para hacer de servidor en modo mock. En real no se usa. */
 export interface ContextoFichaMock {
-  inmuebles: Inmueble[];
+  inmuebles: InmuebleMapa[];
   resultadoPorId: Map<string, ResultadoInmueble>;
   eventos: Pick<EventoHistorico, "id_zona">[];
   planZonas: Pick<PlanZona, "inmuebles" | "medida" | "dentro_presupuesto">[];

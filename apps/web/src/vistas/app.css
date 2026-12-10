@@ -46,6 +46,34 @@
   font-size: var(--texto-xs);
   color: var(--apagado);
 }
+/* Consulta pública: botón directo al ingreso, a la derecha como el menú de usuario. */
+/* Consulta pública: sin riel, el tema y el ingreso a la derecha de la barra. */
+.app--publico {
+  grid-template-columns: 1fr;
+}
+.barra__publico {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  margin-left: auto;
+}
+/* Siempre redondo: el mismo ancho que alto (en el celular los botones miden al menos 44 px de alto). */
+.barra__tema.ui-boton {
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+}
+@media (max-width: 900px) {
+  .barra__tema.ui-boton {
+    width: 44px;
+    height: 44px;
+  }
+}
+.barra__tema svg {
+  width: 16px;
+  height: 16px;
+}
 .barra__carga {
   padding: 4px 10px;
   border-radius: var(--radio-pill);
@@ -61,9 +89,14 @@
 /* Cuerpo: panel + mapa */
 .cuerpo {
   display: grid;
-  grid-template-columns: minmax(360px, 440px) 1fr;
+  /* El ancho del panel lo elige el funcionario con el tirador (--ancho-panel); nunca más del 60 % de la ventana. */
+  grid-template-columns: clamp(320px, var(--ancho-panel, 440px), 60vw) 1fr;
   min-height: 0;
   transition: grid-template-columns var(--medio) var(--curva);
+}
+/* Mientras se arrastra el tirador, el ancho sigue al mouse sin animación. */
+.ui-arrastrando-ancho .cuerpo {
+  transition: none;
 }
 .cuerpo--plegado {
   grid-template-columns: 0 1fr;
@@ -73,6 +106,9 @@
   overflow: hidden;
 }
 .panel {
+  position: relative;
+  /* Lo de adentro se acomoda al ancho del panel, no al de la ventana: el panel se puede angostar o ensanchar. */
+  container: panel / inline-size;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -87,6 +123,10 @@
 }
 .panel__pestanas > .ui-segmentado {
   flex: 1;
+  min-width: 0;
+}
+.panel__tirador {
+  right: -5px;
 }
 .panel__titulo {
   flex: 1;
@@ -129,11 +169,23 @@
 .mapa:has(.detalle) .maplibregl-ctrl-top-right {
   transform: translateX(calc(-360px - var(--esp-3) - var(--chat, 0px)));
 }
-/* Con la ficha de un inmueble abierta, las leyendas sobran y se encimarían con ella. */
-.mapa:has(.detalle) .mapa__leyendas {
-  display: none;
+/* Con la ficha de un inmueble abierta (a la derecha), el pie no llega hasta ella: las leyendas que no quepan pasan a otra
+   fila en vez de esconderse. */
+.mapa:has(.detalle) .mapa__pie {
+  max-width: calc(100% - 2 * var(--margen-mapa) - 360px - var(--esp-3) - var(--chat, 0px));
 }
-@container mapa (max-width: 760px) {
+/* Mapa mediano (por ejemplo, escritorio con el panel abierto): la ficha sigue a la derecha y los controles de arriba se
+   acomodan en el espacio que queda a su izquierda, sin meterse debajo de ella. */
+@container mapa (min-width: 561px) {
+  .mapa:has(.detalle) .mapa__controles {
+    right: calc(var(--margen-mapa) + 360px + var(--esp-3) + 48px + var(--chat, 0px));
+  }
+}
+@container mapa (max-width: 560px) {
+  /* Mapa angosto (celular): la ficha va a lo ancho y taparía las leyendas; ahí sí se esconden. */
+  .mapa:has(.detalle) .mapa__leyendas {
+    display: none;
+  }
   .detalle {
     top: 64px;
     left: var(--esp-3);
@@ -185,13 +237,24 @@
 .mapa__controles .ui-segmentado__opcion[aria-pressed="true"] {
   color: var(--sobre-tinta);
 }
-.mapa__leyendas {
+.mapa__pie {
   position: absolute;
   left: var(--margen-mapa);
   bottom: var(--margen-mapa);
+  /* Deja libre la esquina derecha (asistente) y no pasa del alto del mapa. */
+  max-width: calc(100% - 2 * var(--margen-mapa) - 72px);
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--esp-2);
-  align-items: flex-end;
+  pointer-events: none;
+}
+/* Todas las leyendas de una fila miden lo mismo (la más alta manda); si no caben, pasan a otra fila. */
+.mapa__leyendas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+  align-items: stretch;
   pointer-events: none;
 }
 
@@ -217,11 +280,18 @@
   display: flex;
   flex-direction: column;
   gap: var(--esp-2);
+  container: indicadores / inline-size;
 }
 .indicadores__niveles {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: var(--esp-2);
+}
+/* Panel angosto (celular o panel lateral estrecho): 2 × 2, para que «1.494 pers.» no se parta en dos líneas. */
+@container indicadores (max-width: 440px) {
+  .indicadores__niveles {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 .indicadores__nivel {
   display: flex;
@@ -252,10 +322,15 @@
   gap: var(--esp-2);
   padding: var(--esp-3);
 }
+.indicadores__nota {
+  margin: var(--esp-2) 0 0;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
 .indicadores__fila {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--esp-2);
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--esp-3) var(--esp-4);
 }
 
 /* Lista priorizada */
@@ -290,6 +365,32 @@
 }
 .lista__fila:hover {
   background: var(--relleno);
+}
+/* Panel angosto: cada fila en dos líneas (nombre y amenaza arriba, a todo el ancho; puntaje y nivel abajo), en vez de
+   cortar el nombre con puntos suspensivos. */
+@container panel (max-width: 400px) {
+  .lista__fila {
+    grid-template-columns: 3ch auto minmax(0, 1fr);
+    grid-template-areas:
+      "posicion cuerpo cuerpo"
+      ". puntaje nivel";
+    row-gap: var(--esp-1);
+  }
+  .lista__posicion {
+    grid-area: posicion;
+    align-self: start;
+    padding-top: 2px;
+  }
+  .lista__cuerpo {
+    grid-area: cuerpo;
+  }
+  .lista__puntaje {
+    grid-area: puntaje;
+  }
+  .lista__fila > .ui-chip {
+    grid-area: nivel;
+    justify-self: start;
+  }
 }
 .lista__fila[aria-current="true"] {
   background: var(--elevada);
@@ -334,6 +435,19 @@
   flex-direction: column;
   gap: var(--esp-2);
   margin-top: var(--esp-1);
+}
+.lista__orden {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--esp-3);
+}
+.lista__fin {
+  margin: var(--esp-3) 0 0;
+  padding: var(--esp-3) 0;
+  text-align: center;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+  border-top: 1px solid var(--borde);
 }
 .vacio {
   color: var(--apagado);
@@ -521,10 +635,23 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  width: 100%;
   padding: var(--esp-3);
   border-radius: var(--radio-s);
   background: var(--elevada);
   border: 1px solid var(--borde);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--rapido);
+}
+.publico__zona:hover {
+  border-color: var(--apagado);
+}
+.publico__zona[aria-pressed="true"] {
+  border-color: var(--tinta);
+  box-shadow: 0 0 0 1px var(--tinta);
 }
 .publico__cabecera {
   display: flex;
@@ -552,6 +679,10 @@
   .app > .ui-riel {
     order: 2;
   }
+  /* Sin riel tampoco hay barra de abajo en el celular. */
+  .app--publico {
+    grid-template-rows: 1fr;
+  }
   /* El panel sube desde abajo: la fila se anima y el mapa (con sus controles abajo) se encoge con ella. */
   .cuerpo {
     grid-template-columns: 1fr;
@@ -569,6 +700,15 @@
     left: var(--margen-mapa);
     right: 48px;
   }
+  /* El botón que abre la lista va justo después del selector de vista, en la misma fila (suelto a la derecha quedaba
+     pegado al asistente). */
+  .mapa__abrir-panel {
+    order: 99;
+  }
+  /* Sin cuenta no está el botón del asistente abajo a la derecha: los controles llegan hasta el borde. */
+  .app--publico .mapa__controles {
+    right: var(--margen-mapa);
+  }
   .mapa__leyendas {
     top: var(--margen-mapa);
     bottom: auto;
@@ -584,6 +724,10 @@
     order: 2;
     border-right: 0;
     border-top: 1px solid var(--separador);
+  }
+  /* En el celular el panel va abajo, a todo el ancho: no hay ancho que ajustar. */
+  .panel__tirador {
+    display: none;
   }
   .barra {
     padding: var(--esp-2) var(--esp-3);
@@ -609,10 +753,6 @@
   }
   .mapa:has(.detalle) .maplibregl-ctrl-top-right {
     transform: none;
-  }
-  /* Con el panel abierto el mapa queda bajo: las leyendas lo taparían. */
-  .cuerpo:not(.cuerpo--plegado) .mapa__leyendas {
-    display: none;
   }
 }
 
@@ -657,20 +797,76 @@
   color: var(--apagado);
   opacity: 1;
 }
+.plan__cabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+}
 .plan__cifra {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
   margin: 0;
   font-size: var(--texto-m);
-  line-height: 1.3;
+  line-height: 1.25;
 }
 .plan__cifra strong {
-  font-size: 44px;
-  letter-spacing: -0.03em;
+  font-size: 56px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
+/* El porcentaje, como sello: lo primero que se lee después de la cifra. */
 .plan__porcentaje {
-  font-weight: 700;
+  flex: none;
+  padding: 6px 12px;
+  border-radius: var(--radio-pill);
+  background: var(--senal-ok);
+  color: #fff;
+  font-size: var(--texto-l);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
-.plan__personas,
+/* Cuánto del total de críticos baja: rojo lo que queda, verde lo que baja. */
+.plan__avance {
+  height: 10px;
+  border-radius: var(--radio-pill);
+  background: linear-gradient(90deg, var(--senal-ok) var(--avance), var(--riesgo-critico) var(--avance));
+  transition: background var(--medio) var(--curva);
+}
+.plan__personas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--esp-2);
+  margin: var(--esp-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.plan__persona {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--esp-2) var(--esp-3);
+  border-radius: var(--radio-m);
+  background: rgba(127, 127, 127, 0.14);
+  font-size: var(--texto-xs);
+  line-height: 1.25;
+}
+.plan__persona strong {
+  font-size: var(--texto-xl);
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.plan__persona--total {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--esp-2);
+  font-size: var(--texto-s);
+}
 .plan__costo {
   margin: 0;
   font-size: var(--texto-s);
@@ -789,9 +985,59 @@
   color: var(--apagado);
 }
 
+/* Mitigar o reubicar: las dos opciones lado a lado; la elegida, con borde. */
+.plan__comparar {
+  display: grid;
+  gap: 8px;
+}
+.plan__comparar-titulo {
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--apagado);
+}
+.plan__comparar-opciones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+.plan__opcion {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-m);
+  font-size: var(--texto-s);
+}
+.plan__opcion--elegida {
+  border-color: var(--texto);
+}
+.plan__opcion-nombre {
+  font-size: var(--texto-xs);
+}
+/* La elegida lleva su marca en la esquina, montada sobre el borde, en vez de un chip junto al nombre. */
+.plan__opcion-marca {
+  position: absolute;
+  top: 0;
+  right: 10px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  background: var(--tinta);
+  color: var(--sobre-tinta);
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* Abajo al centro: arriba están los controles del mapa y se montaban encima. */
 .mapa__aviso {
   position: absolute;
-  top: var(--esp-4);
+  bottom: var(--margen-mapa, 10px);
   left: 50%;
   transform: translateX(-50%);
   height: 32px;
@@ -1161,11 +1407,9 @@
   min-width: 0;
 }
 @container pagina (max-width: 820px) {
+  /* Angosto: los conjuntos bajan de fila en vez de desplazarse de lado. */
   .carga__conjuntos {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(130px, 1fr);
-    overflow-x: auto;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
   }
   .carga__lado {
     position: static;
@@ -1233,5 +1477,290 @@
   }
   .perfil__acciones .ui-boton {
     flex: 1;
+  }
+}
+
+/* Ruta de hoy (agenda de visitas): en el pie izquierdo del mapa, debajo de las leyendas. */
+.mapa__ruta {
+  pointer-events: auto;
+  display: grid;
+  gap: 4px;
+  width: min(420px, 100%);
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-m);
+  background: var(--elevada);
+  box-shadow: var(--sombra-suave);
+}
+.mapa__ruta-titulo {
+  font-size: var(--texto-s);
+  font-weight: 700;
+}
+/* Título de la ruta: un botón que abre el calendario de días con visitas. */
+.mapa__ruta-cabeza {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mapa__ruta-cambiar {
+  flex: none;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--apagado);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mapa__ruta-cabeza .mapa__ruta-titulo {
+  flex: 1;
+  min-width: 0;
+}
+.mapa__ruta-flecha {
+  min-width: 28px;
+  padding: 0 6px;
+  font-size: 18px;
+  line-height: 1;
+}
+.mapa__ruta-nota {
+  font-size: var(--texto-xs);
+  font-weight: 400;
+  color: var(--apagado);
+}
+.mapa__ruta-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+  margin-top: 4px;
+}
+
+/* Celular: los controles del mapa van abajo, así que la ruta de hoy sube y se compacta en una fila (título y dos
+   botones). La explicación y «Ver agenda» (Visitas está en la barra de abajo) se quitan; el zoom queda libre. */
+@media (max-width: 900px) {
+  .mapa__pie {
+    top: var(--margen-mapa);
+    bottom: auto;
+    right: calc(var(--margen-mapa) + 44px);
+    max-width: none;
+  }
+  .mapa__ruta {
+    width: 100%;
+    gap: 2px;
+    padding: 8px 10px;
+  }
+  .mapa__ruta-explica,
+  .mapa__ruta-ver,
+  .mapa__solo-nombre,
+  /* «Ver todo» ya está en la tarjeta de la ruta: en los controles quitaría otra fila al mapa. */
+  .mapa__solo-pill {
+    display: none;
+  }
+  .mapa__ruta-acciones {
+    flex-wrap: nowrap;
+    margin-top: 2px;
+  }
+}
+
+/* Celular: «Filtros y lista» y «Capas» quedan como botones de ícono para que los controles del mapa quepan en una
+   fila (si no, el de la lista se bajaba solo a otra fila, junto al asistente). El texto sigue para los lectores. */
+@media (max-width: 900px) {
+  .mapa__controles .mapa__texto-control {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .mapa__controles .ui-boton--s:has(.mapa__texto-control) {
+    width: 48px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+/* Celular: la ruta del día es un botón redondo en la columna derecha, bajo el zoom y la info; abre la tarjeta en un globo. */
+/* Columna derecha del celular, bajo el zoom y la info: la ruta del día y las capas, cada una con su botón redondo. */
+.mapa__columna {
+  position: absolute;
+  top: calc(var(--margen-mapa) + 132px);
+  /* Centrada con la columna del zoom de MapLibre (29 px de ancho al margen del mapa). */
+  right: calc(var(--margen-mapa) - 4px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+.mapa__ruta-flotante {
+  position: relative;
+}
+.mapa__columna .ui-opciones {
+  position: relative;
+}
+.mapa__columna .ui-opciones > .ui-boton {
+  width: 37px;
+  height: 37px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+  box-shadow: var(--sombra-suave);
+}
+/* El menú se abre a la izquierda del botón y no pasa del borde de la pantalla ni del alto disponible. */
+.mapa__columna .ui-opciones__menu {
+  top: 0;
+  left: auto;
+  right: 46px;
+  min-width: 0;
+  width: min(280px, calc(100vw - 72px));
+  max-height: calc(100dvh - 300px);
+  overflow-y: auto;
+  transform-origin: top right;
+}
+.mapa__columna .mapa__texto-control {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.mapa__ruta-boton {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  border: 1px solid var(--borde);
+  border-radius: 50%;
+  background: var(--elevada);
+  color: var(--texto);
+  box-shadow: var(--sombra-suave);
+  cursor: pointer;
+}
+.mapa__ruta-boton--abierto {
+  background: var(--tinta);
+  color: var(--sobre-tinta);
+}
+.mapa__ruta-cuenta {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--senal-alerta);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+.mapa__ruta-globo {
+  position: absolute;
+  top: 0;
+  right: 46px;
+  width: min(320px, calc(100vw - 72px));
+}
+.mapa__ruta-globo .mapa__ruta {
+  width: 100%;
+  /* En el globo hay sitio: más aire entre el título, la nota y los botones. */
+  gap: var(--esp-2);
+  padding: 14px 16px 16px;
+}
+.mapa__ruta-globo .mapa__ruta-titulo {
+  font-size: var(--texto-m);
+}
+.mapa__ruta-globo .mapa__ruta-nota {
+  line-height: 1.45;
+}
+.mapa__ruta-globo .mapa__ruta-acciones {
+  gap: var(--esp-2);
+  margin-top: var(--esp-2);
+}
+
+/* Celular, en Territorio: Tino se alinea con la fila de controles del mapa (no flota sobre la lista). Con la lista
+   abierta queda encima de ella, en el pie del mapa; plegada, sobre la barra de abajo. Sigue al panel al abrirlo. */
+@media (max-width: 900px) {
+  .app:has(.cuerpo) > .ui-asistente__boton {
+    /* Centro de la fila de controles: 72 px de barra + 10 de margen + 24 (mitad de 48), menos la mitad del botón (27). */
+    bottom: calc(79px + env(safe-area-inset-bottom));
+    transition: bottom var(--medio) var(--curva);
+  }
+  .app:has(.cuerpo:not(.cuerpo--plegado)) > .ui-asistente__boton {
+    bottom: calc(45vh + 79px + env(safe-area-inset-bottom));
+  }
+  /* Los controles dejan libre el sitio de Tino a la derecha. */
+  .mapa__controles {
+    right: 76px;
+  }
+}
+
+/* Escritorio: la fecha de los datos va centrada en el espacio libre entre el título y el usuario. */
+@media (min-width: 901px) {
+  .barra__carga {
+    margin-inline: auto;
+  }
+  /* El usuario también empuja con margen automático: con la fecha presente, ella sola reparte el espacio. */
+  .barra__carga ~ * {
+    margin-left: 0;
+  }
+}
+
+/* Consulta pública: «Qué hacer si vives aquí», bajo la zona elegida. */
+.publico__hacer {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  padding: var(--esp-3);
+  border-radius: var(--radio-s);
+  background: var(--relleno);
+  font-size: var(--texto-s);
+}
+.publico__hacer h3 {
+  margin: 0;
+  font-size: var(--texto-m);
+}
+.publico__hacer h4 {
+  margin: 4px 0 0;
+  font-size: var(--texto-s);
+}
+.publico__hacer ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+}
+.publico__urgente {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--tinta);
+  border-radius: var(--radio-s);
+  background: var(--elevada);
+}
+.publico__urgente--alerta {
+  border-left-color: var(--senal-alerta);
+}
+.publico__llamar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Celular: en las pantallas sin mapa (Avisos, Cargar datos, Visitas, Gestores, Perfil), Tino flota sobre el final del
+   contenido. Un relleno al final del contenedor que hace scroll deja subir lo último por encima de él. */
+@media (max-width: 900px) {
+  .avisos,
+  .carga,
+  .visitas,
+  .perfil,
+  .gestores {
+    padding-bottom: 96px;
   }
 }

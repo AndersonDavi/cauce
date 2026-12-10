@@ -1,11 +1,16 @@
-// Ingreso. Con los datos de ejemplo (modo mock) acepta campos vacíos y guarda la sesión en el navegador; con la API
-// (modo real) valida usuario y clave con POST /auth/login y guarda el token.
+// Ingreso. Un solo sistema en los dos modos: usuario y contraseña obligatorios, el rol sale de la cuenta y, solo en
+// local, los enlaces de cuentas de prueba llenan los dos campos. Con la API (modo real) valida POST /auth/login y guarda
+// el token; con los datos de ejemplo (modo mock) el navegador hace de servidor con las mismas cuentas de prueba.
 
 import { useState, type FormEvent } from "react";
-import { Aviso, Boton, CampoTexto, Flujo, Marca, Selector } from "../ui";
+import { Aviso, Boton, CampoTexto, Flujo, Marca } from "../ui";
 import { useCauce, type SesionLocal } from "../estado/cauce";
 import { verificarClaveMock } from "../api/perfil";
 import { ingresar, MODO } from "../api/cliente";
+import { RecuperarClave } from "./RecuperarClave";
+import { Invitacion } from "./Invitacion";
+import { SegundoFactor } from "./SegundoFactor";
+import type { DesafioSegundoFactor } from "@cauce/contrato";
 import "./login.css";
 
 /**
@@ -25,19 +30,27 @@ const PRUEBA = (() => {
   return local && usuarios.length && clave ? { usuarios, clave } : null;
 })();
 
-const ROLES: { valor: SesionLocal["rol"]; etiqueta: string }[] = [
-  { valor: "planeacion", etiqueta: "Planeación" },
-  { valor: "campo", etiqueta: "Funcionario de campo" },
-  { valor: "admin_datos", etiqueta: "Administrador de datos" },
-];
+/**
+ * Cuentas de los datos de ejemplo: las mismas de la API en memoria (planeacion, campo, datos y superadmin). El rol sale
+ * de la cuenta, como con la API; no se elige.
+ */
+const CUENTAS_MOCK: Record<string, SesionLocal["rol"]> = { planeacion: "planeacion", campo: "campo", datos: "admin_datos", superadmin: "superadmin" };
 
-export function Login() {
+/** Cuentas que se ofrecen con un clic: las de .env con la API; en mock, las de ejemplo (y su clave, si está en .env). */
+const ATAJO = MODO === "real" ? PRUEBA : import.meta.env.DEV ? { usuarios: Object.keys(CUENTAS_MOCK), clave: PRUEBA?.clave ?? "" } : null;
+
+/** Con `invitacion` (token del enlace del correo), la tarjeta es la de elegir la clave de una cuenta nueva. */
+export function Login({ invitacion }: { invitacion?: string } = {}) {
   const { iniciarSesion } = useCauce();
   const [usuario, setUsuario] = useState("");
   const [clave, setClave] = useState("");
-  const [rol, setRol] = useState<SesionLocal["rol"]>("planeacion");
+  // Clave olvidada (solo con la API): la tarjeta de ingreso se cambia por la de recuperar.
+  const [recuperar, setRecuperar] = useState(false);
+  // Verificación en dos pasos (superadministrador): tras la clave, la tarjeta pide el código de la app.
+  const [desafio, setDesafio] = useState<DesafioSegundoFactor | null>(null);
 
   const [error, setError] = useState<string | undefined>();
+  const [errorUsuario, setErrorUsuario] = useState<string | undefined>();
   // La sesión venció (la guardia de cauce.tsx la cerró): se avisa una vez.
   const [vencida] = useState(() => {
     const v = sessionStorage.getItem("cauce.sesion-vencida") === "1";
@@ -47,23 +60,40 @@ export function Login() {
 
   const entrar = async (e: FormEvent) => {
     e.preventDefault();
+    // Los dos campos son obligatorios en los dos modos; el foco va al primero que falte.
+    const faltaUsuario = !usuario.trim();
+    const faltaClave = !clave;
+    setErrorUsuario(faltaUsuario ? "Escribe tu usuario o correo." : undefined);
+    setError(faltaClave ? "Escribe tu contraseña." : undefined);
+    if (faltaUsuario || faltaClave) {
+      document.getElementById(faltaUsuario ? "login-usuario" : "login-clave")?.focus();
+      return;
+    }
     // Con la API (VITE_API=real) el ingreso es de verdad: usuario y clave contra POST /auth/login.
     if (MODO === "real") {
       try {
-        iniciarSesion(await ingresar(usuario, clave));
+        const r = await ingresar(usuario, clave);
+        if ("desafio" in r) {
+          setDesafio(r.desafio);
+          setClave("");
+        } else iniciarSesion(r);
       } catch (err) {
         setError(err instanceof Error ? err.message : "No se pudo ingresar.");
         document.getElementById("login-clave")?.focus();
       }
       return;
     }
-    // Con los datos de ejemplo se entra sin contraseña, salvo que la cuenta ya tenga una (se fija en Mi perfil).
-    if (!(await verificarClaveMock(usuario, clave))) {
-      setError("Contraseña incorrecta.");
+    // Con los datos de ejemplo: una de las cuentas de prueba, con la clave de prueba de .env (si está puesta) o la que
+    // se fijó en Mi perfil. El rol sale de la cuenta.
+    const cuenta = usuario.trim().toLowerCase().replace(/@.*/, "");
+    const rol = CUENTAS_MOCK[cuenta];
+    const claveOk = ATAJO?.clave ? clave === ATAJO.clave : true;
+    if (!rol || !claveOk || !(await verificarClaveMock(cuenta, clave))) {
+      setError(`Usuario o contraseña incorrectos. Con los datos de ejemplo las cuentas son ${Object.keys(CUENTAS_MOCK).join(", ")}.`);
       document.getElementById("login-clave")?.focus();
       return;
     }
-    iniciarSesion({ usuario: usuario.trim(), rol });
+    iniciarSesion({ usuario: cuenta, rol });
   };
 
   return (
@@ -72,18 +102,35 @@ export function Login() {
       <div className="login__velo" aria-hidden />
 
       <section className="login__marca">
-        <Marca tamano={72} animada />
-        <h1 className="login__nombre">Cauce</h1>
+        <div className="login__cabecera">
+          <Marca tamano={72} animada />
+          <h1 className="login__nombre">Cauce</h1>
+        </div>
         <p className="login__lema">El territorio ya sabe dónde está el riesgo. Cauce le dice por dónde empezar.</p>
       </section>
 
+      {invitacion ? (
+        <Invitacion
+          key={invitacion} // otro enlace, otra tarjeta: sin el error ni la clave del anterior
+          token={invitacion}
+          onIrAlIngreso={() => (location.hash = "/")}
+          onEntrar={(s) => {
+            location.hash = "/";
+            iniciarSesion(s);
+          }}
+        />
+      ) : desafio ? (
+        <SegundoFactor key={desafio.desafio} desafio={desafio} correo={usuario} onEntrar={iniciarSesion} onVolver={() => setDesafio(null)} />
+      ) : recuperar ? (
+        <RecuperarClave correoInicial={usuario} onVolver={() => setRecuperar(false)} onEntrar={iniciarSesion} />
+      ) : (
       <form className="login__tarjeta" onSubmit={(e) => void entrar(e)} noValidate>
         <div>
           <h2 className="login__titulo">Ingresar</h2>
-          {MODO === "real" && PRUEBA ? (
+          {ATAJO && (
             <p className="login__nota">
               Solo en local · cuentas de prueba:{" "}
-              {PRUEBA.usuarios.map((x, i) => (
+              {ATAJO.usuarios.map((x, i) => (
                 <span key={x}>
                   {i > 0 && " · "}
                   <button
@@ -91,8 +138,11 @@ export function Login() {
                     className="login__prueba"
                     onClick={() => {
                       setUsuario(x);
-                      setClave(PRUEBA.clave);
+                      setClave(ATAJO.clave);
                       setError(undefined);
+                      setErrorUsuario(undefined);
+                      // Sin clave de prueba en .env, la contraseña la escribe quien prueba.
+                      if (!ATAJO.clave) document.getElementById("login-clave")?.focus();
                     }}
                   >
                     {x}
@@ -100,16 +150,27 @@ export function Login() {
                 </span>
               ))}
             </p>
-          ) : MODO !== "real" ? (
-            <p className="login__nota">Acceso de prueba: puedes entrar con los campos vacíos.</p>
-          ) : null}
+          )}
         </div>
         {vencida && <Aviso>Tu sesión venció. Vuelve a entrar.</Aviso>}
-        <CampoTexto etiqueta="Usuario" valor={usuario} onCambio={setUsuario} autoComplete="username" placeholder="nombre.apellido" />
+        <CampoTexto
+          id="login-usuario"
+          etiqueta="Usuario o correo"
+          obligatorio
+          valor={usuario}
+          onCambio={(v) => {
+            setUsuario(v);
+            setErrorUsuario(undefined);
+          }}
+          autoComplete="username"
+          placeholder="nombre.apellido"
+          error={errorUsuario}
+        />
         <CampoTexto
           id="login-clave"
           etiqueta="Contraseña"
           tipo="password"
+          obligatorio
           valor={clave}
           onCambio={(v) => {
             setClave(v);
@@ -118,23 +179,22 @@ export function Login() {
           autoComplete="current-password"
           error={error}
         />
-        {/* Con la API el rol lo dice el servidor según la cuenta; con los datos de ejemplo se elige. */}
-        {MODO !== "real" && <Selector etiqueta="Rol" valor={rol} onCambio={(v) => setRol(v as SesionLocal["rol"])} opciones={ROLES} todas={null} />}
         <Boton variante="primario" type="submit" bloque>
           Entrar
         </Boton>
         <Boton variante="fantasma" bloque onClick={() => iniciarSesion({ usuario: "", rol: "publico" })}>
           Ver la consulta pública sin cuenta
         </Boton>
+        {MODO === "real" && (
+          <button type="button" className="login__olvido" onClick={() => setRecuperar(true)}>
+            ¿Olvidaste tu clave?
+          </button>
+        )}
       </form>
+      )}
 
       <footer className="login__pies">
         <p className="login__pie">Datos sintéticos del reto Territorio Previene · Hackatón Territorios Inteligentes 2026</p>
-        <p className="login__pista" aria-hidden>
-        <span style={{ color: "#5b8def" }}>agua</span> que corre · <span style={{ color: "#b8823a" }}>tierra</span> que se desliza · <span style={{ color: "#f2994a" }}>fuego</span> que sube
-        <br />
-          mueve el mouse para remover la corriente · haz clic para dejar caer una gota
-        </p>
       </footer>
     </div>
   );

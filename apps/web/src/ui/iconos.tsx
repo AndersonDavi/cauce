@@ -84,6 +84,43 @@ export const IconoAvisos = () => (
   </Icono>
 );
 
+/** Editar: un lápiz. */
+export const IconoEditar = () => (
+  <Icono>
+    <path d="M14.5 5.5l4 4" />
+    <path d="M4 20l1-4.5L15.8 4.7a1.4 1.4 0 0 1 2 0l1.5 1.5a1.4 1.4 0 0 1 0 2L8.5 19 4 20z" />
+  </Icono>
+);
+
+/** Gestores: dos personas. */
+export const IconoGestores = () => (
+  <Icono>
+    <circle cx="9" cy="8" r="3" />
+    <path d="M3.5 19a5.5 5.5 0 0 1 11 0" />
+    <circle cx="17" cy="9" r="2.5" />
+    <path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5" />
+  </Icono>
+);
+
+/** Ruta: dos paradas unidas por un camino punteado. */
+export const IconoRuta = () => (
+  <Icono>
+    <circle cx="6" cy="18" r="2.2" />
+    <path d="M18 9.5c0 2.6-3 5.5-3 5.5s-3-2.9-3-5.5a3 3 0 0 1 6 0Z" />
+    <circle cx="15" cy="9.5" r="0.8" />
+    <path d="M8.2 18H14a2.5 2.5 0 0 0 0-5h-1" strokeDasharray="2 2.2" />
+  </Icono>
+);
+
+/** Visitas de campo: tablero con una marca de revisado. */
+export const IconoVisitas = () => (
+  <Icono>
+    <rect x="5" y="4" width="14" height="17" rx="2" />
+    <path d="M9 4V3h6v1" />
+    <path d="m9 13 2 2 4-4" />
+  </Icono>
+);
+
 export const IconoSistema = () => (
   <Icono>
     <rect x="4" y="4" width="7" height="7" rx="2" />
@@ -127,6 +164,48 @@ export const IconoMas = () => (
   </Icono>
 );
 
+/**
+ * Íconos de población (indicadores de personas en riesgo). Trazos de Lucide (ISC, © Lucide Contributors): users, baby
+ * y accessibility; y de Tabler Icons (MIT, © Paweł Kuna): old.
+ */
+export const IconoPersonas = () => (
+  <Icono width="18" height="18">
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+  </Icono>
+);
+
+export const IconoMenores = () => (
+  <Icono width="18" height="18">
+    <path d="M9 12h.01" />
+    <path d="M15 12h.01" />
+    <path d="M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5" />
+    <path d="M19 6.3a9 9 0 0 1 1.8 3.9 2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1" />
+  </Icono>
+);
+
+export const IconoMayores = () => (
+  <Icono width="18" height="18">
+    <path d="M11 21l-1-4-2-3V8" />
+    <path d="M5 14l-1-3 4-3 3 2 3 .5" />
+    <circle cx="8" cy="4" r="1" />
+    <path d="M7 17l-2 4" />
+    <path d="M16 21v-8.5a1.5 1.5 0 0 1 3 0v.5" />
+  </Icono>
+);
+
+export const IconoDiscapacidad = () => (
+  <Icono width="18" height="18">
+    <circle cx="16" cy="4" r="1" />
+    <path d="m18 19 1-7-6 1" />
+    <path d="m5 8 3-3 5.5 3-2.36 3.5" />
+    <path d="M4.24 14.5a5 5 0 0 0 6.88 6" />
+    <path d="M13.76 17.5a5 5 0 0 0-6.88-6" />
+  </Icono>
+);
+
 export const IconoSalir = () => (
   <Icono>
     <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4" />
@@ -142,3 +221,71 @@ export function Marca({ tamano = 28, animada = false }: { tamano?: number; anima
     </svg>
   );
 }
+
+// ---------- Visitas de campo (motivos, estados y agendar). Aceptan tamaño para ir dentro de chips y botones. ----------
+
+type PropsIcono = { tamano?: number };
+const t = (tamano = 22) => ({ width: tamano, height: tamano });
+
+/** Construcción nueva: una casa con un «+». */
+export const IconoObraNueva = ({ tamano }: PropsIcono) => (
+  <Icono {...t(tamano)}>
+    <path d="M3.5 11 11 4.5l7.5 6.5" />
+    <path d="M5.5 9.5V20H12M9 20v-5h4" />
+    <path d="M18 14v6M15 17h6" />
+  </Icono>
+);
+/** Dato que falta: un círculo con signo de pregunta. */
+export const IconoSinDato = ({ tamano }: PropsIcono) => (
+  <Icono {...t(tamano)}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.4" />
+    <path d="M12 17h.01" />
+  </Icono>
+);
+/** Nunca visitado: un ojo tachado. */
+export const IconoSinVisita = ({ tamano }: PropsIcono) => (
+  <Icono {...t(tamano)}>
+    <path d="M10.7 5.1A9.6 9.6 0 0 1 12 5c6.5 0 9.5 7 9.5 7a14 14 0 0 1-1.8 2.8" />
+    <path d="M14.1 14.2a3 3 0 0 1-4.3-4.3" />
+    <path d="M17.4 17.4A9.6 9.6 0 0 1 12 19c-6.5 0-9.5-7-9.5-7a14 14 0 0 1 4.1-5.4" />
+    <path d="m3 3 18 18" />
+  </Icono>
+);
+/** Agendar: un calendario con un «+». */
+export const IconoAgendar = ({ tamano }: PropsIcono) => (
+  <Icono {...t(tamano)}>
+    <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+    <path d="M8 3v4M16 3v4M3.5 10h17" />
+    <path d="M12 12.8v5M9.5 15.3h5" />
+  </Icono>
+);
+/** Ya en la agenda: un calendario con una marca. */
+export const IconoAgendado = ({ tamano }: PropsIcono) => (
+  <Icono {...t(tamano)}>
+    <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+    <path d="M8 3v4M16 3v4M3.5 10h17" />
+    <path d="m9.2 15.2 2 2 3.8-3.8" />
+  </Icono>
+);
+/** Pendiente: un reloj. */
+export const IconoReloj = ({ tamano }: PropsIcono) => (
+  <Icono {...t(tamano)}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5V12l3 2" />
+  </Icono>
+);
+/** Atrasada: un triángulo de alerta. */
+export const IconoAlerta = ({ tamano }: PropsIcono) => (
+  <Icono {...t(tamano)}>
+    <path d="M10.3 4.2 2.8 17.5A2 2 0 0 0 4.5 20.5h15a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z" />
+    <path d="M12 9.5v4M12 17h.01" />
+  </Icono>
+);
+/** Hecha: una marca dentro de un círculo. */
+export const IconoHecha = ({ tamano }: PropsIcono) => (
+  <Icono {...t(tamano)}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="m8.5 12.2 2.4 2.4 4.6-4.8" />
+  </Icono>
+);

@@ -7,8 +7,8 @@
 // Los inmuebles que alcanza cada amenaza cambian de color mientras dura.
 
 import type { ExpressionSpecification, Map as MapaML } from "maplibre-gl";
-import type { FeatureCollection, Inmueble, Posicion, Punto, ZonasGeoJSON } from "@cauce/contrato";
-import { BASE_RIO, ardor, capaEscena3d, estadoAgua, estadoDeslizamiento, estadoFuego, filtroEscena, inicioFoco, orillaAgua, reloj, semiancho, type Escena3d, type Ladera, type Rio } from "./escena3d";
+import type { FeatureCollection, InmuebleMapa, Posicion, Punto, ZonasGeoJSON } from "@cauce/contrato";
+import { BASE_RIO, ardor, capaEscena3d, enPantalla, estadoAgua, estadoDeslizamiento, estadoFuego, filtroEscena, inicioFoco, orillaAgua, reloj, semiancho, type Escena3d, type Ladera, type Rio } from "./escena3d";
 
 const M_LAT = 110_540;
 const mEste = (lat: number) => 111_320 * Math.cos((lat * Math.PI) / 180);
@@ -88,7 +88,7 @@ const DESPRENDIMIENTOS_POR_ZONA = 3;
 /** Un inmueble a menos de estos metros de un foco encendido cuenta como alcanzado por el incendio. */
 const RADIO_FUEGO = 70;
 
-export function datosAmenazas3d(zonas: ZonasGeoJSON, inmuebles: Inmueble[]): DatosAmenazas3d {
+export function datosAmenazas3d(zonas: ZonasGeoJSON, inmuebles: InmuebleMapa[]): DatosAmenazas3d {
   const brasas: DatosAmenazas3d["brasas"] = { type: "FeatureCollection", features: [] };
   const escena: Escena3d = { focos: [], laderas: [], rios: [], lluvias: [] };
   const expuestos: Expuesto[] = [];
@@ -331,6 +331,8 @@ function marcarAfectados(m: MapaML, d: DatosAmenazas3d, t: number) {
   const lodo = estadoDeslizamiento(t);
   const fuego = estadoFuego(t);
   for (const e of d.expuestos) {
+    // Fuera de pantalla la marca se queda como estaba: nadie la ve y escribirla cuesta.
+    if (enPantalla.zonas && !enPantalla.zonas.has(e.id_zona)) continue;
     let alcanzado = false;
     if (filtroEscena.zonas && !filtroEscena.zonas.has(e.id_zona)) {
       // zona filtrada: sin marca
@@ -379,12 +381,18 @@ export function cuadroAmenazas3d(m: MapaML, d: DatosAmenazas3d, t: number) {
     calcularRutas(m, d);
   }
 
-  // Suelo de los focos: el resplandor late mientras arden y la mancha quemada crece desde que prenden.
-  marcarAfectados(m, d, t);
+  // Solo se trabaja en las zonas que tocan la pantalla.
+  const v = m.getBounds();
+  const [o, s, e, n] = [v.getWest(), v.getSouth(), v.getEast(), v.getNorth()];
+  enPantalla.zonas = new Set(d.cajas.filter(({ caja }) => caja[0] < e && caja[2] > o && caja[1] < n && caja[3] > s).map((c) => c.id_zona));
+
+  // Los inmuebles alcanzados cambian despacio: basta con mirarlos cuadro de por medio.
+  if (cuadros % 2 === 0) marcarAfectados(m, d, t);
   // El agua, el lodo y las partículas viven en la capa propia: hay que pedir el cuadro.
   m.triggerRepaint();
-  // Cambiar la pintura de una capa obliga a MapLibre a rehacerla: basta con unas 8 veces por segundo.
-  if (cuadros++ % 3) return;
+  // Cambiar la pintura de una capa obliga a MapLibre a rehacerla (y a repintar el terreno que la lleva encima): unas
+  // 8 veces por segundo, y solo si hay algún incendio a la vista.
+  if (cuadros++ % 3 || !d.escena.focos.some((f) => enPantalla.zonas!.has(f.id_zona))) return;
   const { c, apaga } = estadoFuego(t);
   const desde = (dura: number): ExpressionSpecification => ["max", 0, ["min", 1, ["/", ["-", c, ["+", inicioFoco(0), ["*", ["get", "orden"], inicioFoco(1) - inicioFoco(0)]]], dura]]];
   const late = 0.34 + 0.12 * Math.sin(t * 2.2) + 0.06 * Math.sin(t * 5.3);

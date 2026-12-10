@@ -58,7 +58,25 @@ export interface Inmueble {
   marcas: MarcaCalidad[];
 }
 
-export type GrupoSisben = "A" | "B" | "C" | "D" | "Sin encuesta";
+/**
+ * Datos de las personas de un inmueble (cuántas son y cuántas son menores de 5, adultos mayores o con discapacidad).
+ * Sirven para calcular en el servidor, pero nunca salen de la API ligados a un inmueble: ni a funcionarios, ni en la
+ * pestaña Red del navegador. Afuera solo van totales agregados (docs/contrato.md, «Datos de personas»).
+ */
+export const CAMPOS_PERSONAS = ["num_hogares", "num_personas", "menores_5", "adultos_mayores", "personas_discapacidad"] as const;
+export type CampoPersonas = (typeof CAMPOS_PERSONAS)[number];
+
+/** El inmueble tal como lo recibe el navegador: sin ningún dato de las personas que viven en él. */
+export type InmuebleMapa = Omit<Inmueble, CampoPersonas>;
+
+/** Quita del inmueble los datos de sus personas antes de mandarlo fuera de la API. */
+export function sinPersonas(inmueble: Inmueble | InmuebleMapa): InmuebleMapa {
+  const copia: Record<string, unknown> = { ...inmueble };
+  for (const campo of CAMPOS_PERSONAS) delete copia[campo];
+  return copia as InmuebleMapa;
+}
+
+export type GrupoSisben ="A" | "B" | "C" | "D" | "Sin encuesta";
 export type Tenencia = "Propia" | "Arriendo" | "Posesión sin título" | "Familiar/cedida";
 export type CanalContacto = "WhatsApp" | "Llamada" | "SMS" | "Visita presencial";
 
@@ -96,8 +114,8 @@ export type ElementoZona =
 
 export type ZonasGeoJSON = FeatureCollection<Poligono | Linea, ElementoZona>;
 
-/** Inmuebles como puntos para el mapa del funcionario. */
-export type InmueblesGeoJSON = FeatureCollection<Punto, Inmueble>;
+/** Inmuebles como puntos para el mapa del funcionario, sin datos de sus personas. */
+export type InmueblesGeoJSON = FeatureCollection<Punto, InmuebleMapa>;
 
 export interface EventoHistorico {
   id_evento: string;

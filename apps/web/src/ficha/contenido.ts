@@ -2,7 +2,7 @@
 // esto; en real la arma el servidor con las mismas reglas. La ficha es pública: solo lleva la vivienda y su riesgo,
 // nunca datos del hogar (nombres, teléfonos, composición, SISBÉN), por Ley 1581.
 
-import type { EventoHistorico, FichaFamilia, Inmueble, Medida, NivelRiesgo, PlanZona, ResultadoInmueble, TipoAmenaza } from "@cauce/contrato";
+import type { EventoHistorico, FichaFamilia, InmuebleMapa, Medida, NivelRiesgo, PlanZona, ResultadoInmueble, TipoAmenaza } from "@cauce/contrato";
 
 // ---------- Código público ----------
 
@@ -43,72 +43,60 @@ export const FRASE_NIVEL: Record<NivelRiesgo, { titulo: string; detalle: string 
 
 type QueHacer = FichaFamilia["que_hacer"];
 
-/** Recomendaciones generales por tipo de amenaza, en lenguaje claro. No dependen de los datos del hogar. */
+/**
+ * Recomendaciones generales por tipo de amenaza, en lenguaje claro: tres por momento, las más importantes, y cada una
+ * empieza por lo que hay que hacer (la hoja pone en negrita ese verbo). No dependen de los datos del hogar.
+ */
 export const QUE_HACER: Record<TipoAmenaza, QueHacer> = {
   inundacion: {
     antes: [
-      "Arma una mochila de emergencia con documentos, medicinas, linterna, radio y agua.",
+      "Arma una mochila de emergencia con documentos, medicinas, linterna y agua.",
       "Acuerda con tu familia a dónde ir y cómo reencontrarse.",
       "Aprende la ruta hacia las zonas altas de tu barrio.",
-      "Guarda los documentos importantes en bolsas selladas y en un lugar alto.",
-      "No botes basura al caño ni a los desagües: tapan el paso del agua.",
     ],
     durante: [
-      "Si llueve fuerte o el agua empieza a subir, sal hacia un lugar alto sin esperar.",
-      "No cruces corrientes de agua a pie ni en moto o carro, aunque parezcan bajas.",
-      "Desconecta la luz y no toques cables ni aparatos eléctricos mojados.",
-      "Ayuda primero a niños, adultos mayores y personas con movilidad reducida.",
-      "Si estás en peligro, llama a la línea de emergencias 123.",
+      "Sal hacia un lugar alto sin esperar si llueve fuerte o el agua empieza a subir.",
+      "No cruces corrientes de agua a pie, en moto ni en carro, aunque parezcan bajas.",
+      "Desconecta la luz y no toques cables ni aparatos mojados.",
     ],
     despues: [
       "Regresa solo cuando las autoridades digan que es seguro.",
-      "Hierve o usa agua embotellada hasta saber que la del acueducto es potable.",
+      "Hierve el agua o usa agua embotellada hasta saber que la del acueducto es potable.",
       "Revisa paredes, techo y conexiones eléctricas antes de entrar.",
-      "Limpia y desinfecta lo que se mojó para evitar enfermedades.",
-      "Toma fotos de los daños y repórtalos a la Alcaldía.",
     ],
   },
   deslizamiento: {
     antes: [
-      "Mira si hay grietas nuevas en el piso, las paredes o el terreno, o postes y árboles inclinados.",
-      "No botes escombros ni aguas por la ladera; deja que la lluvia corra por canales.",
-      "No cortes ni cargues más peso sobre la ladera.",
-      "Arma una mochila de emergencia y acuerda con tu familia una ruta de salida.",
-      "Conoce un camino de salida que no pase por debajo de la ladera.",
+      "Revisa si hay grietas nuevas en el piso, las paredes o el terreno, o postes y árboles inclinados.",
+      "No botes escombros ni aguas por la ladera: deja que la lluvia corra por los canales.",
+      "Acuerda con tu familia una salida que no pase por debajo de la ladera.",
     ],
     durante: [
-      "Si oyes ruidos del terreno, ves caer tierra o piedras o se abren grietas, sal de inmediato.",
-      "Aléjate hacia un lado de la ladera, a terreno firme; no corras cuesta abajo en su línea.",
-      "No te quedes por recoger cosas.",
+      "Sal de inmediato si oyes ruidos del terreno, ves caer tierra o piedras o se abren grietas.",
+      "Aléjate hacia un lado de la ladera, a terreno firme; no corras cuesta abajo.",
       "Avisa a tus vecinos y llama al 123.",
     ],
     despues: [
       "Mantente lejos de la zona: pueden venir más movimientos.",
       "Regresa solo si las autoridades lo autorizan.",
-      "Revisa que no haya fugas de gas o agua ni cables caídos.",
-      "Si hay personas atrapadas, no entres: llama a Defensa Civil 144 o a Bomberos 119.",
+      "Llama a Defensa Civil 144 o a Bomberos 119 si hay personas atrapadas; no entres.",
     ],
   },
   incendio_forestal: {
     antes: [
       "Mantén el frente y los lados de tu casa libres de maleza seca, hojas y basura.",
-      "No quemes basura ni hagas fogatas cerca de la vegetación; no tires colillas.",
-      "Guarda el gas y la gasolina lejos de la vegetación seca.",
-      "Arma una mochila de emergencia con documentos y tapabocas.",
-      "Acuerda con tu familia una ruta de salida.",
+      "No quemes basura ni hagas fogatas cerca de la vegetación.",
+      "Acuerda con tu familia una ruta de salida y ten lista una mochila con documentos y tapabocas.",
     ],
     durante: [
-      "Si hay humo o fuego cerca, llama de inmediato a Bomberos 119.",
+      "Llama de inmediato a Bomberos 119 si hay humo o fuego cerca.",
       "Sal con tu familia en dirección contraria al fuego y al viento.",
       "Cúbrete la nariz y la boca con un paño húmedo.",
-      "Cierra el gas, las puertas y las ventanas al salir.",
-      "No intentes apagar un incendio grande por tu cuenta.",
     ],
     despues: [
       "Regresa solo cuando Bomberos lo permita.",
-      "Cuidado con brasas escondidas: no las remuevas, avisa a Bomberos.",
-      "Ventila antes de entrar y revisa la estructura y las conexiones de gas y luz.",
-      "Si tuviste dificultad para respirar o quemaduras, busca atención médica.",
+      "Avisa a Bomberos si ves brasas escondidas; no las remuevas.",
+      "Busca atención médica si tuviste dificultad para respirar o quemaduras.",
     ],
   },
 };
@@ -154,7 +142,7 @@ export function medidaDelPlan(zonas: Pick<PlanZona, "inmuebles" | "medida" | "de
 // ---------- Por qué ----------
 
 type EntradaPorque = Pick<
-  Inmueble,
+  InmuebleMapa,
   | "tipo_amenaza"
   | "nivel_amenaza"
   | "distancia_cauce_m"
@@ -227,19 +215,25 @@ export function frasesPorque(inm: EntradaPorque, contribuciones: Aporte[], event
 
 // ---------- Texto de presentación (plantilla) ----------
 
-/** Párrafo breve y amable. La IA local lo redactará más adelante; mientras tanto, esta plantilla con las mismas cifras. */
-export function textoPlantilla(inm: Pick<Inmueble, "direccion_aprox" | "barrio" | "tipo_amenaza">, nivel: NivelRiesgo): string {
-  return (
-    `Esta ficha reúne lo que conviene saber sobre la vivienda en ${inm.direccion_aprox}, barrio ${inm.barrio}. ` +
-    `Está en una zona con amenaza de ${AMENAZA_DE[inm.tipo_amenaza]} y su nivel de riesgo es ${FRASE_NIVEL[nivel].titulo.replace("Riesgo ", "")}. ` +
-    "Léanla en familia, acuerden a dónde ir y guarden los teléfonos de emergencia."
-  );
+/**
+ * Una línea amable. La dirección, la amenaza y el nivel ya están arriba en la hoja: no se repiten. La IA local la
+ * redactará más adelante; los parámetros quedan para eso.
+ */
+export function textoPlantilla(_inm: Pick<InmuebleMapa, "direccion_aprox" | "barrio" | "tipo_amenaza">, _nivel: NivelRiesgo): string {
+  return "Léanla en familia, acuerden a dónde ir y guarden los teléfonos de emergencia.";
 }
+
+/** Qué hacer ya, según la amenaza: va arriba de la hoja, junto a los teléfonos. */
+export const SI_PASA: Record<TipoAmenaza, { titulo: string; accion: string }> = {
+  inundacion: { titulo: "Si el agua sube", accion: "Sal hacia un lugar alto sin esperar." },
+  deslizamiento: { titulo: "Si la tierra se mueve", accion: "Sal de inmediato hacia terreno firme, a un lado de la ladera." },
+  incendio_forestal: { titulo: "Si hay humo o fuego cerca", accion: "Sal en dirección contraria al fuego y al viento." },
+};
 
 // ---------- Ficha completa ----------
 
 export interface EntradaFicha {
-  inmueble: Inmueble;
+  inmueble: InmuebleMapa;
   resultado: ResultadoInmueble;
   /** Emergencias registradas en la zona del inmueble. */
   eventosZona: number;

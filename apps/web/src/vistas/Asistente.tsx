@@ -2,7 +2,7 @@
 // cargas) y abre las acciones dentro de la app. Solo para funcionarios.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BotonAsistente, numero, PanelAsistente, type InfoIA, type MensajeChat } from "../ui";
+import { BotonAsistente, duracion, numero, PanelAsistente, type InfoIA, type MensajeChat } from "../ui";
 import { accionesDeTexto, estadoIA, preguntar, sugerenciasSiguientes, ultimaMedida } from "../api/asistente";
 import type { EstadoIA } from "@cauce/contrato";
 import { MODO } from "../api/cliente";
@@ -73,6 +73,7 @@ export function Asistente() {
     setChats((ch) => ({ ...ch, lista: ch.lista.filter((x) => x.id !== id), actual: ch.actual === id ? nuevoId() : ch.actual }));
   const conversaciones = chats.lista.map((x) => ({ id: x.id, titulo: tituloDe(x), fecha: fechaDe(x.actualizada) }));
   const [pensando, setPensando] = useState(false);
+  const [pensandoDesde, setPensandoDesde] = useState<number | null>(null);
   // Panel "IA local · QVAC": se consulta al abrirlo (GET /ia/estado; mientras la API no la tenga, solo lo medido aquí).
   const [infoIA, setInfoIA] = useState<InfoIA>({ cargando: true, filas: [], nota: "" });
   const verIA = useCallback(() => {
@@ -95,8 +96,8 @@ export function Asistente() {
   // Las sugerencias se renuevan con cada respuesta: no repiten lo ya preguntado y siguen el hilo de la última.
   const sugerencias = useMemo(() => {
     const ultima = [...mensajes].reverse().find((m) => m.de === "asistente");
-    return sugerenciasSiguientes(mensajes.filter((m) => m.de === "usuario").map((m) => m.texto), ultima?.herramientas?.[0]?.nombre);
-  }, [mensajes]);
+    return sugerenciasSiguientes(mensajes.filter((m) => m.de === "usuario").map((m) => m.texto), ultima?.herramientas?.[0]?.nombre, c.sesion?.rol);
+  }, [mensajes, c.sesion?.rol]);
 
   const enviar = useCallback(
     async (texto: string) => {
@@ -106,6 +107,8 @@ export function Asistente() {
       const setMensajes = (f: (ms: MensajeChat[]) => MensajeChat[]) => setMensajesDe(conversacion, f);
       setMensajes((ms) => [...ms, { id: nuevoId(), de: "usuario", texto }]);
       setPensando(true);
+      const inicio = performance.now();
+      setPensandoDesde(inicio);
       try {
         // La pantalla va con la pregunta (el servidor la pone en el prompt): la vista y, si hay una ficha abierta, su
         // inmueble, para que "¿por qué está en crítico?" sepa de cuál se habla. Solo el código: nada del hogar.
@@ -113,14 +116,16 @@ export function Asistente() {
         const r = await preguntar(texto, historial, vista, {
           simulacion: c.simulacion,
           presupuesto: c.presupuesto,
+          costoTotal: c.costoTotal,
           parametros: c.parametros,
           resultados: c.resultados,
           inmueblePorId: c.inmueblePorId,
           zonas: c.datos.zonas,
           historial: c.historial,
           vigentes: c.vigentes,
+          usuario: c.sesion ? { nombre: c.perfil?.nombre ?? c.sesion.usuario, rol: c.sesion.rol } : undefined,
         });
-        setMensajes((ms) => [...ms, { id: nuevoId(), de: "asistente", texto: r.texto, fuente: r.fuente, herramientas: r.herramientas, acciones: accionesDeTexto(r.texto, r.acciones) }]);
+        setMensajes((ms) => [...ms, { id: nuevoId(), de: "asistente", texto: r.texto, fuente: r.fuente, herramientas: r.herramientas, acciones: accionesDeTexto(r.texto, r.acciones), ms: performance.now() - inicio }]);
       } catch (e) {
         setMensajes((ms) => [
           ...ms,
@@ -149,6 +154,7 @@ export function Asistente() {
         <PanelAsistente
           mensajes={mensajes}
           pensando={pensando}
+          pensandoDesde={pensandoDesde}
           sugerencias={sugerencias}
           fuente={MODO === "real" ? "qvac" : "plantilla"}
           onEnviar={(t) => void enviar(t)}
@@ -169,16 +175,24 @@ export function Asistente() {
   );
 }
 
-const segundos = (ms: number) => `${(ms / 1000).toLocaleString("es-CO", { maximumFractionDigits: 1 })} s`;
+const segundos = (ms: number) => duracion(ms, 1);
+
+/** Dónde corre QVAC, dicho para quien mira la demo. */
+const DONDE: Record<NonNullable<EstadoIA["ubicacion"]>, string> = {
+  local: "Local: en este mismo equipo",
+  red: "Local: en un equipo de la red",
+  remoto: "Por API: servidor remoto",
+};
 
 /** Filas del panel "IA local · QVAC" con lo que diga la API y lo que midió el navegador. */
 function armarInfoIA(e: EstadoIA | null): InfoIA {
   const nota = "Las cifras salen del motor de Cauce; la IA solo redacta. Ningún dato de un hogar viaja al modelo.";
-  if (MODO !== "real") return { cargando: false, nota, filas: [{ etiqueta: "Modelo", valor: "Sin modelo: datos de ejemplo con respuestas de plantilla" }] };
+  if (MODO !== "real") return { cargando: false, titulo: "IA · QVAC", nota, filas: [{ etiqueta: "Modelo", valor: "Sin modelo: datos de ejemplo con respuestas de plantilla" }] };
   // Solo lo que se sabe: sin GET /ia/estado (issue #41) no hay modelo ni velocidad, y esas filas no se muestran.
   const filas: InfoIA["filas"] = [];
   if (e) filas.push({ etiqueta: "Modelo", valor: e.modelo });
   filas.push({ etiqueta: "Servidor", valor: e?.servidor ?? "QVAC (servidor de inferencia, sin nubes de pago)" });
+  if (e?.ubicacion) filas.push({ etiqueta: "Dónde corre", valor: DONDE[e.ubicacion] });
   if (e) filas.push({ etiqueta: "Estado", valor: e.disponible ? "Respondiendo" : "No responde: se usan plantillas" });
   if (e?.ultima) {
     const u = e.ultima;
@@ -190,5 +204,6 @@ function armarInfoIA(e: EstadoIA | null): InfoIA {
     etiqueta: "Medido en este navegador",
     valor: m ? `${segundos(m.ms)} la última respuesta completa${m.fuente === "plantilla" ? " (plantilla)" : ""}` : "Todavía no hay preguntas en esta sesión",
   });
-  return { cargando: false, nota, filas };
+  const titulo = e?.ubicacion === "remoto" ? "IA por API · QVAC" : e?.ubicacion ? "IA local · QVAC" : "IA · QVAC";
+  return { cargando: false, titulo, nota, filas };
 }

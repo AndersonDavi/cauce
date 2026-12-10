@@ -31,6 +31,9 @@ export function leerFiltros(query: unknown): Filtros {
   throw new ErrorApi(400, `El filtro «${campo}» ${VALORES[campo] ?? "debe ser un solo texto"}`);
 }
 
+/** Si algún filtro deja fuera inmuebles (`id_carga` solo elige la versión, no filtra). */
+export const hayFiltros = ({ id_carga: _version, ...filtros }: Filtros): boolean => Object.values(filtros).some(Boolean);
+
 /** Para comparar localidades y barrios sin importar mayúsculas ni tildes. */
 const sinFormato = (texto: string) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
 

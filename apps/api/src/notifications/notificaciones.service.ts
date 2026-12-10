@@ -1,6 +1,6 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
 import type { AlertaLluvia, CanalNotificacion, ElementoZona, Notificacion, Usuario } from "@cauce/contrato";
-import { AlertasService } from "../alerts/alertas.service.js";
+import { AlertasService, instanteLectura } from "../alerts/alertas.service.js";
 import { asuntoCorreo, CANALES_HOGAR, type ContextoAviso, destinatariosHogares, isoDeLectura, mensajePara } from "../alerts/referencia.js";
 import { AuditoriaService } from "../audit/auditoria.service.js";
 import { SISTEMA } from "../audit/auditoria.tipos.js";
@@ -9,15 +9,27 @@ import { CONFIG, type Config } from "../config.js";
 import { ALMACEN, type Almacen, type RegistroNotificacion } from "../database/almacen.js";
 import { LluviaService } from "../rain/lluvia.service.js";
 import { Envios } from "./envios.js";
-import { CANALES_ALERTA, DESTINO_ZONA, EsquemaAprobacion, EsquemaNuevaNotificacion } from "./notificaciones.tipos.js";
+import { CANALES_ALERTA, DESTINO_ZONA, EsquemaAclaracion, EsquemaAprobacion, EsquemaNuevaNotificacion, EsquemaSimulacro } from "./notificaciones.tipos.js";
+
+/** Solo las alertas de lluvia de la última hora salen solas: las viejas (como las de septiembre del sample) esperan a una persona. */
+const RECIENTE_MS = 60 * 60_000;
+/** Cada cuánto se revisa si algún borrador ya debe salir solo. */
+const REVISION_MS = 15_000;
+/** Quién figura como aprobador cuando un aviso sale solo. */
+export const SIN_REVISION = "Cauce (nadie lo revisó a tiempo)";
 
 /**
- * Bandeja de avisos, semiautomática: el sistema detecta las alertas y deja borradores, y nada sale hasta que alguien de
- * planeación lo aprueba. Todo queda registrado: quién aprobó o descartó y cuándo, también en la auditoría.
+ * Bandeja de avisos. El sistema detecta las alertas de lluvia y deja borradores; una persona de planeación los aprueba,
+ * corrige o descarta. Si una alerta es reciente y nadie la revisa a tiempo (10 minutos por defecto), el aviso a toda la
+ * zona sale solo: en una emergencia, esperar a alguien es peor que un falso positivo, y un falso positivo se corrige con
+ * una aclaración. Los avisos a hogares y los escritos a mano siempre esperan a una persona. Todo queda en la auditoría.
  */
 @Injectable()
-export class NotificacionesService {
+export class NotificacionesService implements OnModuleInit, OnModuleDestroy {
+  private readonly log = new Logger("Notificaciones");
   private readonly envios: Envios;
+  private readonly sinRevisionMs: number | null;
+  private reloj: ReturnType<typeof setInterval> | null = null;
   /** Crear, aprobar y descartar se hacen de a uno: los ids no se repiten y un aviso no se aprueba dos veces. */
   private cola: Promise<unknown> = Promise.resolve();
 
@@ -29,12 +41,86 @@ export class NotificacionesService {
     @Inject(CONFIG) config: Config,
   ) {
     this.envios = new Envios(config);
+    this.sinRevisionMs = config.envioSinRevisionMs;
   }
 
-  /** La bandeja: borradores y avisos ya resueltos, sin los descartados. Antes se crean los borradores de las alertas nuevas. */
+  onModuleInit(): void {
+    if (this.sinRevisionMs === null) return;
+    // Sin que nadie abra la bandeja: cada 15 s se crean los borradores de alertas nuevas y sale lo que ya venció.
+    this.reloj = setInterval(() => {
+      this.enTurno(async () => {
+        await this.sembrarAlertas();
+        await this.escalar();
+      }).catch((e: unknown) => this.log.warn(`Revisión de avisos: ${e instanceof Error ? e.message : String(e)}`));
+    }, REVISION_MS);
+    this.reloj.unref();
+  }
+
+  onModuleDestroy(): void {
+    if (this.reloj) clearInterval(this.reloj);
+  }
+
+  /** La bandeja: borradores y avisos ya resueltos, sin los descartados. Antes se crean los borradores nuevos y sale lo vencido. */
   async listar(): Promise<Notificacion[]> {
-    await this.enTurno(() => this.sembrarAlertas());
+    await this.enTurno(async () => {
+      await this.sembrarAlertas();
+      await this.escalar();
+    });
     return (await this.almacen.notificaciones()).filter((r) => r.descarte === null).map((r) => r.notificacion);
+  }
+
+  /** Simulacro: alerta de lluvia en la zona, ahora, con sus borradores (que salen solos si nadie los revisa). */
+  simular(cuerpo: unknown, usuario: Usuario): Promise<AlertaLluvia> {
+    return this.enTurno(async () => {
+      const leido = EsquemaSimulacro.safeParse(cuerpo ?? {});
+      if (!leido.success) throw new ErrorApi(400, "El simulacro necesita id_zona");
+      const alerta = await this.alertas.simular(leido.data.id_zona);
+      await this.auditoria.registrar(usuario.nombre, "notificacion", `simulacro de lluvia en ${alerta.id_zona}: ${alerta.lluvia_mm_h} mm/h (umbral ${alerta.umbral_mm_h})`);
+      await this.sembrarAlertas();
+      return alerta;
+    });
+  }
+
+  /**
+   * Un aviso ya enviado a la zona resultó falso: se manda por el mismo canal y a la misma zona un mensaje que levanta la
+   * alerta, aprobado por quien lo pide. El aviso original queda marcado con su aclaración.
+   */
+  aclarar(id_notificacion: string, cuerpo: unknown, usuario: Usuario): Promise<Notificacion> {
+    return this.enTurno(async () => {
+      const leido = EsquemaAclaracion.safeParse(cuerpo ?? {});
+      if (!leido.success) throw new ErrorApi(400, "El mensaje de la aclaración debe tener de 1 a 1.000 caracteres");
+      const registro = (await this.almacen.notificaciones()).find((r) => r.notificacion.id_notificacion === id_notificacion);
+      if (!registro || registro.descarte) throw new ErrorApi(404, `No existe el aviso ${id_notificacion}`);
+      const original = registro.notificacion;
+      if (original.tipo !== "alerta_zona" || !original.id_zona) throw new ErrorApi(409, "Solo se aclaran los avisos a toda una zona");
+      if (original.estado === "borrador" || original.estado === "aprobada") throw new ErrorApi(409, `El aviso ${id_notificacion} todavía no salió: descártalo en vez de aclararlo`);
+      if (original.aclarado_por) throw new ErrorApi(409, `El aviso ${id_notificacion} ya tiene su aclaración (${original.aclarado_por})`);
+      const zona = await this.zonaDe(original.id_zona);
+      const ahora = new Date().toISOString();
+      const id = await this.ids();
+      const aclaracion: Notificacion = {
+        id_notificacion: id(1),
+        tipo: "alerta_zona",
+        canal: original.canal,
+        id_zona: original.id_zona,
+        id_hogar: null,
+        destino_enmascarado: DESTINO_ZONA,
+        mensaje: leido.data.mensaje ?? `Aclaración: se levanta la alerta en ${zona.nombre_zona}. El aviso anterior no se confirmó y no hace falta salir de casa por él. Si ve peligro, llame al 123.`,
+        estado: "aprobada",
+        fecha: ahora,
+        origen: "aclaracion",
+        id_alerta: original.id_alerta ?? null,
+        aprobada_por: usuario.nombre,
+        fecha_aprobacion: ahora,
+        fuente_texto: "plantilla",
+        aclara: original.id_notificacion,
+      };
+      const enviada: Notificacion = { ...aclaracion, estado: await this.envios.enviar(aclaracion, { asunto: `Se levanta la alerta en ${zona.nombre_zona}` }) };
+      await this.almacen.guardarNotificaciones([{ notificacion: enviada, descarte: null }]);
+      await this.almacen.actualizarNotificacion({ notificacion: { ...original, aclarado_por: enviada.id_notificacion }, descarte: null });
+      await this.auditoria.registrar(usuario.nombre, "notificacion", `${id_notificacion} aclarado con ${enviada.id_notificacion}: ${this.descripcion(enviada)}, ${enviada.estado}`);
+      return enviada;
+    });
   }
 
   /**
@@ -78,6 +164,7 @@ export class NotificacionesService {
       const enviada: Notificacion = { ...aprobada, estado: await this.envios.enviar(aprobada, { asunto }) };
       await this.almacen.actualizarNotificacion({ notificacion: enviada, descarte: null });
       await this.auditoria.registrar(usuario.nombre, "notificacion", `${id_notificacion} aprobada: ${this.descripcion(enviada)}, ${enviada.estado}`);
+      await this.tomarControl(n.id_alerta);
       return enviada;
     });
   }
@@ -88,6 +175,7 @@ export class NotificacionesService {
       const registro = await this.borrador(id_notificacion);
       await this.almacen.actualizarNotificacion({ ...registro, descarte: { por: usuario.nombre, fecha: new Date().toISOString() } });
       await this.auditoria.registrar(usuario.nombre, "notificacion", `${id_notificacion} descartada: ${this.descripcion(registro.notificacion)}`);
+      await this.tomarControl(registro.notificacion.id_alerta);
     });
   }
 
@@ -103,7 +191,11 @@ export class NotificacionesService {
     const id = await this.ids();
     let k = 0;
     const borradores: RegistroNotificacion[] = [];
+    const ahora = Date.now();
     for (const a of nuevas) {
+      // Una alerta de la última hora sale sola si nadie la revisa a tiempo; una vieja espera a una persona.
+      const reciente = this.sinRevisionMs !== null && ahora - instanteLectura(a.fecha_hora) < RECIENTE_MS;
+      const sale_solo = reciente ? new Date(ahora + this.sinRevisionMs!).toISOString() : null;
       const zona = await this.zonaDe(a.id_zona).catch(() => null);
       if (!zona) continue;
       const mensaje = mensajePara(this.contexto(zona, a, estaciones.get(a.id_estacion)), canales);
@@ -125,6 +217,7 @@ export class NotificacionesService {
             aprobada_por: null,
             fecha_aprobacion: null,
             fuente_texto: "plantilla",
+            sale_solo,
           },
           descarte: null,
         });
@@ -133,6 +226,32 @@ export class NotificacionesService {
     if (!borradores.length) return;
     await this.almacen.guardarNotificaciones(borradores);
     await this.auditoria.registrar(SISTEMA, "notificacion", `${borradores.length} borradores por ${nuevas.length} alertas de lluvia, por aprobar`);
+  }
+
+  /** Envía los borradores cuya hora de salir sola ya pasó, como aprobados por el sistema y marcados «sin revisión». */
+  private async escalar(): Promise<void> {
+    if (this.sinRevisionMs === null) return;
+    const ahora = Date.now();
+    const vencidos = (await this.almacen.notificaciones()).filter(
+      (r) => r.descarte === null && r.notificacion.estado === "borrador" && r.notificacion.sale_solo && Date.parse(r.notificacion.sale_solo) <= ahora,
+    );
+    for (const { notificacion: n } of vencidos) {
+      const aprobada: Notificacion = { ...n, estado: "aprobada", aprobada_por: SIN_REVISION, fecha_aprobacion: new Date().toISOString(), sin_revision: true };
+      const zona = n.id_zona ? await this.zonaDe(n.id_zona).catch(() => null) : null;
+      const asunto = zona ? asuntoCorreo(this.contexto(zona)) : "Aviso de Cauce";
+      const enviada: Notificacion = { ...aprobada, estado: await this.envios.enviar(aprobada, { asunto }) };
+      await this.almacen.actualizarNotificacion({ notificacion: enviada, descarte: null });
+      await this.auditoria.registrar(SISTEMA, "notificacion", `${n.id_notificacion} salió sin revisión (nadie la aprobó ni la descartó a tiempo): ${this.descripcion(enviada)}, ${enviada.estado}`);
+    }
+  }
+
+  /** Una persona tomó una decisión sobre una alerta: sus demás borradores ya no salen solos, esperan a esa persona. */
+  private async tomarControl(id_alerta: string | null | undefined): Promise<void> {
+    if (!id_alerta) return;
+    for (const r of await this.almacen.notificaciones()) {
+      if (r.descarte !== null || r.notificacion.estado !== "borrador" || r.notificacion.id_alerta !== id_alerta || !r.notificacion.sale_solo) continue;
+      await this.almacen.actualizarNotificacion({ ...r, notificacion: { ...r.notificacion, sale_solo: null } });
+    }
   }
 
   private async borrador(id_notificacion: string): Promise<RegistroNotificacion> {

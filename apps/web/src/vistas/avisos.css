@@ -331,13 +331,23 @@
   .avisos__bandeja {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Angosto: los avisos van uno debajo del otro (nunca en carrusel de lado). */
   .avisos__items {
     position: static;
     max-height: none;
-    flex-direction: row;
-    overflow-x: auto;
+    overflow: visible;
   }
-  .avisos__items li {
-    flex: 0 0 220px;
-  }
+}
+
+/* Cuenta regresiva de un borrador que sale solo, en la lista. */
+.avisos__item-cuenta {
+  font-size: var(--texto-xs);
+  font-weight: 700;
+  color: var(--senal-alerta);
+  font-variant-numeric: tabular-nums;
+}
+.avisos__fila-acciones {
+  display: flex;
+  gap: var(--esp-2);
+  margin-top: var(--esp-2);
 }

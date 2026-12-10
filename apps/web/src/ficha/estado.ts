@@ -23,16 +23,17 @@ export function useCodigoFicha(): string | null {
 
 /**
  * Lo que necesita el cliente de la ficha. En real el servidor lo tiene todo y siempre está listo; en mock hay que esperar
- * a que carguen los datos y se usan los resultados y el plan vigentes en pantalla.
+ * a que carguen los datos y se usan los resultados vigentes en pantalla.
+ *
+ * Sin plan: la ficha solo dice «Lo que viene» con un plan aprobado (así lo hace el servidor). El plan en pantalla es una
+ * simulación, y anunciarle a una familia una obra que nadie ha aprobado le da falsas esperanzas. Los datos de ejemplo
+ * no tienen planes aprobados, así que en mock la ficha no promete ninguna medida.
  */
 export function useContextoFicha(): { listo: boolean; mock?: ContextoFichaMock } {
-  const { datos, resultadoPorId, simulacion } = useCauce();
+  const { datos, resultadoPorId } = useCauce();
   const mock = useMemo<ContextoFichaMock | undefined>(
-    () =>
-      datos
-        ? { inmuebles: datos.inmuebles, resultadoPorId, eventos: datos.eventos, planZonas: simulacion?.plan.zonas ?? [], actualizado: datos.carga.fecha }
-        : undefined,
-    [datos, resultadoPorId, simulacion],
+    () => (datos ? { inmuebles: datos.inmuebles, resultadoPorId, eventos: datos.eventos, planZonas: [], actualizado: datos.carga.fecha } : undefined),
+    [datos, resultadoPorId],
   );
   // Con la API, los datos cargados sirven de respaldo mientras la API no tenga /fichas (ver api/ficha.ts).
   return MODO === "real" ? { listo: true, mock } : { listo: !!mock, mock };

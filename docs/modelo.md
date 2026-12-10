@@ -72,6 +72,12 @@ tiempo. Resultado con el sample: 109 críticos, 283 altos, 341 medios y 177 bajo
 Costos de `costos_referencia.csv` (ficticios). Los metros de obra por inmueble y el costo de comunicación son supuestos
 propios, editables.
 
+**Mitigar o reubicar.** En cada grupo de mitigar o reubicar se simula también la otra opción sobre los mismos inmuebles
+(reubicar si se eligió mitigar; mitigar con obra si se eligió reubicar), con su costo y los críticos que bajarían. La
+conclusión dice por qué se queda la elegida: logra lo mismo por menos, protege a más familias o, en R1, que una obra no
+garantiza la seguridad de una vivienda frágil en ladera con amenaza alta. Se ve en el plan y en
+[plan-prevencion.md](plan-prevencion.md).
+
 ## Orden y meta
 
 1. Los inmuebles con medida se agrupan por zona y medida.
@@ -79,10 +85,13 @@ propios, editables.
    baja de nivel.
 3. Orden: primero los grupos que bajan críticos, por beneficio por millón invertido; después los que solo reducen el
    puntaje, por reducción por millón.
-4. Greedy: se ejecuta cada grupo que cabe en el presupuesto restante.
+4. Selección: de los grupos que bajan críticos se ejecuta la combinación que más beneficio suma sin pasar el
+   presupuesto (mochila 0/1, exacta en millones de pesos). Con lo que sobra, los que solo reducen el puntaje, en su
+   orden. Llenar el presupuesto en el orden del punto 3 (greedy) puede dejar fuera un grupo grande que rendía más que
+   varios pequeños juntos: con el sample, con $2.500 M bajaban 16 críticos en vez de 20.
 5. Meta: se recalcula todo con las medidas ejecutadas y se cuentan los críticos que bajan, sus personas y sus vulnerables.
 
 Con el sample, atender todo cuesta unos $25.800 M y baja los 109 críticos (622 personas). Con el presupuesto por
-defecto de $10.000 M bajan 59.
+defecto de $10.000 M bajan 61.
 
 Pendiente: validar contra `eventos_historicos.csv` (las zonas con más emergencias deberían concentrar críticos).

@@ -55,29 +55,73 @@
 }
 .ficha__nivel {
   display: grid;
-  gap: var(--esp-2);
-  justify-items: start;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--esp-4);
   padding: var(--esp-4);
   border-radius: var(--radio-m);
-  border: 1px solid var(--borde);
+  border: 1px solid color-mix(in srgb, var(--color-nivel) 35%, var(--borde));
   border-left: 6px solid var(--color-nivel);
-  background: var(--superficie);
+  background: color-mix(in srgb, var(--color-nivel) 7%, var(--superficie));
+}
+.ficha__nivel-texto {
+  display: grid;
+  gap: var(--esp-2);
+  justify-items: start;
+}
+.ficha__nivel-texto .ui-niveles {
+  max-width: 340px;
+  margin-top: var(--esp-1);
+}
+.ficha__nivel-titulo {
+  /* El color del nivel con algo de tinta: el amarillo de "bajo" no se lee solo sobre fondo claro. */
+  color: color-mix(in srgb, var(--color-nivel) 75%, var(--texto));
+  font-size: var(--texto-xl, 22px);
+  font-weight: 800;
+  line-height: 1.15;
+}
+/* La amenaza, como una ficha aparte con su ícono grande, a la derecha de la tarjeta. */
+.ficha__amenaza {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 96px;
+  padding: var(--esp-3);
+  border-radius: var(--radio-m);
+  background: var(--elevada);
+  border: 1px solid var(--borde);
+  text-align: center;
+}
+.ficha__amenaza-texto {
+  display: grid;
+  line-height: 1.2;
+}
+.ficha__amenaza-texto small {
+  color: var(--apagado);
+  font-size: var(--texto-xs);
+}
+.ficha__amenaza-texto strong {
+  font-size: var(--texto-s);
+}
+@media (max-width: 520px) {
+  .ficha__nivel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ficha__amenaza {
+    grid-auto-flow: column;
+    justify-content: start;
+    justify-items: start;
+    text-align: left;
+  }
 }
 .ficha__frase {
   font-size: var(--texto-l);
   font-weight: 600;
   line-height: 1.3;
 }
-.ficha__amenaza {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--esp-2);
-  color: var(--apagado);
-  font-size: var(--texto-s);
-}
 .ficha__texto {
   color: var(--apagado);
-  font-size: var(--texto-m);
+  font-size: 16px;
 }
 .ficha__bloque {
   display: grid;
@@ -87,35 +131,99 @@
 .ficha__medida h2 {
   font-size: var(--texto-l);
 }
-.ficha__titulo-amenaza {
-  display: flex;
-  align-items: center;
+/* Lo urgente: borde y fondo del nivel, la acción en grande y los teléfonos para llamar con un toque. */
+.ficha__urgente {
+  display: grid;
   gap: var(--esp-2);
+  padding: var(--esp-4);
+  border-radius: var(--radio-m);
+  border: 2px solid var(--tinta);
+  background: var(--elevada);
+}
+.ficha__urgente h2 {
+  font-size: var(--texto-l);
+}
+.ficha__urgente-accion {
+  font-size: var(--texto-l);
+  font-weight: 600;
+  line-height: 1.3;
 }
 .ficha__lista {
   display: grid;
-  gap: 6px;
+  gap: var(--esp-2);
   padding-left: 1.2em;
+  font-size: 16px;
+  line-height: 1.4;
 }
 .ficha__lista li::marker {
   color: var(--tenue);
 }
+/* Recorrido vertical: un paso debajo del otro, con el dibujo a la izquierda y los pasos a la derecha. */
 .ficha__momentos {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--esp-3);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--esp-4);
 }
 .ficha__momento {
   display: grid;
-  align-content: start;
-  gap: var(--esp-2);
+  grid-template-columns: 170px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--esp-3);
   padding: var(--esp-3);
   border-radius: var(--radio-m);
   background: var(--superficie);
-  font-size: var(--texto-s);
 }
 .ficha__momento h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
   font-size: var(--texto-m);
+}
+/* Recorrido: un número por paso y una línea que los une de Antes a Después. */
+.ficha__paso {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--tinta);
+  color: var(--sobre-tinta);
+  font-size: var(--texto-xs);
+  font-weight: 700;
+}
+.ficha__ilus {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.ficha__momento-texto {
+  display: grid;
+  align-content: start;
+  gap: var(--esp-2);
+}
+.ficha__momento {
+  position: relative;
+}
+.ficha__momento:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 85px;
+  height: var(--esp-4);
+  border-left: 2px dashed var(--tenue);
+}
+@media (max-width: 520px) {
+  .ficha__momento {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ficha__ilus {
+    max-width: 200px;
+    justify-self: center;
+  }
+  .ficha__momento:not(:last-child)::after {
+    left: 50%;
+  }
 }
 .ficha__contactos {
   display: grid;
@@ -141,7 +249,7 @@
   color: var(--apagado);
 }
 .ficha__encuentro {
-  font-size: var(--texto-s);
+  font-size: 16px;
   color: var(--apagado);
 }
 .ficha__encuentro strong {
@@ -250,6 +358,33 @@
   box-shadow: none;
 }
 
+/* Vista previa de impresión: la hoja sola sobre un fondo gris, como una página. */
+.ficha-previa {
+  display: grid;
+  gap: var(--esp-3);
+}
+.ficha-previa__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+.ficha-previa__nota {
+  margin-right: auto;
+  font-size: var(--texto-s);
+  color: var(--apagado);
+}
+.ficha-previa__papel {
+  padding: var(--esp-4);
+  border-radius: var(--radio-m);
+  background: #d4d4d8;
+}
+.ficha-previa__papel .ficha {
+  max-width: 816px;
+  margin: 0 auto;
+  box-shadow: 0 8px 28px -10px rgba(9, 9, 11, 0.45);
+}
+
 @media (max-width: 640px) {
   .ficha {
     padding: var(--esp-4);
@@ -261,9 +396,6 @@
   .ficha__frase {
     font-size: var(--texto-m);
   }
-  .ficha__momentos {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .ficha-pagina {
     padding: var(--esp-2);
   }
@@ -274,6 +406,9 @@
   }
   .ficha-modal__acciones {
     position: static;
+  }
+  .ficha-previa__papel {
+    padding: var(--esp-2);
   }
 }
 
@@ -331,6 +466,7 @@
     font-size: 10pt;
   }
   .ficha__nivel,
+  .ficha__urgente,
   .ficha__momento,
   .ficha__medida {
     padding: 6px 10px;
@@ -339,7 +475,9 @@
   .ficha__frase {
     font-size: 11pt;
   }
-  .ficha__texto {
+  .ficha__texto,
+  .ficha__urgente-accion,
+  .ficha__encuentro {
     font-size: 9.5pt;
   }
   .ficha__bloque h2,
@@ -351,9 +489,17 @@
     gap: 2px;
     font-size: 8.5pt;
   }
+  /* En la hoja impresa los tres pasos van en columnas y sin dibujos, para que quepa en una sola página. */
   .ficha__momentos {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
+  }
+  .ficha__momento {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ficha__momento::after,
+  .ficha__ilus {
+    display: none;
   }
   .ficha__contactos {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -373,6 +519,10 @@
   }
   .ficha-modal {
     display: block;
+  }
+  .ficha-previa__papel {
+    padding: 0;
+    background: none;
   }
   .ficha-modal__vista .ficha {
     box-shadow: none;

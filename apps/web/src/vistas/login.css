@@ -34,8 +34,14 @@
   max-width: 520px;
   animation: ui-aparecer 900ms var(--curva);
 }
+/* Logo y nombre en la misma fila. */
+.login__cabecera {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-4);
+}
 .login__nombre {
-  margin: var(--esp-2) 0 0;
+  margin: 0;
   font-size: clamp(48px, 8vw, 96px);
   font-weight: 800;
   letter-spacing: -0.05em;
@@ -71,7 +77,7 @@
   color: var(--tenue);
 }
 
-/* Pie: créditos a la izquierda y pista a la derecha; si no caben, se apilan. */
+/* Pie: créditos de los datos, abajo a la izquierda. */
 .login__pies {
   position: absolute;
   left: clamp(24px, 6vw, 96px);
@@ -84,17 +90,11 @@
   align-items: flex-end;
   gap: var(--esp-2) var(--esp-6);
 }
-.login__pie,
-.login__pista {
+.login__pie {
   margin: 0;
   font-size: var(--texto-xs);
   color: var(--tenue);
   line-height: 1.6;
-}
-.login__pista {
-  margin-left: auto;
-  text-align: right;
-  animation: ui-aparecer 900ms var(--curva) 1.2s backwards;
 }
 
 @media (max-width: 800px) {

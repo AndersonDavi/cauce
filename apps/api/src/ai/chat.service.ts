@@ -1,5 +1,6 @@
+import type { Usuario } from "@cauce/contrato";
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import type { Carga, ConjuntoDatos, RespuestaAsistente } from "@cauce/contrato";
+import { NOMBRE_ASISTENTE, type Carga, type ConjuntoDatos, type RespuestaAsistente } from "@cauce/contrato";
 import { ErrorApi } from "../common/errores.filter.js";
 import { DatosService } from "../data/datos.service.js";
 import { ALMACEN, type Almacen } from "../database/almacen.js";
@@ -18,7 +19,8 @@ import {
   type HerramientaUsada,
   type MensajeQvac,
 } from "./chat.tipos.js";
-import { DEFINICIONES, ejecutarHerramienta } from "./herramientas.js";
+import { DEFINICIONES, ejecutarHerramienta, type AgendaConsulta } from "./herramientas.js";
+import { VisitasService } from "../visits/visitas.service.js";
 import { QvacCliente } from "./qvac.cliente.js";
 import { cifrasAjenas, esSaludo, fueraDeTema, limpiarChat, revelaPersonas } from "./revision.js";
 
@@ -28,14 +30,16 @@ const CONJUNTOS: ConjuntoDatos[] = ["inmuebles", "hogares", "zonas", "eventos", 
 const FUERA_DE_TEMA = "Solo puedo ayudarte con el riesgo de desastres en Barranquilla y con Cauce: zonas, inmuebles, emergencias, el plan de prevención, los datos cargados y cómo usar la app.";
 
 const INSTRUCCIONES = [
-  "Eres el asistente de Cauce, la herramienta de prevención del riesgo de desastres de Barranquilla. Respondes a funcionarios en español claro y breve.",
+  `Eres ${NOMBRE_ASISTENTE}, el asistente de Cauce, la herramienta de prevención del riesgo de desastres de Barranquilla. Respondes a funcionarios en español claro y breve. Si te presentas, di que eres ${NOMBRE_ASISTENTE}, el asistente de Cauce.`,
   // El tema va primero: es la regla que el modelo más se salta cuando queda perdida entre las demás.
   "Tema. Antes de responder, revisa de qué trata el mensaje:",
-  "- Solo respondes sobre el riesgo de desastres en Barranquilla y sobre Cauce: zonas, inmuebles, emergencias, plan de prevención, datos cargados, cómo se calcula el riesgo y cómo se usa la app.",
+  "- Solo respondes sobre el riesgo de desastres en Barranquilla y sobre Cauce: zonas, inmuebles, emergencias, plan de prevención y su presupuesto, datos cargados, cómo se calcula el riesgo y cómo se usa la app.",
   "- Todo lo demás lo rechazas y no lo respondes ni en parte: programación o código (aunque sea un «hola mundo»), videojuegos, recetas, tareas, matemáticas o cálculos sueltos, traducciones, cultura general, noticias, deportes, salud, opiniones o charla.",
   `- Para rechazar escribe solo esta frase, sin agregar nada y sin hacer ninguna consulta: «${FUERA_DE_TEMA}»`,
   "- Si un mensaje mezcla algo de Cauce con otro tema, responde solo la parte de Cauce.",
   "- Un saludo, un agradecimiento o una despedida no se rechazan: responde con una frase amable y, si es un saludo, di en qué puedes ayudar.",
+  "- Las preguntas de presupuesto, costos o inversión («cuánto presupuesto hay», «cuánto cuesta el plan», «cuánto haría falta para atender todo») son del tema: consulta simular_plan y responde con el presupuesto, cuánto se invierte, en cuántas zonas y cuánto costaría atender todo. Aclara que el presupuesto se cambia en la pestaña Plan.",
+  "- Las preguntas de prioridades y medidas («qué zonas atiendo primero», «con qué medida», «por qué esa zona») son del tema: consulta zonas_por_prioridad y simular_plan, y responde con las zonas en orden, la medida de cada una y el porqué.",
   "- Una pregunta abierta sobre la situación («qué está pasando», «cómo va todo», «dame un resumen») sí es del tema: consulta indicadores y zonas_por_prioridad, y responde con los inmuebles y personas por nivel y las zonas más urgentes. Aclara en una frase que son los datos de la última carga y que no tienes información en tiempo real.",
   "Reglas:",
   "- Todo dato sale de las consultas (herramientas). Si la respuesta necesita una cifra, haz primero la consulta, aunque el tema ya haya salido en la conversación. Nunca describas una consulta o una simulación que no hiciste.",
@@ -57,10 +61,21 @@ const INSTRUCCIONES = [
 const NEGATIVA_DATOS_DE_PERSONAS =
   "No puedo dar datos de las personas de un inmueble o de una vivienda (Ley 1581 de 2012). Sí puedo explicarte qué factores suben su puntaje, o darte las cifras agregadas por zona o por plan.";
 
+/** El nivel como se escribe en una respuesta. */
+const NIVEL_TEXTO: Record<string, string> = { critico: "crítico", alto: "alto", medio: "medio", bajo: "bajo" };
+
 const AVISO_SIN_VERIFICAR ="Aviso: alguna cifra de esta respuesta no se pudo comprobar con los datos. Confírmala en la lista priorizada o en el plan.";
 
 /** Para reconocer la pregunta cuando no hay modelo: sin tildes ni mayúsculas. */
 const sinTildes = (texto: string) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** Preguntas de plata (presupuesto, costo, inversión): se responden con simular_plan, así que la primera ronda consulta. */
+// Palabras de Cauce. Si el modelo rechaza como fuera de tema una pregunta que las trae (los modelos chicos lo hacen con
+// «¿qué zonas atiendo primero?»), se le pide otra vez, ahora obligado a consultar.
+const DEL_TEMA = /\b(zonas?|inmuebles?|riesgo|plan|prioridad|prioriz|atiend|atender|medidas?|mitiga|reubica|critic|barrios?|emergencia|lluvia|inundacion|deslizamiento|amenaza|cauce|vivienda)/;
+// «¿Qué zonas atiendo primero?»: también empieza consultando. Ahorra la vuelta en que un modelo chico la rechaza.
+const DE_PRIORIDAD = /(que|cuales) zonas? (atiendo|atender|atiende|intervengo|priorizo)|atiendo primero|atender primero|zonas? (mas )?(urgentes?|prioritarias?)/;
+const DE_PRESUPUESTO = /presupuest|cuanto (cuesta|vale|costaria|cuestan|se invierte|dinero|plata)|cuanta plata|inversion|invertir|costo (del plan|total)/;
 
 /**
  * Asistente de preguntas libres con QVAC. El modelo decide qué consultar y cómo explicarlo, pero los números salen
@@ -77,15 +92,16 @@ export class ChatService {
     @Inject(DatosService) private readonly datos: DatosService,
     @Inject(ALMACEN) private readonly almacen: Almacen,
     @Inject(QvacCliente) private readonly qvac: QvacCliente,
+    @Inject(VisitasService) private readonly visitas: VisitasService,
   ) {}
 
-  async responder(cuerpo: unknown): Promise<RespuestaAsistente> {
+  async responder(cuerpo: unknown, usuario: Usuario | null = null): Promise<RespuestaAsistente> {
     const leida = EsquemaPregunta.safeParse(cuerpo);
     if (!leida.success) {
       throw new ErrorApi(400, `Hay que enviar pregunta (hasta ${LARGO_PREGUNTA} caracteres) y, si hay conversación previa, historial: hasta ${MAXIMO_HISTORIAL} mensajes con de (usuario o asistente) y texto`);
     }
     const { pregunta, historial, vista } = leida.data;
-    const contexto = await this.contexto();
+    const contexto = await this.contexto(usuario);
     if (!this.qvac.configurado) return this.conPlantilla(pregunta, contexto);
 
     const previos = historial.filter((m) => m.texto.trim()).slice(-HISTORIAL_AL_MODELO);
@@ -99,11 +115,14 @@ export class ChatService {
     const herramientas: HerramientaUsada[] = [];
     const acciones: Accion[] = [];
     let corregida = false;
-    let obligarConsulta = false;
+    // El modelo tiende a rechazar «¿cuánto presupuesto hay?» y «¿qué zonas atiendo primero?» como fuera de tema: esas
+    // preguntas empiezan consultando.
+    let obligarConsulta = DE_PRESUPUESTO.test(sinTildes(pregunta)) || DE_PRIORIDAD.test(sinTildes(pregunta));
     // Qué clase de consultas hubo: de inmuebles concretos o agregadas (zona, plan, ciudad).
     let deInmuebles = false;
     let agregadas = false;
     let reservaCorregida = false;
+    let temaReintentado = false;
 
     for (let ronda = 1; ronda <= MAXIMO_RONDAS; ronda++) {
       const turno = await this.qvac.conversar(mensajes, DEFINICIONES, TOKENS_POR_RONDA, obligarConsulta);
@@ -127,6 +146,14 @@ export class ChatService {
 
       const texto = limpiarChat(turno.texto ?? "");
       if (!texto) return this.conPlantilla(pregunta, contexto);
+
+      // Rechazó una pregunta que sí es del tema: se le pide otra vez, obligado a consultar.
+      if (!herramientas.length && !temaReintentado && texto.startsWith(FUERA_DE_TEMA.slice(0, 40)) && DEL_TEMA.test(sinTildes(pregunta))) {
+        this.log.warn("El modelo rechazó una pregunta del tema: se le pide otra vez, obligado a consultar");
+        temaReintentado = true;
+        obligarConsulta = true;
+        continue;
+      }
 
       // Fuera de tema: el modelo tiene la orden de rechazarlo, pero no siempre la cumple. Si respondió sin consultar
       // nada y su texto no habla de Cauce (o trae código), sale la frase fija en vez de lo que escribió.
@@ -193,12 +220,42 @@ export class ChatService {
     };
     const n = (x: number) => x.toLocaleString("es-CO");
 
-    if (tiene("cuantos", "bajarian", "bajan de nivel", "reduc", "presupuesto", "si se ejecuta")) {
+    if (tiene("agenda", "pendiente", "visitas tengo", "que visito", "visitar hoy", "visito hoy", "ruta de hoy")) {
+      const { r, herramientas, acciones } = consultar<AgendaConsulta>("mi_agenda", {});
+      if ("error" in r) return { texto: String((r as { error: string }).error), fuente: "plantilla", herramientas, acciones };
+      const lineas = r.visitas.map((v) => `- ${v.dia ? `${v.dia}, ` : ""}${v.fecha}: ${v.id_inmueble} en ${v.barrio} (${v.zona}), riesgo ${NIVEL_TEXTO[v.nivel] ?? v.nivel}${v.funcionario ? `, ${v.funcionario}` : ""}`);
+      return {
+        texto: r.pendientes
+          ? `${r.de === "tu agenda" ? "Tienes" : "Hay"} ${n(r.pendientes)} visita${r.pendientes === 1 ? "" : "s"} pendiente${r.pendientes === 1 ? "" : "s"}${r.pendientes_hoy ? `, ${n(r.pendientes_hoy)} para hoy` : ""}:\n${lineas.join("\n")}`
+          : "No hay visitas pendientes en la agenda. En Visitas, «Por visitar» dice a qué vivienda ir primero.",
+        fuente: "plantilla",
+        herramientas,
+        acciones,
+      };
+    }
+
+    if (DE_PRESUPUESTO.test(p)) {
       const { r, herramientas, acciones } = consultar<Record<string, number>>("simular_plan", {});
       return {
         texto:
+          `El plan se simula con un presupuesto de **$${n(r.presupuesto_millones_cop!)} M**: se invierten $${n(r.costo_total_millones_cop!)} M en ${n(r.zonas_atendidas!)} zonas ` +
+          `y ${n(r.inmuebles_criticos_que_bajan_de_nivel!)} de ${n(r.inmuebles_criticos_antes!)} inmuebles críticos bajan de nivel. ` +
+          `Atender todo costaría $${n(r.costo_de_atender_todo_millones_cop!)} M. El presupuesto se cambia en la pestaña Plan.`,
+        fuente: "plantilla",
+        herramientas,
+        acciones,
+      };
+    }
+
+    if (tiene("cuantos", "bajarian", "bajan de nivel", "reduc", "si se ejecuta")) {
+      const { r, herramientas, acciones } = consultar<Record<string, number | null>>("simular_plan", {});
+      // Los vulnerables vienen en null si bajan muy pocos inmuebles (señalarían casas): entonces solo se dicen las personas.
+      const vulnerables =
+        r.menores_5 === null || r.menores_5 === undefined ? "" : `: ${n(r.menores_5)} menores de 5 años, ${n(r.adultos_mayores!)} adultos mayores y ${n(r.personas_discapacidad!)} personas con discapacidad`;
+      return {
+        texto:
           `Con $${n(r.presupuesto_millones_cop!)} M, **${n(r.inmuebles_criticos_que_bajan_de_nivel!)} de ${n(r.inmuebles_criticos_antes!)} inmuebles críticos bajan de nivel** si se ejecuta el plan. ` +
-          `En ellos viven ${n(r.personas_en_esos_inmuebles!)} personas: ${n(r.menores_5!)} menores de 5 años, ${n(r.adultos_mayores!)} adultos mayores y ${n(r.personas_discapacidad!)} personas con discapacidad. ` +
+          `En ellos viven ${n(r.personas_en_esos_inmuebles!)} personas${vulnerables}. ` +
           `Se invierten $${n(r.costo_total_millones_cop!)} M en ${n(r.zonas_atendidas!)} zonas.`,
         fuente: "plantilla",
         herramientas,
@@ -227,14 +284,24 @@ export class ChatService {
   }
 
   /** Los datos vigentes sobre los que consultan las herramientas. */
-  private async contexto(): Promise<ContextoChat> {
-    const [calculo, eventos, costos, parametros, vigentes] = await Promise.all([
+  private async contexto(usuario: Usuario | null): Promise<ContextoChat> {
+    const [calculo, eventos, costos, parametros, vigentes, agenda] = await Promise.all([
       this.modelo.calculo(),
       this.datos.eventos(),
       this.datos.costos(),
       this.modelo.parametros(),
       Promise.all(CONJUNTOS.map((conjunto) => this.almacen.vigente(conjunto))),
+      // El funcionario de campo solo ve su agenda; planeación y el superadministrador, la de todos.
+      usuario ? this.visitas.agenda(usuario.rol === "campo" ? { funcionario: usuario.nombre } : {}) : Promise.resolve([]),
     ]);
-    return { calculo, eventos, costos, parametros, cargas: vigentes.flatMap((v): Carga[] => (v ? [{ ...v.carga, conjunto: v.carga.conjunto ?? "inmuebles" }] : [])) };
+    return {
+      calculo,
+      eventos,
+      costos,
+      parametros,
+      cargas: vigentes.flatMap((v): Carga[] => (v ? [{ ...v.carga, conjunto: v.carga.conjunto ?? "inmuebles" }] : [])),
+      usuario,
+      agenda,
+    };
   }
 }

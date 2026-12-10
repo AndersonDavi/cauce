@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { NIVELES, PARAMETROS_POR_DEFECTO, type Carga, type Indicadores, type Inmueble, type InmueblesGeoJSON, type NivelRiesgo, type ParametrosModelo, type ResultadoInmueble } from "@cauce/contrato";
-import { crearPrueba, type Prueba } from "./ayudas.js";
+import { CAMPOS_PERSONAS, NIVELES, PARAMETROS_POR_DEFECTO, type Carga, type Indicadores, type Inmueble, type InmuebleMapa, type InmueblesGeoJSON, type NivelRiesgo, type ParametrosModelo, type ResultadoInmueble } from "@cauce/contrato";
+import { crearPrueba, datosInternos, type Prueba } from "./ayudas.js";
 
 const SAMPLE = join(import.meta.dirname, "..", "..", "..", "data", "sample");
 const sample = (nombre: string) => readFileSync(join(SAMPLE, nombre));
@@ -13,7 +13,7 @@ const CONTEO_DEL_SAMPLE: Record<NivelRiesgo, number> = { critico: 109, alto: 283
 let prueba: Prueba;
 const api = () => prueba.como("planeacion");
 const resultadosCon = async (filtros: Record<string, string> = {}): Promise<ResultadoInmueble[]> => (await api().get("/api/v1/resultados").query(filtros).expect(200)).body;
-const inmueblesCon = async (filtros: Record<string, string> = {}): Promise<Inmueble[]> => {
+const inmueblesCon = async (filtros: Record<string, string> = {}): Promise<InmuebleMapa[]> => {
   const geo: InmueblesGeoJSON = (await api().get("/api/v1/inmuebles").query(filtros).expect(200)).body;
   return geo.features.map((f) => f.properties);
 };
@@ -35,7 +35,13 @@ describe("resultados con el sample y los parámetros por defecto", () => {
   let inmuebles: Inmueble[];
   beforeAll(async () => {
     todos = await resultadosCon();
-    inmuebles = await inmueblesCon();
+    // Con las personas de cada inmueble: por la API no salen, así que se toman de adentro.
+    inmuebles = (await datosInternos(prueba)).inmuebles;
+  });
+
+  it("por la API los inmuebles no traen datos de sus personas", async () => {
+    const texto = JSON.stringify(await inmueblesCon());
+    for (const campo of CAMPOS_PERSONAS) expect(texto).not.toContain(`"${campo}"`);
   });
 
   it("los parámetros son los de por defecto mientras nadie los cambie", async () => {
@@ -72,9 +78,16 @@ describe("resultados con el sample y los parámetros por defecto", () => {
     }
   });
 
+  it("con filtros los indicadores no dan menores, adultos mayores ni discapacidad", async () => {
+    for (const filtros of [{ id_zona: "ZI-01" }, { barrio: inmuebles[0]!.barrio, nivel: "critico" }]) {
+      const indicadores: Indicadores = (await api().get("/api/v1/indicadores").query(filtros).expect(200)).body;
+      for (const nivel of NIVELES) expect(indicadores[nivel]).toMatchObject({ menores_5: null, adultos_mayores: null, personas_discapacidad: null });
+    }
+  });
+
   it("cada filtro deja los inmuebles que le corresponden y conserva la posición global", async () => {
     const { localidad, barrio } = inmuebles[0]!;
-    const casos: [Record<string, string>, (i: Inmueble) => boolean][] = [
+    const casos: [Record<string, string>, (i: InmuebleMapa) => boolean][] = [
       [{ localidad }, (i) => i.localidad === localidad],
       [{ barrio }, (i) => i.barrio === barrio],
       [{ id_zona: "ZI-01" }, (i) => i.id_zona === "ZI-01"],

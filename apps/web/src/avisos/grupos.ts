@@ -1,7 +1,7 @@
 // Los avisos viajan por el contrato de a una notificación por canal (y por hogar). La bandeja los junta: un borrador de
 // una zona por SMS y WhatsApp son dos notificaciones, pero para quien aprueba es un solo aviso. Módulo puro.
 
-import type { CanalNotificacion, EstadoNotificacion, Hogar, Inmueble, Notificacion } from "@cauce/contrato";
+import type { CanalNotificacion, EstadoNotificacion, Hogar, InmuebleMapa, Notificacion } from "@cauce/contrato";
 import { canalDeHogar } from "./plantillas";
 
 export type EstadoAviso = EstadoNotificacion | "descartada";
@@ -20,7 +20,11 @@ export interface GrupoAviso {
   estado: EstadoAviso;
   mensaje: string;
   fecha: string;
-  origen: "manual" | "alerta_lluvia";
+  origen: NonNullable<Notificacion["origen"]>;
+  sale_solo: string | null;
+  sin_revision: boolean;
+  aclara: string | null;
+  aclarado_por: string | null;
   id_alerta: string | null;
   fuente_texto: "qvac" | "plantilla";
   aprobada_por: string | null;
@@ -69,6 +73,10 @@ export function agruparAvisos(notificaciones: NotificacionVista[]): GrupoAviso[]
         mensaje: n.mensaje,
         fecha: n.fecha,
         origen: n.origen ?? "manual",
+        sale_solo: n.sale_solo ?? null,
+        sin_revision: n.sin_revision ?? false,
+        aclara: n.aclara ?? null,
+        aclarado_por: n.aclarado_por ?? null,
         id_alerta: n.id_alerta ?? null,
         fuente_texto: n.fuente_texto ?? "plantilla",
         aprobada_por: n.aprobada_por ?? null,
@@ -93,7 +101,7 @@ export function agruparAvisos(notificaciones: NotificacionVista[]): GrupoAviso[]
 }
 
 /** Hogares de una zona que aceptaron avisos y a quién le toca cada canal. Quien pidió "visita presencial" no entra. */
-export function destinatariosHogares(id_zona: string, hogares: Hogar[], inmuebles: Inmueble[], canales: CanalNotificacion[]): { hogar: Hogar; canal: CanalNotificacion }[] {
+export function destinatariosHogares(id_zona: string, hogares: Hogar[], inmuebles: InmuebleMapa[], canales: CanalNotificacion[]): { hogar: Hogar; canal: CanalNotificacion }[] {
   const enZona = new Set(inmuebles.filter((i) => i.id_zona === id_zona).map((i) => i.id_inmueble));
   const salida: { hogar: Hogar; canal: CanalNotificacion }[] = [];
   for (const h of hogares) {

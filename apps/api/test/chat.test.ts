@@ -5,7 +5,7 @@ import type { Hogar, Inmueble, MensajeAsistente, RespuestaAsistente, ResultadoIn
 import { MAXIMO_RONDAS } from "../src/ai/chat.tipos.js";
 import { QvacCliente } from "../src/ai/qvac.cliente.js";
 import { esSaludo, fueraDeTema, revelaPersonas } from "../src/ai/revision.js";
-import { crearPrueba, type Prueba } from "./ayudas.js";
+import { crearPrueba, datosInternos, type Prueba } from "./ayudas.js";
 
 const RUTA = "/api/v1/ia/preguntar";
 const TOKEN = "token-de-prueba";
@@ -125,7 +125,7 @@ describe("una pregunta con consultas", () => {
     const [primera, segunda] = qvac.peticiones;
     expect(primera!.messages.map((m) => m.role)).toEqual(["system", "user"]);
     expect(primera!.messages[0]!.content).toContain("«territorio»");
-    expect(primera!.tools!.map((t) => t.function.name)).toEqual(["zonas_por_prioridad", "detalle_zona", "indicadores", "inmuebles_prioritarios", "explicar_inmueble", "simular_plan", "emergencias", "parametros_modelo", "ultima_carga"]);
+    expect(primera!.tools!.map((t) => t.function.name)).toEqual(["zonas_por_prioridad", "detalle_zona", "indicadores", "inmuebles_prioritarios", "explicar_inmueble", "simular_plan", "emergencias", "parametros_modelo", "ultima_carga", "mi_agenda"]);
     expect(primera!.reasoning_effort).toBe("none");
     expect(segunda!.messages.map((m) => m.role)).toEqual(["system", "user", "assistant", "tool"]);
     const zonas = resultados(segunda!)[0].zonas;
@@ -187,7 +187,12 @@ describe("una pregunta con consultas", () => {
   });
 
   it("al servidor no le llegan direcciones, coordenadas, teléfonos ni hogares", async () => {
-    const ficha: { inmueble: Inmueble; hogares: Hogar[] } = (await conQvac.como("campo").get("/api/v1/inmuebles/INM-00001").expect(200)).body;
+    // Los hogares no salen por la API: se toman de adentro para revisar que tampoco le lleguen al modelo.
+    const internos = await datosInternos(conQvac);
+    const ficha: { inmueble: Inmueble; hogares: Hogar[] } = {
+      inmueble: internos.inmuebles.find((i) => i.id_inmueble === "INM-00001")!,
+      hogares: internos.hogares.filter((h) => h.id_inmueble === "INM-00001"),
+    };
     qvac.guion = [{ consultas: [["explicar_inmueble", { id_inmueble: "inm-00001" }], ["inmuebles_prioritarios", { limite: 50 }], ["detalle_zona", { id_zona: ficha.inmueble.id_zona }], ["ultima_carga", {}]] }];
     await preguntar("¿Por qué INM-00001 tiene ese riesgo?", "campo").expect(200);
 
@@ -251,6 +256,35 @@ describe("una pregunta con consultas", () => {
     expect(zona.zonas_que_existen.length).toBeGreaterThan(1);
     expect(argumentos.error).toMatch(/Argumentos no válidos/);
     expect(json.error).toMatch(/JSON/);
+  });
+});
+
+describe("presupuesto y nombre del asistente", () => {
+  it("se presenta como Tino, el asistente de Cauce", async () => {
+    await preguntar("Hola").expect(200);
+    expect(qvac.peticiones[0]!.messages[0]!.content).toMatch(/^Eres Tino, el asistente de Cauce/);
+  });
+
+  it("una pregunta de presupuesto empieza consultando el plan, que dice cuánto se invierte y cuánto costaría todo", async () => {
+    qvac.guion = [
+      { consultas: [["simular_plan", {}]] },
+      (peticion) => {
+        const [plan] = resultados(peticion);
+        return { texto: `El plan usa ${plan.presupuesto_millones_cop} millones y atender todo costaría ${plan.costo_de_atender_todo_millones_cop} millones.` };
+      },
+    ];
+    const r = await preguntar("Cuanto presupuesto hay").expect(200);
+    expect(qvac.peticiones[0]!.tool_choice).toBe("required");
+    expect(r.body.fuente).toBe("qvac");
+    expect(r.body.herramientas.map((h: { nombre: string }) => h.nombre)).toEqual(["simular_plan"]);
+    const [plan] = resultados(qvac.peticiones[1]!);
+    expect(plan.costo_total_millones_cop).toBeLessThanOrEqual(plan.presupuesto_millones_cop);
+    expect(plan.costo_de_atender_todo_millones_cop).toBeGreaterThan(plan.presupuesto_millones_cop);
+  });
+
+  it("las demás preguntas no obligan a consultar", async () => {
+    await preguntar("¿Cómo se calcula el riesgo?").expect(200);
+    expect(qvac.peticiones[0]!.tool_choice).toBe("auto");
   });
 });
 
@@ -408,6 +442,29 @@ describe("fuera de tema", () => {
     expect(qvac.peticiones).toHaveLength(1);
   });
 
+  it("si rechaza una pregunta del tema, se le pide otra vez obligado a consultar", async () => {
+    const frase = "Solo puedo ayudarte con el riesgo de desastres en Barranquilla y con Cauce: zonas, inmuebles, emergencias, el plan de prevención, los datos cargados y cómo usar la app.";
+    qvac.guion = [{ texto: frase }, { consultas: [["zonas_por_prioridad", {}]] }, { texto: "ZI-01 es la más urgente: mitigar con obra." }];
+    const r = await preguntar("¿Qué zona debería mirar primero?").expect(200);
+    expect(r.body.texto).toMatch(/ZI-01/);
+    expect(r.body.fuente).toBe("qvac");
+    expect(qvac.peticiones[0]!.tool_choice).toBe("auto");
+    expect(qvac.peticiones[1]!.tool_choice).toBe("required");
+
+    // La pregunta del reto empieza consultando: no hay vuelta perdida en un rechazo.
+    qvac.peticiones = [];
+    qvac.guion = [{ consultas: [["zonas_por_prioridad", {}]] }, { texto: "ZI-01 es la más urgente: mitigar con obra." }];
+    await preguntar("¿Qué zonas atiendo primero, con qué medida y por qué?").expect(200);
+    expect(qvac.peticiones[0]!.tool_choice).toBe("required");
+
+    // Lo que no es del tema se sigue rechazando a la primera.
+    qvac.peticiones = [];
+    qvac.guion = [{ texto: frase }];
+    const receta = await preguntar("dame una receta de arepas").expect(200);
+    expect(receta.body.texto).toMatch(FRASE);
+    expect(qvac.peticiones).toHaveLength(1);
+  });
+
   it("el código nunca sale, aunque el resto del texto hable de Cauce", async () => {
     qvac.guion = [{ texto: "Claro:\n```python\nprint('Hola mundo')\n```\nPor cierto, soy el asistente de Cauce para el riesgo en Barranquilla." }];
     const r = await preguntar("cómo hago un hola mundo en Python").expect(200);
@@ -445,9 +502,26 @@ describe("sin el modelo", () => {
     expect(plan.body.texto).toContain(`de ${criticos} inmuebles críticos bajan de nivel**`);
     expect(plan.body.acciones).toEqual([{ etiqueta: "Ver el plan", ruta: "#/territorio?pestana=plan" }]);
 
+    const plata = await sinQvac.como("planeacion").post(RUTA).send({ pregunta: "¿Cuánto presupuesto hay?", historial: [] }).expect(200);
+    expect(plata.body.fuente).toBe("plantilla");
+    expect(plata.body.texto).toMatch(/^El plan se simula con un presupuesto de \*\*\$[\d.]+ M\*\*: .* Atender todo costaría \$[\d.]+ M\./);
+    expect(plata.body.herramientas.map((h: { nombre: string }) => h.nombre)).toEqual(["simular_plan"]);
+
     const otra = await sinQvac.como("planeacion").post(RUTA).send({ pregunta: "Cuéntame algo", historial: [] }).expect(200);
     expect(otra.body.fuente).toBe("plantilla");
     expect(otra.body.texto).toMatch(/no está disponible/);
+  });
+
+  it("el funcionario de campo pregunta por su agenda; planeación ve la de todos, con el funcionario", async () => {
+    const hoy = new Date(Date.now() - 5 * 3600_000).toISOString().slice(0, 10);
+    await sinQvac.como("campo").post("/api/v1/visitas/agenda").send({ id_inmueble: "INM-00020", fecha: hoy }).expect(201);
+    const campo = await sinQvac.como("campo").post(RUTA).send({ pregunta: "¿Qué visitas tengo pendientes?", historial: [] }).expect(200);
+    expect(campo.body.herramientas.map((h: { nombre: string }) => h.nombre)).toEqual(["mi_agenda"]);
+    expect(campo.body.texto).toMatch(/^Tienes 1 visita pendiente, 1 para hoy:\n- hoy, .*: INM-00020 en /);
+    expect(campo.body.texto).not.toContain("Campo (demo)");
+    expect(campo.body.acciones).toEqual([{ etiqueta: "Ver la ruta en el mapa", ruta: "#/territorio" }]);
+    const planeacion = await sinQvac.como("planeacion").post(RUTA).send({ pregunta: "¿Qué hay en la agenda?", historial: [] }).expect(200);
+    expect(planeacion.body.texto).toMatch(/^Hay 1 visita pendiente.*INM-00020 .*, Campo \(demo\)/s);
   });
 
   it("si el servidor de inferencia está ocupado o no existe, también responde con plantilla", async () => {

@@ -1,49 +1,101 @@
 // Consulta pública: solo agregados por zona, sin inmuebles ni hogares (Ley 1581).
 
 import { useMemo } from "react";
-import { NIVELES, type NivelRiesgo } from "@cauce/contrato";
-import { COLOR_AMENAZA, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, numero } from "../ui";
+import { NIVELES } from "@cauce/contrato";
+import { Chip, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, numero } from "../ui";
 import { useCauce } from "../estado/cauce";
+import { resumenPublico, tramoZona } from "../api/publico";
+import { inmueblesVigentesMock, MODO } from "../api/cliente";
+import { CONTACTOS, MENSAJE_SIN_PUNTO_ENCUENTRO, QUE_HACER, SI_PASA } from "../ficha/contenido";
+
+/** Resumen por zona de la consulta pública: con la API llega agregado (GET /publico/zonas); con los datos de ejemplo se
+ * arma aquí con la misma forma (con los inmuebles completos del mock, porque cuenta personas). Lo usan la lista y el
+ * color del mapa. */
+export function useResumenPublico() {
+  const { datos, publico, resultadoPorId } = useCauce();
+  return useMemo(() => {
+    const local = MODO === "mock" && datos ? resumenPublico(datos.zonas, inmueblesVigentesMock(), (id) => resultadoPorId.get(id)?.nivel) : [];
+    const resumen = publico?.resumen ?? local;
+    return [...resumen].sort((a, b) => b.inmuebles_por_nivel.critico - a.inmuebles_por_nivel.critico || b.inmuebles_por_nivel.alto - a.inmuebles_por_nivel.alto);
+  }, [datos, publico, resultadoPorId]);
+}
 
 export function Publico() {
-  const { datos, resultadoPorId } = useCauce();
-  const zonas = useMemo(() => {
-    if (!datos) return [];
-    const resumen = new Map<string, { nombre: string; tipo: keyof typeof COLOR_AMENAZA; localidad: string; niveles: Record<NivelRiesgo, number>; personas: number }>();
-    for (const f of datos.zonas.features) {
-      const p = f.properties;
-      if (!resumen.has(p.id_zona)) resumen.set(p.id_zona, { nombre: p.nombre_zona, tipo: p.tipo_amenaza, localidad: p.localidad, niveles: { bajo: 0, medio: 0, alto: 0, critico: 0 }, personas: 0 });
-    }
-    for (const inm of datos.inmuebles) {
-      const z = resumen.get(inm.id_zona);
-      const r = resultadoPorId.get(inm.id_inmueble);
-      if (!z || !r) continue;
-      z.niveles[r.nivel]++;
-      z.personas += inm.num_personas;
-    }
-    return [...resumen.entries()].sort((a, b) => b[1].niveles.critico - a[1].niveles.critico || b[1].niveles.alto - a[1].niveles.alto);
-  }, [datos, resultadoPorId]);
+  const zonas = useResumenPublico();
+  const { filtros, setFiltros } = useCauce();
 
   return (
     <div className="publico ui-aparecer">
       <p className="publico__nota">Vista de consulta pública: el riesgo se muestra agregado por zona. No incluye inmuebles ni datos de las familias.</p>
       <ul className="publico__zonas">
-        {zonas.map(([id, z]) => {
-          const total = NIVELES.reduce((s, n) => s + z.niveles[n], 0);
+        {zonas.map((z) => {
+          const niveles = z.inmuebles_por_nivel;
+          const total = NIVELES.reduce((s, n) => s + niveles[n], 0);
+          const elegida = filtros.id_zona === z.id_zona;
           return (
-            <li key={id} className="publico__zona">
-              <div className="publico__cabecera">
+            <li key={z.id_zona}>
+              {/* Al elegir una zona el mapa se acerca a ella y marca su contorno; volver a tocarla la suelta. */}
+              <button
+                type="button"
+                className="publico__zona"
+                aria-pressed={elegida}
+                title={elegida ? "Volver a ver todas las zonas" : "Ver esta zona en el mapa"}
+                onClick={() => setFiltros({ ...filtros, id_zona: elegida ? "" : z.id_zona })}
+              >
+              <span className="publico__cabecera">
                 <span>
-                  <IconoAmenaza tipo={z.tipo} tamano={18} /> <strong>{z.nombre}</strong>
+                  <IconoAmenaza tipo={z.tipo_amenaza} tamano={18} /> <strong>{z.nombre_zona}</strong>
+                  {z.alerta_activa && (
+                    <>
+                      {" "}
+                      <Chip color="var(--senal-alerta)">Alerta por lluvia</Chip>
+                    </>
+                  )}
                 </span>
-                <span className="publico__sub">{ETIQUETA_AMENAZA[z.tipo]} · {z.localidad.replace("Localidad ", "")}</span>
-              </div>
-              <div className="publico__barra" aria-label={`${z.niveles.critico} críticos, ${z.niveles.alto} altos, ${z.niveles.medio} medios, ${z.niveles.bajo} bajos`}>
-                {[...NIVELES].reverse().map((n) => (z.niveles[n] ? <span key={n} style={{ flex: z.niveles[n], background: COLOR_NIVEL[n] }} title={`${z.niveles[n]} ${n}`} /> : null))}
-              </div>
-              <span className="publico__sub">
-                {numero(total)} inmuebles · {numero(z.personas)} personas expuestas · {numero(z.niveles.critico)} en riesgo crítico
+                <span className="publico__sub">
+                  {ETIQUETA_AMENAZA[z.tipo_amenaza]} · {z.localidad.replace("Localidad ", "")} · Riesgo de la zona:{" "}
+                  <strong style={{ color: COLOR_NIVEL[tramoZona(z).nivel] }}>{tramoZona(z).etiqueta.toLowerCase()}</strong>
+                </span>
               </span>
+              <span className="publico__barra" aria-label={`${niveles.critico} críticos, ${niveles.alto} altos, ${niveles.medio} medios, ${niveles.bajo} bajos`}>
+                {[...NIVELES].reverse().map((n) => (niveles[n] ? <span key={n} style={{ flex: niveles[n], background: COLOR_NIVEL[n] }} title={`${niveles[n]} ${n}`} /> : null))}
+              </span>
+              <span className="publico__sub">
+                {numero(total)} inmuebles · {numero(z.personas_expuestas)} personas expuestas · {numero(niveles.critico)} en riesgo crítico
+              </span>
+              </button>
+              {/* Al elegir la zona: qué hacer si se vive en ella. Consejos generales por amenaza, nada de una vivienda. */}
+              {elegida && (
+                <section className="publico__hacer ui-aparecer" aria-label={`Qué hacer si vives en ${z.nombre_zona}`}>
+                  <h3>Qué hacer si vives aquí</h3>
+                  {z.barrios.length > 0 && <p className="publico__sub">Barrios: {z.barrios.join(", ")}</p>}
+                  <p className={z.alerta_activa ? "publico__urgente publico__urgente--alerta" : "publico__urgente"}>
+                    {z.alerta_activa && <strong>Hay alerta por lluvia en esta zona. </strong>}
+                    <strong>{SI_PASA[z.tipo_amenaza].titulo}:</strong> {SI_PASA[z.tipo_amenaza].accion}
+                  </p>
+                  <h4>Desde ya</h4>
+                  <ul>
+                    {QUE_HACER[z.tipo_amenaza].antes.map((t) => (
+                      <li key={t}>{t}</li>
+                    ))}
+                  </ul>
+                  <h4>Durante la emergencia</h4>
+                  <ul>
+                    {QUE_HACER[z.tipo_amenaza].durante.map((t) => (
+                      <li key={t}>{t}</li>
+                    ))}
+                  </ul>
+                  <p className="publico__sub">{MENSAJE_SIN_PUNTO_ENCUENTRO}</p>
+                  <div className="publico__llamar">
+                    {CONTACTOS.map((c) => (
+                      <a key={c.telefono} className="ui-boton ui-boton--secundario ui-boton--s" href={`tel:${c.telefono}`}>
+                        {c.nombre}: {c.telefono}
+                      </a>
+                    ))}
+                  </div>
+                  <p className="publico__sub">El riesgo de cada vivienda no se publica: cada familia lo recibe en su ficha, en la visita técnica.</p>
+                </section>
+              )}
             </li>
           );
         })}

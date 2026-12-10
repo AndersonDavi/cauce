@@ -71,11 +71,13 @@ export interface Escena3d {
 export const reloj = { t: 0 };
 /** Zonas que pasan los filtros (null: todas). Los efectos de otras zonas no se dibujan. */
 export const filtroEscena: { zonas: Set<string> | null } = { zonas: null };
+/** Zonas que tocan la pantalla (null: sin calcular). Las demás no se animan ni se dibujan: es trabajo que no se ve. */
+export const enPantalla: { zonas: Set<string> | null } = { zonas: null };
 /** Tema del mapa: en claro las llamas van con mezcla normal (la aditiva sobre fondo claro se lava a gris). */
 export const apariencia = { oscuro: true };
 /** Fracción de partículas que se dibuja (1: todas). El mapa la baja en equipos lentos; con menos de 0,5 no hay humo. */
 export const calidad = { factor: 1 };
-const seVe = (id: string) => !filtroEscena.zonas || filtroEscena.zonas.has(id);
+const seVe = (id: string) => (!filtroEscena.zonas || filtroEscena.zonas.has(id)) && (!enPantalla.zonas || enPantalla.zonas.has(id));
 
 export const suave = (x: number) => {
   const k = Math.min(1, Math.max(0, x));
@@ -86,14 +88,17 @@ const frac = (x: number) => x - Math.floor(x);
 /** Medio ancho del cauce sin crecida (m). */
 export const BASE_RIO = 6;
 export const CICLO_AGUA = 12;
-/** Inundación: llueve, el agua llena la franja alta (a) y luego la media (b), se sostiene y baja. */
+/**
+ * Inundación: llueve, el agua llena la franja alta (a), se sostiene y baja. La franja media (b) queda sin agua: es
+ * una franja de planeación de cientos de metros, mucho más de lo que se desborda un arroyo.
+ */
 export function estadoAgua(t: number) {
   const c = (t % CICLO_AGUA) / CICLO_AGUA;
-  const baja = 1 - suave((c - 0.8) / 0.2);
+  const baja = 1 - suave((c - 0.7) / 0.3);
   return {
-    a: suave(c / 0.35) * baja,
-    b: suave((c - 0.35) / 0.25) * baja,
-    sube: suave(c / 0.05) * (1 - suave((c - 0.52) / 0.08)),
+    a: suave(c / 0.6) * baja,
+    b: 0,
+    sube: suave(c / 0.05) * (1 - suave((c - 0.62) / 0.08)),
     lluvia: suave(c / 0.04) * (1 - suave((c - 0.58) / 0.14)),
   };
 }
@@ -670,10 +675,12 @@ export function capaEscena3d(id: string, escena3d: Escena3d): CustomLayerInterfa
             fy + 1.5 + u * (13 + 12 * s1) * (0.5 + 0.5 * arde),
             fz + Math.sin(ang) * r,
             (21 - 15 * u) * (0.75 + 0.5 * s3) * arde,
-            1 - 0.15 * frio,
-            0.96 - 0.34 * tibio - 0.46 * frio,
-            0.62 - 0.5 * tibio - 0.09 * frio,
-            Math.min(1, u * 10) * (1 - u) * (oscuro ? 0.8 : 0.95),
+            // En claro no hay mezcla aditiva: sobre el suelo pálido el amarillo se pierde, así que la llama va más
+            // roja, más opaca y aguanta más antes de desvanecerse.
+            oscuro ? 1 - 0.15 * frio : 1 - 0.22 * frio,
+            oscuro ? 0.96 - 0.34 * tibio - 0.46 * frio : 0.7 - 0.36 * tibio - 0.26 * frio,
+            oscuro ? 0.62 - 0.5 * tibio - 0.09 * frio : 0.1 - 0.08 * tibio,
+            Math.min(1, u * 10) * (oscuro ? (1 - u) * 0.8 : 1 - u * u),
           );
         }
         for (let k = 0; k < CHISPAS; k++) {
@@ -684,7 +691,7 @@ export function capaEscena3d(id: string, escena3d: Escena3d): CustomLayerInterfa
           }
           const [s0, s1, s2, s3] = [sBrillo[n * 4]!, sBrillo[n * 4 + 1]!, sBrillo[n * 4 + 2]!, sBrillo[n * 4 + 3]!];
           const u = frac(t / (1.5 + s1) + s0);
-          poner(brillo, n, fx + Math.sin(u * 9 + s2 * 6.28) * 5 + 12 * u, fy + 4 + u * (35 + 25 * s3), fz + Math.cos(u * 7 + s3 * 6.28) * 5, 1.9 * arde, 1, 0.8, 0.35, (1 - u) * arde);
+          poner(brillo, n, fx + Math.sin(u * 9 + s2 * 6.28) * 5 + 12 * u, fy + 4 + u * (35 + 25 * s3), fz + Math.cos(u * 7 + s3 * 6.28) * 5, (oscuro ? 1.9 : 2.6) * arde, oscuro ? 1 : 0.9, oscuro ? 0.8 : 0.28, oscuro ? 0.35 : 0.04, (1 - u) * arde);
         }
         for (let k = 0; k < HUMOS; k++) {
           const n = i * HUMOS + k;

@@ -23,4 +23,6 @@ RUN npm run build -w @cauce/web
 FROM nginx:alpine
 COPY infra/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
+# Logo de los correos en PNG (Gmail no muestra SVG): queda en <URL_WEB>/correo/logo.png.
+COPY infra/correo /usr/share/nginx/html/correo
 EXPOSE 80

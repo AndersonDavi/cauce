@@ -1,18 +1,23 @@
 import type { Carga, ConjuntoDatos, EntradaAuditoria, ParametrosModelo, Plan, Visita } from "@cauce/contrato";
+import type { ProgramadaGuardada } from "./almacen.js";
 import type { Almacen, DatosConjunto, RegistroFicha, RegistroNotificacion, Version } from "./almacen.js";
 
 /** Almacén en el proceso: para desarrollo y tests. Se pierde al reiniciar. */
 export class AlmacenMemoria implements Almacen {
   private readonly versiones: Version[] = [];
+  /** Versión en uso de cada conjunto. */
+  private readonly enUso = new Map<ConjuntoDatos, string>();
   private parametrosModelo: ParametrosModelo | null = null;
   private readonly listaPlanes: Plan[] = [];
   private readonly entradas: EntradaAuditoria[] = [];
   private readonly registros: RegistroNotificacion[] = [];
   private readonly fichas: RegistroFicha[] = [];
   private readonly listaVisitas: Visita[] = [];
+  private listaProgramadas: ProgramadaGuardada[] = [];
 
   async guardarVersion(version: Version): Promise<void> {
     this.versiones.push(version);
+    if (version.carga.estado === "lista" && version.datos !== null) this.enUso.set(version.conjunto, version.carga.id_carga);
   }
 
   async cargas(): Promise<Carga[]> {
@@ -24,13 +29,17 @@ export class AlmacenMemoria implements Almacen {
   }
 
   async vigente<C extends ConjuntoDatos>(conjunto: C): Promise<{ carga: Carga; datos: DatosConjunto[C] } | null> {
-    for (let i = this.versiones.length - 1; i >= 0; i--) {
-      const v = this.versiones[i]!;
-      if (v.conjunto === conjunto && v.carga.estado === "lista" && v.datos !== null) {
-        return { carga: v.carga, datos: v.datos as DatosConjunto[C] };
-      }
-    }
-    return null;
+    const id = this.enUso.get(conjunto);
+    const v = id ? this.versiones.find((x) => x.carga.id_carga === id) : undefined;
+    return v && v.datos !== null ? { carga: v.carga, datos: v.datos as DatosConjunto[C] } : null;
+  }
+
+  async idsVigentes(): Promise<Partial<Record<ConjuntoDatos, string>>> {
+    return Object.fromEntries(this.enUso);
+  }
+
+  async usarVersion(conjunto: ConjuntoDatos, id_carga: string): Promise<void> {
+    this.enUso.set(conjunto, id_carga);
   }
 
   async totalCargas(): Promise<number> {
@@ -114,5 +123,18 @@ export class AlmacenMemoria implements Almacen {
 
   async visitas(): Promise<Visita[]> {
     return this.listaVisitas.map((v) => ({ ...v }));
+  }
+
+  async guardarProgramada(p: ProgramadaGuardada): Promise<void> {
+    if (this.listaProgramadas.some((x) => x.id_programada === p.id_programada)) throw new Error(`Ya existe ${p.id_programada}`);
+    this.listaProgramadas.push({ ...p });
+  }
+
+  async programadas(): Promise<ProgramadaGuardada[]> {
+    return this.listaProgramadas.map((p) => ({ ...p }));
+  }
+
+  async quitarProgramada(id_programada: string): Promise<void> {
+    this.listaProgramadas = this.listaProgramadas.filter((p) => p.id_programada !== id_programada);
   }
 }

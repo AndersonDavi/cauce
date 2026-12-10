@@ -1,13 +1,13 @@
 // Geometrías derivadas para el mapa: huellas de los inmuebles (cajas en 3D), puntos de etiqueta de las zonas y el contorno
 // de lo que cubren los filtros de zona, localidad o barrio.
 
-import type { FeatureCollection, Inmueble, Linea, NivelRiesgo, Poligono, Posicion, ResultadoInmueble, TipoAmenaza, ZonasGeoJSON } from "@cauce/contrato";
+import type { FeatureCollection, InmuebleMapa, Linea, NivelRiesgo, Poligono, Posicion, ResultadoInmueble, TipoAmenaza, ZonasGeoJSON } from "@cauce/contrato";
 
 const M_POR_GRADO_LAT = 110_540;
 
 /** Huella cuadrada de cada inmueble (lado según área por piso) para extruirlo en 3D. */
 export function huellas(
-  inmuebles: Inmueble[],
+  inmuebles: InmuebleMapa[],
   resultados: Map<string, ResultadoInmueble>,
   visibles: Set<string>,
 ): FeatureCollection<Poligono, { id: string; nivel: NivelRiesgo; alto: number; visible: 0 | 1 }> {
@@ -44,6 +44,19 @@ export function etiquetasZonas(zonas: { features: { geometry: { type: string; co
         geometry: { type: "Point" as const, coordinates: norte },
         properties: { id_zona: f.properties.id_zona, nombre, tipo_amenaza: f.properties.tipo_amenaza },
       };
+    });
+  return { type: "FeatureCollection" as const, features };
+}
+
+/** Centro de cada zona (promedio de los vértices de su polígono): donde va el punto de riesgo de la vista pública. */
+export function centrosZonas(zonas: Parameters<typeof etiquetasZonas>[0]) {
+  const features = zonas.features
+    .filter((f) => f.properties.elemento === "zona" && f.properties.nivel_amenaza === "media" && f.geometry.type === "Polygon")
+    .map((f) => {
+      const anillo = (f.geometry.coordinates as Posicion[][])[0]!.slice(0, -1);
+      const x = anillo.reduce((s, p) => s + p[0], 0) / anillo.length;
+      const y = anillo.reduce((s, p) => s + p[1], 0) / anillo.length;
+      return { type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [x, y] }, properties: { id_zona: f.properties.id_zona } };
     });
   return { type: "FeatureCollection" as const, features };
 }

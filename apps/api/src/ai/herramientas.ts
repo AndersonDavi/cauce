@@ -4,7 +4,8 @@
 
 import { z } from "zod";
 import { NIVELES, type Contribucion, type Factor, type Inmueble, type ResultadoInmueble } from "@cauce/contrato";
-import { ETIQUETA_MEDIDA, PARAMETROS_PLAN_POR_DEFECTO, asignarMedida, calcularIndicadores, generarPlan } from "@cauce/motor";
+import { ETIQUETA_MEDIDA, ETIQUETA_MOTIVO, PARAMETROS_PLAN_POR_DEFECTO, asignarMedida, calcularIndicadores, generarPlan, motivosDeVisita } from "@cauce/motor";
+import { hoyColombia } from "../visits/visitas.tipos.js";
 import { pasaFiltros } from "../model/filtros.js";
 import { TIPOS_AMENAZA } from "../model/modelo.tipos.js";
 import type { Accion, ContextoChat, Fallo, Herramienta, HerramientaUsada } from "./chat.tipos.js";
@@ -26,6 +27,7 @@ const IR = {
   plan: { etiqueta: "Ver el plan", ruta: "#/territorio?pestana=plan" },
   modelo: { etiqueta: "Ver los datos del modelo", ruta: "#/territorio?pestana=datos" },
   cargas: { etiqueta: "Ir a Cargar datos", ruta: "#/cargas" },
+  agenda: { etiqueta: "Ver la ruta en el mapa", ruta: "#/territorio" },
 } as const satisfies Record<string, Accion>;
 const dosDecimales = (n: number) => Math.round(n * 100) / 100;
 const idsDeZona = (c: ContextoChat) => [...new Set(c.calculo.zonas.features.map((f) => f.properties.id_zona))];
@@ -86,7 +88,24 @@ const FACTORES = [
 const herramienta = <A, R>(h: Herramienta<A, R>): Herramienta => h as unknown as Herramienta;
 const fallo = (error: string, mas: Record<string, unknown> = {}): Fallo => ({ error, ...mas });
 
+const MAXIMO_AGENDA = 15;
+const DIAS = { hoy: 0, manana: 1 } as const;
+/** "jueves, 10 de diciembre" para una fecha AAAA-MM-DD. */
+const diaLargo = (fecha: string) => new Date(`${fecha}T12:00:00-05:00`).toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Bogota" });
+
+/** Lo que devuelve mi_agenda (también lo usa la plantilla sin modelo). */
+export interface AgendaConsulta {
+  de: "tu agenda" | "agenda de todos los funcionarios";
+  hoy: string;
+  pendientes: number;
+  pendientes_hoy: number;
+  atrasadas: number;
+  hechas_hoy: number;
+  visitas: { dia: string; fecha: string; id_inmueble: string; barrio: string; zona: string; nivel: string; posicion: number | null; por_que: string[]; funcionario?: string }[];
+}
+
 export const HERRAMIENTAS: Herramienta[] = [
+
   herramienta({
     nombre: "zonas_por_prioridad",
     descripcion:
@@ -122,7 +141,7 @@ export const HERRAMIENTAS: Herramienta[] = [
   herramienta({
     nombre: "detalle_zona",
     descripcion:
-      "Todo lo que se sabe de una zona: inmuebles por nivel de riesgo, su puesto entre las zonas, personas y población vulnerable en inmuebles de riesgo crítico o alto, variables que más pesan en el riesgo, medida que más asigna el modelo y emergencias registradas.",
+      "Todo lo que se sabe de una zona: inmuebles por nivel de riesgo, su puesto entre las zonas, personas en inmuebles de riesgo crítico o alto, variables que más pesan en el riesgo, medida que más asigna el modelo y emergencias registradas. No trae menores, adultos mayores ni personas con discapacidad por zona.",
     argumentos: z.object({ id_zona: texto }),
     esquema: { type: "object", properties: { id_zona: propiedadZona }, required: ["id_zona"] },
     ejecutar: ({ id_zona }, c) => {
@@ -138,14 +157,15 @@ export const HERRAMIENTAS: Herramienta[] = [
   herramienta({
     nombre: "indicadores",
     descripcion:
-      "Cuántos inmuebles y cuántas personas (con menores de 5 años, adultos mayores y personas con discapacidad) hay en cada nivel de riesgo. Sin filtros, de toda la ciudad; con filtros, de una zona, un tipo de amenaza, una localidad o un barrio.",
+      "Cuántos inmuebles y cuántas personas hay en cada nivel de riesgo. Sin filtros, de toda la ciudad y con menores de 5 años, adultos mayores y personas con discapacidad (null en un nivel con muy pocos inmuebles); con filtros (una zona, un tipo de amenaza, una localidad o un barrio), sin esos tres grupos, que no se dan por zona.",
     argumentos: z.object({ id_zona: texto.optional(), tipo_amenaza: amenaza.optional(), localidad: texto.optional(), barrio: texto.optional() }),
     esquema: { type: "object", properties: { id_zona: propiedadZona, tipo_amenaza: propiedadAmenaza, localidad: { type: "string" }, barrio: { type: "string" } } },
     ejecutar: (filtros, c) => {
       const inmuebles = c.calculo.inmuebles.filter((i) => pasaFiltros(i, undefined, { ...filtros, id_zona: filtros.id_zona?.toUpperCase() }));
       if (!inmuebles.length) return fallo("Ningún inmueble cumple esos filtros", { zonas_que_existen: idsDeZona(c) });
       const ids = new Set(inmuebles.map((i) => i.id_inmueble));
-      return { inmuebles: inmuebles.length, por_nivel: calcularIndicadores({ inmuebles }, c.calculo.resultados.filter((r) => ids.has(r.id_inmueble))) };
+      const conFiltros = Object.values(filtros).some(Boolean);
+      return { inmuebles: inmuebles.length, por_nivel: calcularIndicadores({ inmuebles }, c.calculo.resultados.filter((r) => ids.has(r.id_inmueble)), { conFiltros }) };
     },
     resumir: (r) => `${num(r.inmuebles)} inmuebles, ${num(r.por_nivel.critico.inmuebles)} críticos`,
     accion: IR.prioridad,
@@ -206,7 +226,7 @@ export const HERRAMIENTAS: Herramienta[] = [
   herramienta({
     nombre: "simular_plan",
     descripcion:
-      "Simula el plan de prevención con un presupuesto: cuántos inmuebles críticos hay antes y después, cuántos inmuebles y personas bajan de nivel, cuánto cuesta y qué zonas se atienden primero con qué medida. Sirve para responder cuántos inmuebles críticos bajarían de nivel si se ejecuta el plan.",
+      "Simula el plan de prevención con un presupuesto: cuántos inmuebles críticos hay antes y después, cuántos inmuebles y personas bajan de nivel, cuánto se invierte, cuánto costaría atender todo y qué zonas se atienden primero con qué medida. Sirve para responder cuántos inmuebles críticos bajarían de nivel si se ejecuta el plan y las preguntas de presupuesto o costos.",
     argumentos: z.object({ presupuesto_millones_cop: z.number().positive().max(10_000_000).optional() }),
     esquema: { type: "object", properties: { presupuesto_millones_cop: { type: "number", description: `Presupuesto en millones de pesos (por defecto ${millones(PARAMETROS_PLAN_POR_DEFECTO.presupuesto_cop)})` } } },
     ejecutar: ({ presupuesto_millones_cop }, c) => {
@@ -218,6 +238,13 @@ export const HERRAMIENTAS: Herramienta[] = [
         c.calculo.resultados,
       );
       const dentro = plan.zonas.filter((z) => z.dentro_presupuesto);
+      // Lo mismo que el tope del deslizador de la pestaña Plan (estado/cauce.tsx): el plan sin límite de presupuesto.
+      const costoTodo = generarPlan(
+        { inmuebles: c.calculo.inmuebles, zonas: c.calculo.zonas, costos: c.costos },
+        { ...PARAMETROS_PLAN_POR_DEFECTO, modelo: c.parametros, presupuesto_cop: Number.MAX_SAFE_INTEGER },
+        { id_plan: "simulacion", id_carga: c.calculo.id_carga, autor: "asistente", fecha: "" },
+        c.calculo.resultados,
+      ).plan.meta.costo_total_cop;
       return {
         presupuesto_millones_cop: millones(presupuesto_cop),
         inmuebles_criticos_antes: plan.meta.criticos_antes,
@@ -226,6 +253,7 @@ export const HERRAMIENTAS: Herramienta[] = [
         personas_en_esos_inmuebles: plan.meta.personas_bajan,
         ...plan.meta.vulnerables_bajan,
         costo_total_millones_cop: millones(plan.meta.costo_total_cop),
+        costo_de_atender_todo_millones_cop: millones(costoTodo),
         zonas_atendidas: plan.meta.zonas_atendidas,
         intervenciones_dentro_del_presupuesto: dentro.length,
         intervenciones_que_no_caben: plan.zonas.length - dentro.length,
@@ -235,7 +263,6 @@ export const HERRAMIENTAS: Herramienta[] = [
           nombre_zona: nombreDeZona(c, z.id_zona),
           medida: ETIQUETA_MEDIDA[z.medida],
           inmuebles: z.inmuebles.length,
-          personas: z.personas,
           costo_millones_cop: millones(z.costo_cop),
           criticos_antes: z.criticos_antes,
           criticos_despues: z.criticos_despues,
@@ -302,6 +329,48 @@ export const HERRAMIENTAS: Herramienta[] = [
     }),
     resumir: (r) => `${num(r.conjuntos.length)} conjuntos`,
     accion: IR.cargas,
+  }),
+  herramienta({
+    nombre: "mi_agenda",
+    descripcion:
+      "La agenda de visitas de campo: qué viviendas hay que visitar y qué día, cuántas quedan pendientes, cuántas para hoy y cuántas están atrasadas. Al funcionario de campo le da su propia agenda; a planeación, la de todos. Úsala cuando pregunten por la agenda, las visitas pendientes o la ruta del día.",
+    argumentos: z.object({ dia: z.enum(["hoy", "manana", "pendientes"]).default("pendientes") }),
+    esquema: { type: "object", properties: { dia: { type: "string", enum: ["hoy", "manana", "pendientes"], description: "hoy, manana o todas las pendientes (por defecto)" } } },
+    ejecutar: ({ dia }, c): AgendaConsulta | Fallo => {
+      if (!c.usuario) return fallo("No se sabe quién pregunta: la agenda necesita la sesión");
+      const propia = c.usuario.rol === "campo";
+      const hoy = hoyColombia();
+      const manana = hoyColombia(new Date(Date.now() + 86_400_000));
+      const pendientes = c.agenda.filter((p) => !p.id_visita);
+      const elegidas = pendientes.filter((p) => (dia === "pendientes" ? true : p.fecha === (dia === "hoy" ? hoy : manana) || (dia === "hoy" && p.fecha < hoy)));
+      const inmueble = new Map(c.calculo.inmuebles.map((i) => [i.id_inmueble, i]));
+      return {
+        de: propia ? "tu agenda" : "agenda de todos los funcionarios",
+        hoy: diaLargo(hoy),
+        pendientes: pendientes.length,
+        pendientes_hoy: pendientes.filter((p) => p.fecha === hoy).length,
+        atrasadas: pendientes.filter((p) => p.fecha < hoy).length,
+        hechas_hoy: c.agenda.filter((p) => p.id_visita && p.fecha === hoy).length,
+        visitas: elegidas.slice(0, MAXIMO_AGENDA).map((p) => {
+          const inm = inmueble.get(p.id_inmueble);
+          const r = c.calculo.porId.get(p.id_inmueble);
+          const motivos = inm && r ? (motivosDeVisita(inm, r.nivel) ?? []) : [];
+          return {
+            dia: p.fecha < hoy ? "atrasada" : p.fecha === hoy ? "hoy" : p.fecha === manana ? "mañana" : "",
+            fecha: diaLargo(p.fecha),
+            id_inmueble: p.id_inmueble,
+            barrio: inm?.barrio ?? "sin dato",
+            zona: inm ? nombreDeZona(c, inm.id_zona) : "sin dato",
+            nivel: r?.nivel ?? "sin dato",
+            posicion: r?.posicion ?? null,
+            por_que: motivos.map((m) => ETIQUETA_MOTIVO[m]),
+            ...(propia ? {} : { funcionario: p.funcionario }),
+          };
+        }),
+      };
+    },
+    resumir: (r) => ("error" in r ? "sin agenda" : `${num(r.pendientes)} pendientes`),
+    accion: IR.agenda,
   }),
 ];
 

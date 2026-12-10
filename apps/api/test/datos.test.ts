@@ -1,13 +1,13 @@
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Carga, CostoReferencia, EventoHistorico, Hogar, Inmueble, InmueblesGeoJSON, ResultadoInmueble, ZonasGeoJSON } from "@cauce/contrato";
+import { CAMPOS_PERSONAS, type Carga, type CostoReferencia, type EventoHistorico, type InmuebleMapa, type InmueblesGeoJSON, type ResultadoInmueble, type ZonasGeoJSON } from "@cauce/contrato";
 import { crearPrueba, type Prueba } from "./ayudas.js";
 
 const RUTAS_DE_DATOS = ["/zonas", "/inmuebles", "/inmuebles/INM-00001", "/eventos", "/costos"];
 
 let prueba: Prueba;
 const api = () => prueba.como("campo");
-const inmueblesCon = async (filtros: Record<string, string>): Promise<Inmueble[]> => {
+const inmueblesCon = async (filtros: Record<string, string>): Promise<InmuebleMapa[]> => {
   const geo: InmueblesGeoJSON = (await api().get("/api/v1/inmuebles").query(filtros).expect(200)).body;
   return geo.features.map((f) => f.properties);
 };
@@ -39,7 +39,7 @@ describe("zonas, eventos y costos vigentes", () => {
 });
 
 describe("inmuebles", () => {
-  let todos: Inmueble[];
+  let todos: InmuebleMapa[];
   beforeAll(async () => {
     todos = await inmueblesCon({});
   });
@@ -60,10 +60,11 @@ describe("inmuebles", () => {
     expect(geo.features[0]!.properties).toMatchObject({ id_inmueble: "INM-00001", barrio: "San Isidro", id_zona: "ZI-01", marcas: expect.any(Array) });
   });
 
-  it("la lista no trae datos de hogares", async () => {
+  it("la lista no trae datos de hogares ni de las personas de cada inmueble", async () => {
     const texto = (await api().get("/api/v1/inmuebles").expect(200)).text;
     expect(texto).not.toContain("id_hogar");
     expect(texto).not.toContain("telefono");
+    for (const campo of CAMPOS_PERSONAS) expect(texto).not.toContain(`"${campo}"`);
   });
 
   it("filtra por localidad y por barrio, sin importar mayúsculas ni tildes", async () => {
@@ -126,14 +127,17 @@ describe("inmuebles", () => {
 });
 
 describe("ficha de un inmueble", () => {
-  it("trae el inmueble, su resultado y sus hogares", async () => {
-    const ficha: { inmueble: Inmueble; resultado: ResultadoInmueble; hogares: Hogar[] } = (await api().get("/api/v1/inmuebles/INM-00001").expect(200)).body;
-    expect(Object.keys(ficha).sort()).toEqual(["hogares", "inmueble", "resultado"]);
+  it("trae el inmueble y su resultado, sin hogares ni datos de sus personas", async () => {
+    const r = await api().get("/api/v1/inmuebles/INM-00001").expect(200);
+    const ficha: { inmueble: InmuebleMapa; resultado: ResultadoInmueble } = r.body;
+    expect(Object.keys(ficha).sort()).toEqual(["inmueble", "resultado"]);
     expect(ficha.inmueble).toMatchObject({ id_inmueble: "INM-00001", barrio: "San Isidro" });
     expect(ficha.resultado).toMatchObject({ id_inmueble: "INM-00001", puntaje: expect.any(Number), nivel: expect.any(String), posicion: expect.any(Number), contribuciones: expect.any(Array) });
-    expect(ficha.hogares).toHaveLength(ficha.inmueble.num_hogares);
-    expect(ficha.hogares.every((h) => h.id_inmueble === "INM-00001")).toBe(true);
-    expect(ficha.hogares[0]).toMatchObject({ id_hogar: "HOG-00001", telefono_enmascarado: expect.stringContaining("***") });
+    for (const campo of CAMPOS_PERSONAS) expect(ficha.inmueble).not.toHaveProperty(campo);
+    // (`grupo_sisben` y `num_personas` sí salen, pero como nombre de la variable de una contribución, sin su valor.)
+    for (const campo of ["id_hogar", "telefono", "jefe_hogar", "hogares"]) expect(r.text).not.toContain(campo);
+    // Las contribuciones sociales se nombran sin su valor: ni conteos, ni SISBÉN, ni tenencia.
+    expect(r.text).not.toMatch(/\d+ (menores|adultos mayores|personas|con discapacidad)|SISBÉN [A-D]|Tenencia: /);
 
     // El resultado de la ficha es el mismo de la lista priorizada.
     const resultados: ResultadoInmueble[] = (await api().get("/api/v1/resultados").expect(200)).body;
