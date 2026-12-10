@@ -1,7 +1,7 @@
 // Plan de prevención: cada inmueble en riesgo recibe una medida por reglas; se agrupan por zona y medida,
 // se ordenan por beneficio / costo y se eligen de forma greedy dentro del presupuesto.
 
-import type { CostoReferencia, EfectosMedidas, Inmueble, Medida, MetaReduccion, ParametrosPlan, Plan, PlanZona, Posicion, ResultadoInmueble } from "@cauce/contrato";
+import type { AlternativaMedida, CostoReferencia, EfectosMedidas, Inmueble, Medida, MetaReduccion, ParametrosPlan, Plan, PlanZona, Posicion, ResultadoInmueble } from "@cauce/contrato";
 import { PARAMETROS_POR_DEFECTO } from "@cauce/contrato";
 import { aplicarEfecto, asignarPosiciones, vulnerables, type DatosMotor, type Efecto } from "./riesgo.js";
 
@@ -107,6 +107,39 @@ export function asignarMedida(inm: Inmueble, r: Pick<ResultadoInmueble, "nivel" 
 
 function efectoDe(medida: Medida, efectos: EfectosMedidas): Efecto {
   return efectos[medida];
+}
+
+/** La otra opción para comparar: reubicar frente a mitigar. Vigilar y comunicar no se comparan. */
+export function alternativaDe(medida: Medida): Medida | null {
+  if (medida === "reubicar") return "mitigar_obra";
+  if (medida === "mitigar_obra" || medida === "mitigar_mejoramiento") return "reubicar";
+  return null;
+}
+
+/** Por qué se queda la medida elegida frente a la alternativa, con las cifras de las dos. */
+export function concluir(
+  elegida: { medida: Medida; costo_cop: number; criticos_antes: number; criticos_despues: number },
+  alt: { medida: Medida; costo_cop: number; criticos_despues: number },
+): string {
+  const baja = elegida.criticos_antes - elegida.criticos_despues;
+  const bajaAlt = elegida.criticos_antes - alt.criticos_despues;
+  const diferencia = alt.costo_cop - elegida.costo_cop;
+  const otra = ETIQUETA_MEDIDA[alt.medida].toLowerCase();
+  const esta = ETIQUETA_MEDIDA[elegida.medida].toLowerCase();
+  const costo = diferencia >= 0 ? `${pesos(diferencia)} más` : `${pesos(-diferencia)} menos`;
+  if (!elegida.criticos_antes) {
+    return diferencia > 0
+      ? `Sin inmuebles críticos: ${otra} costaría ${costo} para el mismo fin; se elige ${esta}.`
+      : `Sin inmuebles críticos: ${otra} costaría ${costo}, pero ${esta} es la medida que corresponde a esta amenaza.`;
+  }
+  const criticos = (n: number) => (n === 1 ? "1 crítico" : `${n} críticos`);
+  const mismos = baja === 1 ? "el mismo inmueble crítico" : `los mismos ${baja} críticos`;
+  const Otra = ETIQUETA_MEDIDA[alt.medida];
+  if (bajaAlt < baja) return `${Otra} costaría ${costo} y bajaría ${criticos(bajaAlt)} de ${elegida.criticos_antes} (con ${esta}, ${baja}): se elige ${esta} porque protege a más familias.`;
+  if (bajaAlt > baja) return `${Otra} bajaría ${criticos(bajaAlt)} de ${elegida.criticos_antes} (con ${esta}, ${baja}), pero costaría ${costo}: con ${esta} el presupuesto alcanza para más zonas.`;
+  if (diferencia > 0) return `${Otra} bajaría ${mismos}, pero costaría ${costo}: ${esta} logra lo mismo por menos.`;
+  if (elegida.medida === "reubicar") return `${Otra} costaría ${costo} y en el modelo bajaría ${mismos}, pero se mantiene reubicar: en ladera con amenaza alta y vivienda frágil una obra no garantiza que la casa resista (regla R1).`;
+  return `${Otra} costaría apenas ${costo} para el mismo efecto, pero se prefiere ${esta}: no saca a las familias de su barrio y la obra protege el tramo entero, no solo estas viviendas.`;
 }
 
 // ---------- Geometría para costos ----------
@@ -246,6 +279,16 @@ export function generarPlan(
     }
     const costo_cop = costoGrupo(g.medida, g.inmuebles, g.id_zona, geo, hogares, costos);
     const costoM = Math.max(1, costo_cop / 1_000_000);
+
+    // Comparación mitigar vs. reubicar: la otra opción sobre los mismos inmuebles.
+    let alternativa: AlternativaMedida | undefined;
+    const otra = alternativaDe(g.medida);
+    if (otra) {
+      const efecto = efectoDe(otra, parametros.efectos);
+      const criticosAlt = g.inmuebles.filter((inm) => aplicarEfecto(resultadosAntes.get(inm.id_inmueble)!, efecto, modelo).nivel === "critico").length;
+      const alt = { medida: otra, costo_cop: costoGrupo(otra, g.inmuebles, g.id_zona, geo, hogares, costos), criticos_despues: criticosAlt };
+      alternativa = { ...alt, conclusion: concluir({ medida: g.medida, costo_cop, criticos_antes, criticos_despues }, alt) };
+    }
     const suma = (k: "num_personas" | "menores_5" | "adultos_mayores" | "personas_discapacidad") => g.inmuebles.reduce((s, i) => s + i[k], 0);
     return {
       g,
@@ -264,6 +307,7 @@ export function generarPlan(
         costo_cop,
         criticos_antes,
         criticos_despues,
+        ...(alternativa ? { alternativa } : {}),
       },
     };
   });
