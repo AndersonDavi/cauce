@@ -748,20 +748,76 @@
   color: var(--apagado);
   opacity: 1;
 }
+.plan__cabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+}
 .plan__cifra {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
   margin: 0;
   font-size: var(--texto-m);
-  line-height: 1.3;
+  line-height: 1.25;
 }
 .plan__cifra strong {
-  font-size: 44px;
-  letter-spacing: -0.03em;
+  font-size: 56px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
+/* El porcentaje, como sello: lo primero que se lee después de la cifra. */
 .plan__porcentaje {
-  font-weight: 700;
+  flex: none;
+  padding: 6px 12px;
+  border-radius: var(--radio-pill);
+  background: var(--senal-ok);
+  color: #fff;
+  font-size: var(--texto-l);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
-.plan__personas,
+/* Cuánto del total de críticos baja: rojo lo que queda, verde lo que baja. */
+.plan__avance {
+  height: 10px;
+  border-radius: var(--radio-pill);
+  background: linear-gradient(90deg, var(--senal-ok) var(--avance), var(--riesgo-critico) var(--avance));
+  transition: background var(--medio) var(--curva);
+}
+.plan__personas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--esp-2);
+  margin: var(--esp-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.plan__persona {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--esp-2) var(--esp-3);
+  border-radius: var(--radio-m);
+  background: rgba(127, 127, 127, 0.14);
+  font-size: var(--texto-xs);
+  line-height: 1.25;
+}
+.plan__persona strong {
+  font-size: var(--texto-xl);
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.plan__persona--total {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--esp-2);
+  font-size: var(--texto-s);
+}
 .plan__costo {
   margin: 0;
   font-size: var(--texto-s);
@@ -1631,4 +1687,16 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+/* Celular: en las pantallas sin mapa (Avisos, Cargar datos, Visitas, Gestores, Perfil), Tino flota sobre el final del
+   contenido. Un relleno al final del contenedor que hace scroll deja subir lo último por encima de él. */
+@media (max-width: 900px) {
+  .avisos,
+  .carga,
+  .visitas,
+  .perfil,
+  .gestores {
+    padding-bottom: 96px;
+  }
 }

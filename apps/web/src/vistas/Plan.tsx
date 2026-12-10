@@ -137,21 +137,52 @@ export function Plan() {
     <div className="plan ui-aparecer">
       <section className="plan__meta" aria-live="polite">
         <span className="plan__pregunta">¿Cuántos inmuebles críticos bajarían de nivel?</span>
-        <p className="plan__cifra">
-          <strong>
-            <NumeroAnimado valor={m.inmuebles_bajan} formato={numero} />
-          </strong>{" "}
-          de {numero(m.criticos_antes)} inmuebles críticos bajan de nivel
-          <span className="plan__porcentaje"> (−{porcentaje(m.inmuebles_bajan, m.criticos_antes)})</span>
-        </p>
-        <p className="plan__personas">
-          <NumeroAnimado valor={m.personas_bajan} formato={numero} /> personas salen de riesgo crítico
-          {m.vulnerables_bajan.menores_5 === null
-            ? "."
-            : `: ${numero(m.vulnerables_bajan.menores_5)} menores de 5, ${numero(m.vulnerables_bajan.adultos_mayores ?? 0)} adultos mayores y ${numero(m.vulnerables_bajan.personas_discapacidad ?? 0)} con discapacidad.`}
-        </p>
+        {/* La respuesta de un vistazo: la cifra, cuánto es del total (barra) y a quiénes protege. */}
+        <div className="plan__cabeza">
+          <p className="plan__cifra">
+            <strong>
+              <NumeroAnimado valor={m.inmuebles_bajan} formato={numero} />
+            </strong>
+            <span>
+              de {numero(m.criticos_antes)} críticos
+              <br />
+              bajan de nivel
+            </span>
+          </p>
+          <span className="plan__porcentaje">−{porcentaje(m.inmuebles_bajan, m.criticos_antes)}</span>
+        </div>
+        <div
+          className="plan__avance"
+          role="img"
+          aria-label={`${numero(m.inmuebles_bajan)} de ${numero(m.criticos_antes)} inmuebles críticos bajan de nivel`}
+          style={{ ["--avance" as string]: `${m.criticos_antes ? (m.inmuebles_bajan / m.criticos_antes) * 100 : 0}%` }}
+        />
+        <ul className="plan__personas" aria-label="Personas que salen de riesgo crítico">
+          <li className="plan__persona plan__persona--total">
+            <strong>
+              <NumeroAnimado valor={m.personas_bajan} formato={numero} />
+            </strong>
+            <span>personas salen de riesgo crítico</span>
+          </li>
+          {m.vulnerables_bajan.menores_5 !== null && (
+            <>
+              <li className="plan__persona">
+                <strong>{numero(m.vulnerables_bajan.menores_5)}</strong>
+                <span>menores de 5</span>
+              </li>
+              <li className="plan__persona">
+                <strong>{numero(m.vulnerables_bajan.adultos_mayores ?? 0)}</strong>
+                <span>adultos mayores</span>
+              </li>
+              <li className="plan__persona">
+                <strong>{numero(m.vulnerables_bajan.personas_discapacidad ?? 0)}</strong>
+                <span>con discapacidad</span>
+              </li>
+            </>
+          )}
+        </ul>
         <p className="plan__costo">
-          Con {millones(c.presupuesto)} se invierten {millones(m.costo_total_cop)} en {numero(m.zonas_atendidas)} zonas.
+          <strong>{millones(m.costo_total_cop)}</strong> de {millones(c.presupuesto)} · {numero(m.zonas_atendidas)} zonas atendidas
         </p>
         <Segmentado<VistaMapa>
           lleno
