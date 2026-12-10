@@ -73,6 +73,7 @@ export function Asistente() {
     setChats((ch) => ({ ...ch, lista: ch.lista.filter((x) => x.id !== id), actual: ch.actual === id ? nuevoId() : ch.actual }));
   const conversaciones = chats.lista.map((x) => ({ id: x.id, titulo: tituloDe(x), fecha: fechaDe(x.actualizada) }));
   const [pensando, setPensando] = useState(false);
+  const [pensandoDesde, setPensandoDesde] = useState<number | null>(null);
   // Panel "IA local · QVAC": se consulta al abrirlo (GET /ia/estado; mientras la API no la tenga, solo lo medido aquí).
   const [infoIA, setInfoIA] = useState<InfoIA>({ cargando: true, filas: [], nota: "" });
   const verIA = useCallback(() => {
@@ -106,6 +107,8 @@ export function Asistente() {
       const setMensajes = (f: (ms: MensajeChat[]) => MensajeChat[]) => setMensajesDe(conversacion, f);
       setMensajes((ms) => [...ms, { id: nuevoId(), de: "usuario", texto }]);
       setPensando(true);
+      const inicio = performance.now();
+      setPensandoDesde(inicio);
       try {
         // La pantalla va con la pregunta (el servidor la pone en el prompt): la vista y, si hay una ficha abierta, su
         // inmueble, para que "¿por qué está en crítico?" sepa de cuál se habla. Solo el código: nada del hogar.
@@ -122,7 +125,7 @@ export function Asistente() {
           vigentes: c.vigentes,
           usuario: c.sesion ? { nombre: c.perfil?.nombre ?? c.sesion.usuario, rol: c.sesion.rol } : undefined,
         });
-        setMensajes((ms) => [...ms, { id: nuevoId(), de: "asistente", texto: r.texto, fuente: r.fuente, herramientas: r.herramientas, acciones: accionesDeTexto(r.texto, r.acciones) }]);
+        setMensajes((ms) => [...ms, { id: nuevoId(), de: "asistente", texto: r.texto, fuente: r.fuente, herramientas: r.herramientas, acciones: accionesDeTexto(r.texto, r.acciones), ms: performance.now() - inicio }]);
       } catch (e) {
         setMensajes((ms) => [
           ...ms,
@@ -151,6 +154,7 @@ export function Asistente() {
         <PanelAsistente
           mensajes={mensajes}
           pensando={pensando}
+          pensandoDesde={pensandoDesde}
           sugerencias={sugerencias}
           fuente={MODO === "real" ? "qvac" : "plantilla"}
           onEnviar={(t) => void enviar(t)}
