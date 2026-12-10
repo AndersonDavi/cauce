@@ -206,11 +206,15 @@
     gap: 3px;
     font-size: 11px;
   }
-  /* Mapa angosto: las leyendas van en una sola tarjeta baja (ui-leyendas-compactas); aquí solo su ancho. */
+  /* Mapa angosto: la tarjeta de leyendas un poco más angosta, para no llegar a los botones de la derecha. */
   .mapa .mapa__leyendas.ui-leyendas-compactas {
     width: 252px;
     max-width: calc(100% - 2 * var(--margen-mapa) - 56px);
   }
+}
+/* Las leyendas del mapa van en una sola tarjeta baja (ui-leyendas-compactas); aquí solo su ancho. */
+.mapa .mapa__leyendas.ui-leyendas-compactas {
+  width: 280px;
 }
 .mapa__controles {
   position: absolute;

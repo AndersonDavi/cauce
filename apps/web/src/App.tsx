@@ -416,8 +416,9 @@ function Territorio({ publico }: { publico: boolean }) {
         )}
         {/* Pie izquierdo del mapa: las leyendas arriba (todas de la misma altura) y la ruta de hoy abajo. */}
         <div className="mapa__pie">
+        {/* Una sola tarjeta baja en todo tamaño: riesgo y altura como barra de colores, amenaza en fila. */}
         {capas.leyendas && (
-        <div className={celular ? "mapa__leyendas ui-leyendas-compactas" : "mapa__leyendas"}>
+        <div className="mapa__leyendas ui-leyendas-compactas">
           {capas.relieve && (
             <Leyenda escala="asc" className="leyenda-altura" titulo="Altura" filas={ALTURAS.slice(0, 5).map((a, i) => ({ color: a.color, etiqueta: i === 4 ? `${a.m}+ m` : `${a.m} m`, forma: "area" as const }))} />
           )}
