@@ -5,6 +5,7 @@ import type { Carga, DiferenciaCargas } from "./calidad.js";
 import type { Hogar, InmueblesGeoJSON, Inmueble, LecturaLluvia, EstacionLluvia, EventoHistorico, CostoReferencia, ZonasGeoJSON } from "./dominio.js";
 import type { FilaResultados, Indicadores, ParametrosModelo, ResultadoInmueble } from "./modelo.js";
 import type {
+  AceptacionInvitacion,
   AlertaLluvia,
   CambioClave,
   CambiosPerfil,
@@ -12,8 +13,11 @@ import type {
   EntradaAuditoria,
   EstadoIA,
   FichaFamilia,
+  Gestor,
+  Invitacion,
   MensajeAsistente,
   Notificacion,
+  NuevoGestor,
   PeticionRecuperacion,
   RespuestaAsistente,
   ResumenZonaPublico,
@@ -44,7 +48,10 @@ interface Ruta<Req, Res> {
   _tipos?: { req: Req; res: Res };
 }
 
-const ruta = <Req, Res>(metodo: Ruta<Req, Res>["metodo"], path: string, roles: Rol[]): Ruta<Req, Res> => ({ metodo, ruta: path, roles });
+/** El superadministrador entra a toda ruta que pide sesión: se agrega aquí y no se repite en cada una. */
+const conSuperadmin = (roles: Rol[]): Rol[] => (roles.every((r) => r === "publico") || roles.includes("superadmin") ? roles : [...roles, "superadmin"]);
+
+const ruta = <Req, Res>(metodo: Ruta<Req, Res>["metodo"], path: string, roles: Rol[]): Ruta<Req, Res> => ({ metodo, ruta: path, roles: conSuperadmin(roles) });
 
 const FUNCIONARIOS: Rol[] = ["planeacion", "campo", "admin_datos"];
 
@@ -60,6 +67,15 @@ export const RUTAS = {
   // Clave olvidada: responde 204 exista o no la cuenta; el código vence a los 10 minutos y admite 5 intentos.
   recuperarClave: ruta<PeticionRecuperacion, void>("POST", "/auth/recuperar", ["publico"]),
   confirmarRecuperacion: ruta<ConfirmacionRecuperacion, Sesion>("POST", "/auth/recuperar/confirmar", ["publico"]),
+
+  // Gestores: el superadministrador crea la cuenta (nombre, correo y rol) y al correo llega un enlace para elegir la clave.
+  gestores: ruta<void, Gestor[]>("GET", "/usuarios", ["superadmin"]),
+  invitarGestor: ruta<NuevoGestor, Gestor>("POST", "/usuarios", ["superadmin"]),
+  // Manda un enlace nuevo a una cuenta que aún no tiene clave; el anterior deja de servir.
+  reenviarInvitacion: ruta<void, Gestor>("POST", "/usuarios/:id/invitacion", ["superadmin"]),
+  // El enlace del correo: primero se consulta de quién es la invitación y luego se acepta con la clave (abre la sesión).
+  invitacion: ruta<{ token: string }, Invitacion>("POST", "/auth/invitacion", ["publico"]),
+  aceptarInvitacion: ruta<AceptacionInvitacion, Sesion>("POST", "/auth/invitacion/aceptar", ["publico"]),
 
   // Vista pública (sin login, solo agregados)
   publicoZonas: ruta<void, ResumenZonaPublico[]>("GET", "/publico/zonas", ["publico"]),
