@@ -567,6 +567,87 @@
   flex-direction: column;
   gap: var(--esp-3);
 }
+/* Cómo se calcula el riesgo (arriba de la calidad de la carga) */
+.modelo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+.modelo__titulo {
+  margin: var(--esp-2) 0 0;
+  font-size: var(--texto-m);
+  font-weight: 700;
+}
+.modelo__texto {
+  margin: 0;
+  font-size: var(--texto-s);
+  line-height: 1.5;
+  color: var(--apagado);
+  text-wrap: pretty;
+}
+.modelo__simbolos {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--esp-1) var(--esp-3);
+  margin: 0;
+  font-size: var(--texto-s);
+  line-height: 1.45;
+}
+.modelo__simbolos dt {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.modelo__simbolos dd {
+  margin: 0;
+  color: var(--apagado);
+}
+.modelo__factores {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+.modelo__factor-titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  margin: 0 0 var(--esp-3);
+  font-size: var(--texto-s);
+  font-weight: 700;
+}
+.modelo__punto {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+.modelo__variables {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+.modelo__variable {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+}
+.modelo__variable-cabecera {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--esp-2);
+  font-size: var(--texto-s);
+}
+.modelo__variable-cabecera strong {
+  font-variant-numeric: tabular-nums;
+}
+.modelo__medida {
+  font-size: var(--texto-xs);
+  line-height: 1.4;
+  color: var(--tenue);
+}
+
 .datos__resumen {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
