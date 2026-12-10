@@ -8,7 +8,7 @@
 //   4. el resto de crítico y alto.
 // Dentro de cada grupo, por la posición en la priorización del plan.
 
-import type { Inmueble, NivelRiesgo, ParametrosModelo, ResultadoInmueble } from "@cauce/contrato";
+import type { InmuebleMapa, NivelRiesgo, ParametrosModelo, ResultadoInmueble } from "@cauce/contrato";
 import { nivelDe, puntajeDe, vulnerabilidadFisica } from "./riesgo.js";
 
 export type MotivoVisita = "nueva_sin_visita" | "dato_faltante" | "nunca_visitado" | "riesgo";
@@ -22,10 +22,10 @@ export const ETIQUETA_MOTIVO: Record<MotivoVisita, string> = {
 
 const ORDEN: MotivoVisita[] = ["nueva_sin_visita", "dato_faltante", "nunca_visitado", "riesgo"];
 
-const sinVisita = (inm: Inmueble) => inm.fecha_ultima_visita === null || inm.marcas.includes("sin_visita_tecnica");
+const sinVisita = (inm: InmuebleMapa) => inm.fecha_ultima_visita === null || inm.marcas.includes("sin_visita_tecnica");
 
 /** Por qué visitar este inmueble (el primer motivo es el que lo ordena), o null si no hace falta visitarlo. */
-export function motivosDeVisita(inm: Inmueble, nivel: NivelRiesgo): MotivoVisita[] | null {
+export function motivosDeVisita(inm: InmuebleMapa, nivel: NivelRiesgo): MotivoVisita[] | null {
   const m: MotivoVisita[] = [];
   if (inm.marcas.includes("construccion_nueva") && sinVisita(inm)) m.push("nueva_sin_visita");
   if (inm.marcas.includes("estado_imputado") || inm.marcas.includes("material_imputado") || !inm.estado_estructural) m.push("dato_faltante");
@@ -36,13 +36,13 @@ export function motivosDeVisita(inm: Inmueble, nivel: NivelRiesgo): MotivoVisita
 }
 
 export interface PrioridadVisita {
-  inm: Inmueble;
+  inm: InmuebleMapa;
   r: ResultadoInmueble;
   motivos: MotivoVisita[];
 }
 
 /** Los inmuebles que conviene visitar, en el orden en que conviene hacerlo. */
-export function priorizarVisitas(inmuebles: Iterable<Inmueble>, resultadoPorId: Map<string, ResultadoInmueble>): PrioridadVisita[] {
+export function priorizarVisitas(inmuebles: Iterable<InmuebleMapa>, resultadoPorId: Map<string, ResultadoInmueble>): PrioridadVisita[] {
   const lista: PrioridadVisita[] = [];
   for (const inm of inmuebles) {
     const r = resultadoPorId.get(inm.id_inmueble);
@@ -59,13 +59,13 @@ export function priorizarVisitas(inmuebles: Iterable<Inmueble>, resultadoPorId: 
  * Es una lectura para quien decide: el plan sigue saliendo de la carga vigente hasta que entren estos datos.
  */
 export function riesgoConVisita(
-  inm: Inmueble,
+  inm: InmuebleMapa,
   r: Pick<ResultadoInmueble, "A" | "Vs" | "E">,
-  estado: Inmueble["estado_estructural"],
+  estado: InmuebleMapa["estado_estructural"],
   fecha: string,
   parametros: ParametrosModelo,
 ): { Vf: number; puntaje: number; nivel: NivelRiesgo } {
-  const observado: Inmueble = {
+  const observado: InmuebleMapa = {
     ...inm,
     estado_estructural: estado ?? inm.estado_estructural,
     fecha_ultima_visita: fecha.slice(0, 10),

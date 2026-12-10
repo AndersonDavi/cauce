@@ -47,6 +47,7 @@ existen, teléfonos completos enmascarados con el hallazgo `dato_sensible`, zona
 existen y con fecha legible, costos positivos). Cada conjunto tiene su historial y su versión vigente; la `Carga` dice de
 qué `conjunto` es y cuántos `registros` trae. El plan toma los costos de la versión vigente (`costosDesde` en el motor).
 | Modelo | `GET/PUT /modelo/parametros`, `GET /resultados`, `GET /resultados.csv`, `GET /indicadores` | planeación edita |
+| Simulación en vivo | `POST /simulacion` (`modelo`, `presupuesto_cop`, `filtros`): indicadores por nivel, plan, después por inmueble (solo factores y nivel) y costo de atender todo | funcionarios |
 | Plan | `POST /planes/simular`, `POST /planes`, `GET /planes`, `GET /planes/:id`, `POST /planes/:id/aprobar` | planeación |
 | Lluvia | `GET /lluvia/estaciones`, `GET /lluvia`, `GET /alertas` | funcionarios |
 | Notificaciones | `POST /notificaciones` (crea un borrador), `GET /notificaciones`, `POST /notificaciones/:id/aprobar`, `POST /notificaciones/:id/descartar` | planeación aprueba; nada sale sin aprobación |
@@ -81,6 +82,16 @@ resultados oficiales de cada carga; el front, para simular en vivo cuando se mue
 
 La IA (`/ia/redactar`) solo redacta a partir de números ya calculados. Si QVAC no responde, devuelve una plantilla
 (`fuente: "plantilla"`).
+
+**Datos de personas: no salen ligados a un inmueble.** Ninguna ruta manda, por inmueble, cuántas personas viven ahí ni
+cuántas son menores de 5, adultos mayores o con discapacidad, ni sus hogares: tampoco a funcionarios, para que no se
+puedan leer en la pestaña Red del navegador. `GET /inmuebles` y `GET /inmuebles/:id` traen el inmueble sin esos campos
+(`InmuebleMapa`, `sinPersonas`), y las contribuciones del factor social van con el nombre de la variable, sin su valor.
+Lo que necesita esas cifras se calcula en el servidor y sale como total: `GET /indicadores` y `POST /simulacion`.
+Tampoco salen por grupo chico: el plan no dice personas ni vulnerables por intervención (una puede cubrir una sola casa;
+`planSinPersonas` los quita también de los planes guardados antes), y los menores, adultos mayores y personas con
+discapacidad de un total van en `null` si hay filtros o si el grupo tiene menos de `MINIMO_INMUEBLES_VULNERABLES` (10)
+inmuebles. El asistente tampoco los da por zona.
 
 **Datos de personas: el asistente no los da.** Ni `/ia/preguntar` ni sus herramientas devuelven datos de un hogar o de las
 personas de un inmueble o dirección (conteos de menores, adultos mayores, discapacidad, SISBÉN, tenencia, teléfonos,

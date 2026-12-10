@@ -17,14 +17,14 @@ export class DatosController {
   }
 
   @Get("inmuebles")
-  @ApiOperation({ summary: "Inmuebles como puntos GeoJSON [longitud, latitud], con el inmueble en properties" })
+  @ApiOperation({ summary: "Inmuebles como puntos GeoJSON [longitud, latitud], con el inmueble en properties (sin datos de sus personas)" })
   @ApiFiltros()
   inmuebles(@Query() query: unknown) {
     return this.datos.inmuebles(leerFiltros(query));
   }
 
   @Get("inmuebles/:id")
-  @ApiOperation({ summary: "Un inmueble con su resultado y sus hogares (datos personales: solo funcionarios)" })
+  @ApiOperation({ summary: "Un inmueble con su resultado, sin hogares ni conteos de personas" })
   inmueble(@Param("id") id: string) {
     return this.datos.inmueble(id);
   }

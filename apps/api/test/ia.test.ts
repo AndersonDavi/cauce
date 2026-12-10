@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Hogar, Inmueble, ZonasGeoJSON } from "@cauce/contrato";
 import { QvacCliente } from "../src/ai/qvac.cliente.js";
 import { cifrasDe } from "../src/ai/revision.js";
-import { crearPrueba, type Prueba } from "./ayudas.js";
+import { crearPrueba, datosInternos, type Prueba } from "./ayudas.js";
 
 const RUTA = "/api/v1/ia/redactar";
 const TOKEN = "token-de-prueba";
@@ -152,7 +152,12 @@ describe("con QVAC", () => {
   });
 
   it("al servidor no le llegan identificadores, dirección ni teléfono del hogar", async () => {
-    const ficha: { inmueble: Inmueble; hogares: Hogar[] } = (await conQvac.como("campo").get("/api/v1/inmuebles/INM-00001").expect(200)).body;
+    // Los hogares no salen por la API: se toman de adentro para revisar que tampoco le lleguen al modelo.
+    const internos = await datosInternos(conQvac);
+    const ficha: { inmueble: Inmueble; hogares: Hogar[] } = {
+      inmueble: internos.inmuebles.find((i) => i.id_inmueble === "INM-00001")!,
+      hogares: internos.hogares.filter((h) => h.id_inmueble === "INM-00001"),
+    };
     const hogar = ficha.hogares.find((h) => h.id_hogar === HOGAR_QUE_ACEPTA)!;
 
     await redactar(conQvac, { tipo: "mensaje", id: HOGAR_QUE_ACEPTA, canal: "llamada" }, "campo").expect(200);

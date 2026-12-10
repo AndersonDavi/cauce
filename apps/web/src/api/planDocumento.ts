@@ -1,7 +1,7 @@
-// Entregable 3: el plan de prevención por zona como documento. Medida, inmuebles y personas que cubre, orden,
-// justificación y la meta (cuántos críticos y cuántas personas bajan de nivel). Lo usan el script del repo
-// (docs/plan-prevencion.md) y el botón "Imprimir plan" de la vista Plan. Solo cifras agregadas por zona: ningún dato
-// de un hogar.
+// Entregable 3: el plan de prevención por zona como documento. Medida, inmuebles que cubre, orden, justificación y la
+// meta (cuántos críticos y cuántas personas bajan de nivel). Lo usan el script del repo (docs/plan-prevencion.md) y el
+// botón "Imprimir plan" de la vista Plan. Sin personas ni vulnerables por intervención (una puede cubrir una sola casa):
+// solo el total del plan, y los vulnerables solo si bajan suficientes inmuebles.
 
 import type { Plan } from "@cauce/contrato";
 import { ETIQUETA_MEDIDA, pesos } from "@cauce/motor";
@@ -23,8 +23,6 @@ interface Fila {
   id_zona: string;
   medida: string;
   inmuebles: number;
-  personas: number;
-  vulnerables: string;
   costo: string;
   bajan: number;
   dentro: boolean;
@@ -41,8 +39,6 @@ function datosDocumento(plan: Plan, ctx: ContextoDocumento) {
     id_zona: z.id_zona,
     medida: ETIQUETA_MEDIDA[z.medida],
     inmuebles: z.inmuebles.length,
-    personas: z.personas,
-    vulnerables: `${num(z.menores_5)} / ${num(z.adultos_mayores)} / ${num(z.personas_discapacidad)}`,
     costo: millones(z.costo_cop),
     bajan: z.criticos_antes - z.criticos_despues,
     dentro: z.dentro_presupuesto,
@@ -60,7 +56,9 @@ function datosDocumento(plan: Plan, ctx: ContextoDocumento) {
   const pesos = plan.parametros.modelo.pesos;
   const meta = [
     `**${num(m.inmuebles_bajan)} de ${num(m.criticos_antes)} inmuebles críticos bajan de nivel** (−${pct(m.inmuebles_bajan, m.criticos_antes)}); quedan ${num(m.criticos_despues)}.`,
-    `**${num(m.personas_bajan)} personas salen de riesgo crítico**: ${num(m.vulnerables_bajan.menores_5)} menores de 5 años, ${num(m.vulnerables_bajan.adultos_mayores)} adultos mayores y ${num(m.vulnerables_bajan.personas_discapacidad)} personas con discapacidad.`,
+    m.vulnerables_bajan.menores_5 === null
+      ? `**${num(m.personas_bajan)} personas salen de riesgo crítico.**`
+      : `**${num(m.personas_bajan)} personas salen de riesgo crítico**: ${num(m.vulnerables_bajan.menores_5)} menores de 5 años, ${num(m.vulnerables_bajan.adultos_mayores ?? 0)} adultos mayores y ${num(m.vulnerables_bajan.personas_discapacidad ?? 0)} personas con discapacidad.`,
     `Se invierten **${millones(m.costo_total_cop)}** de un presupuesto de ${millones(plan.parametros.presupuesto_cop)}, en ${num(m.zonas_atendidas)} zonas.`,
   ];
   const supuestos = [
@@ -84,9 +82,9 @@ export function planMarkdown(plan: Plan, ctx: ContextoDocumento): string {
   const d = datosDocumento(plan, ctx);
   const tabla = (filas: Fila[]) =>
     [
-      "| # | Zona | Medida | Inmuebles | Personas | Menores 5 / mayores / discapacidad | Costo | Críticos que bajan |",
-      "| ---: | --- | --- | ---: | ---: | :---: | ---: | ---: |",
-      ...filas.map((f) => `| ${f.orden} | ${f.zona} (${f.id_zona}) | ${f.medida} | ${num(f.inmuebles)} | ${num(f.personas)} | ${f.vulnerables} | ${f.costo} | ${f.bajan || "—"} |`),
+      "| # | Zona | Medida | Inmuebles | Costo | Críticos que bajan |",
+      "| ---: | --- | --- | ---: | ---: | ---: |",
+      ...filas.map((f) => `| ${f.orden} | ${f.zona} (${f.id_zona}) | ${f.medida} | ${num(f.inmuebles)} | ${f.costo} | ${f.bajan || "—"} |`),
     ].join("\n");
   return [
     "# Plan de prevención del riesgo por zona",
@@ -135,11 +133,11 @@ const negritas = (s: string) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</st
 export function planHtml(plan: Plan, ctx: ContextoDocumento): string {
   const d = datosDocumento(plan, ctx);
   const tabla = (filas: Fila[]) => `<table>
-<thead><tr><th>#</th><th>Zona</th><th>Medida</th><th>Inmuebles</th><th>Personas</th><th>Menores 5 / mayores / discap.</th><th>Costo</th><th>Críticos que bajan</th></tr></thead>
+<thead><tr><th>#</th><th>Zona</th><th>Medida</th><th>Inmuebles</th><th>Costo</th><th>Críticos que bajan</th></tr></thead>
 <tbody>${filas
     .map(
       (f) =>
-        `<tr><td>${f.orden}</td><td>${esc(f.zona)} <small>${esc(f.id_zona)}</small></td><td>${esc(f.medida)}</td><td>${num(f.inmuebles)}</td><td>${num(f.personas)}</td><td>${f.vulnerables}</td><td>${f.costo}</td><td>${f.bajan || "—"}</td></tr>`,
+        `<tr><td>${f.orden}</td><td>${esc(f.zona)} <small>${esc(f.id_zona)}</small></td><td>${esc(f.medida)}</td><td>${num(f.inmuebles)}</td><td>${f.costo}</td><td>${f.bajan || "—"}</td></tr>`,
     )
     .join("")}</tbody></table>`;
   return `<!DOCTYPE html>
@@ -154,7 +152,7 @@ export function planHtml(plan: Plan, ctx: ContextoDocumento): string {
   table { width: 100%; border-collapse: collapse; font-size: 12px; }
   th, td { padding: 6px 8px; border-bottom: 1px solid #e4e4e7; text-align: left; vertical-align: top; }
   th { font-weight: 600; color: #52525b; }
-  td:nth-child(n+4), th:nth-child(n+4) { text-align: right; } td:nth-child(6), th:nth-child(6) { text-align: center; }
+  td:nth-child(n+4), th:nth-child(n+4) { text-align: right; }
   tr { break-inside: avoid; } small { color: #71717a; }
   ol li { margin-bottom: 6px; break-inside: avoid; }
   ul { padding-left: 18px; } .fuera { color: #71717a; }

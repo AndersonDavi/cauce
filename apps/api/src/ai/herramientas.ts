@@ -141,7 +141,7 @@ export const HERRAMIENTAS: Herramienta[] = [
   herramienta({
     nombre: "detalle_zona",
     descripcion:
-      "Todo lo que se sabe de una zona: inmuebles por nivel de riesgo, su puesto entre las zonas, personas y población vulnerable en inmuebles de riesgo crítico o alto, variables que más pesan en el riesgo, medida que más asigna el modelo y emergencias registradas.",
+      "Todo lo que se sabe de una zona: inmuebles por nivel de riesgo, su puesto entre las zonas, personas en inmuebles de riesgo crítico o alto, variables que más pesan en el riesgo, medida que más asigna el modelo y emergencias registradas. No trae menores, adultos mayores ni personas con discapacidad por zona.",
     argumentos: z.object({ id_zona: texto }),
     esquema: { type: "object", properties: { id_zona: propiedadZona }, required: ["id_zona"] },
     ejecutar: ({ id_zona }, c) => {
@@ -157,14 +157,15 @@ export const HERRAMIENTAS: Herramienta[] = [
   herramienta({
     nombre: "indicadores",
     descripcion:
-      "Cuántos inmuebles y cuántas personas (con menores de 5 años, adultos mayores y personas con discapacidad) hay en cada nivel de riesgo. Sin filtros, de toda la ciudad; con filtros, de una zona, un tipo de amenaza, una localidad o un barrio.",
+      "Cuántos inmuebles y cuántas personas hay en cada nivel de riesgo. Sin filtros, de toda la ciudad y con menores de 5 años, adultos mayores y personas con discapacidad (null en un nivel con muy pocos inmuebles); con filtros (una zona, un tipo de amenaza, una localidad o un barrio), sin esos tres grupos, que no se dan por zona.",
     argumentos: z.object({ id_zona: texto.optional(), tipo_amenaza: amenaza.optional(), localidad: texto.optional(), barrio: texto.optional() }),
     esquema: { type: "object", properties: { id_zona: propiedadZona, tipo_amenaza: propiedadAmenaza, localidad: { type: "string" }, barrio: { type: "string" } } },
     ejecutar: (filtros, c) => {
       const inmuebles = c.calculo.inmuebles.filter((i) => pasaFiltros(i, undefined, { ...filtros, id_zona: filtros.id_zona?.toUpperCase() }));
       if (!inmuebles.length) return fallo("Ningún inmueble cumple esos filtros", { zonas_que_existen: idsDeZona(c) });
       const ids = new Set(inmuebles.map((i) => i.id_inmueble));
-      return { inmuebles: inmuebles.length, por_nivel: calcularIndicadores({ inmuebles }, c.calculo.resultados.filter((r) => ids.has(r.id_inmueble))) };
+      const conFiltros = Object.values(filtros).some(Boolean);
+      return { inmuebles: inmuebles.length, por_nivel: calcularIndicadores({ inmuebles }, c.calculo.resultados.filter((r) => ids.has(r.id_inmueble)), { conFiltros }) };
     },
     resumir: (r) => `${num(r.inmuebles)} inmuebles, ${num(r.por_nivel.critico.inmuebles)} críticos`,
     accion: IR.prioridad,
@@ -262,7 +263,6 @@ export const HERRAMIENTAS: Herramienta[] = [
           nombre_zona: nombreDeZona(c, z.id_zona),
           medida: ETIQUETA_MEDIDA[z.medida],
           inmuebles: z.inmuebles.length,
-          personas: z.personas,
           costo_millones_cop: millones(z.costo_cop),
           criticos_antes: z.criticos_antes,
           criticos_despues: z.criticos_despues,

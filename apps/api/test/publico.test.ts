@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { NIVELES, PARAMETROS_POR_DEFECTO, type Hogar, type Inmueble, type InmueblesGeoJSON, type ResultadoInmueble, type ResumenZonaPublico, type ZonasGeoJSON } from "@cauce/contrato";
-import { crearPrueba, type Prueba } from "./ayudas.js";
+import { NIVELES, PARAMETROS_POR_DEFECTO, type Hogar, type Inmueble, type ResultadoInmueble, type ResumenZonaPublico, type ZonasGeoJSON } from "@cauce/contrato";
+import { crearPrueba, datosInternos, type Prueba } from "./ayudas.js";
 
 /** Rutas de funcionarios: ninguna responde sin sesión. */
 const RUTAS_CON_SESION = ["/zonas", "/inmuebles", "/inmuebles/INM-00001", "/eventos", "/costos", "/modelo/parametros", "/resultados", "/resultados.csv", "/indicadores"];
@@ -9,12 +9,13 @@ const RUTAS_PUBLICAS = ["/publico/zonas", "/publico/zonas.geojson"];
 
 let prueba: Prueba;
 let inmuebles: Inmueble[];
+let hogaresInternos: Hogar[];
 let resultados: ResultadoInmueble[];
 
 beforeAll(async () => {
   prueba = await crearPrueba();
-  const geo: InmueblesGeoJSON = (await prueba.como("planeacion").get("/api/v1/inmuebles").expect(200)).body;
-  inmuebles = geo.features.map((f) => f.properties);
+  // Con las personas y los hogares de cada inmueble: por la API no salen, así que se toman de adentro.
+  ({ inmuebles, hogares: hogaresInternos } = await datosInternos(prueba));
   resultados = (await prueba.como("planeacion").get("/api/v1/resultados").expect(200)).body;
 });
 afterAll(() => prueba.app.close());
@@ -88,10 +89,7 @@ describe("privacidad (Ley 1581)", () => {
   });
 
   it("no traen ninguna dirección, código predial ni teléfono del sample", async () => {
-    const hogares: Hogar[] = [];
-    for (const inmueble of inmuebles.slice(0, 40)) {
-      hogares.push(...(await prueba.como("campo").get(`/api/v1/inmuebles/${inmueble.id_inmueble}`).expect(200)).body.hogares);
-    }
+    const hogares = hogaresInternos;
     expect(hogares.length).toBeGreaterThan(0);
     for (const texto of textos) {
       for (const inmueble of inmuebles) {

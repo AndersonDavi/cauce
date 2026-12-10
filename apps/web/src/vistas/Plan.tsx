@@ -3,29 +3,25 @@
 import { useEffect, useMemo, useState } from "react";
 import { ETIQUETA_MEDIDA } from "@cauce/motor";
 import type { PlanZona } from "@cauce/contrato";
-import { Boton, Chip, COLOR_MEDIDA, COLOR_NIVEL, Deslizador, millones, numero, NumeroAnimado, porcentaje, Segmentado, unDecimal } from "../ui";
+import { Boton, Chip, COLOR_MEDIDA, COLOR_NIVEL, Deslizador, millones, numero, NumeroAnimado, porcentaje, Segmentado } from "../ui";
 import { useCauce, type VistaMapa } from "../estado/cauce";
 import { planHtml } from "../api/planDocumento";
 
-/** Por qué una intervención va en su puesto: los puntos que suma y cuánto rinden por peso (el criterio del orden). */
+/**
+ * Por qué una intervención va en su puesto. El orden pesa también a las personas vulnerables que viven allí, pero sin dar
+ * la cifra: una intervención puede cubrir una sola casa y diría quién vive en ella.
+ */
 function PorQueElPuesto({ z }: { z: PlanZona }) {
   const bajan = z.criticos_antes - z.criticos_despues;
-  if (z.puntos === undefined) return null; // plan guardado antes de que el plan trajera los puntos
-  if (!z.puntos) {
+  if (bajan <= 0) {
     return <p className="plan__regla">Puesto {z.orden}: alivia el riesgo sin bajar críticos, así que va después de las que sí los bajan, en orden de cuánto baja el puntaje por peso.</p>;
   }
-  const vulnerables = z.vulnerables_bajan ?? 0;
-  const puntos = (n: number) => (Number.isInteger(n) ? numero(n) : unDecimal(n));
   return (
     <p className="plan__regla">
-      {z.dentro_presupuesto ? "" : "No entra: con este presupuesto, la combinación que más puntos suma usa la plata en otras. "}
-      Puesto {z.orden} por rendimiento:{" "}
-      {bajan === 1 ? "1 crítico baja de nivel (1 punto)" : `${numero(bajan)} críticos bajan de nivel (1 punto cada uno)`}
-      {vulnerables > 0
-        ? ` y ${bajan === 1 ? "en él" : "en ellos"} ${vulnerables === 1 ? "vive 1 persona vulnerable (0,5)" : `viven ${numero(vulnerables)} personas vulnerables (0,5 cada una)`}`
-        : ""}
-      : {puntos(z.puntos)} punto{z.puntos === 1 ? "" : "s"} con{" "}
-      {millones(z.costo_cop)}, o <strong>{unDecimal(z.puntos_por_mil_millones ?? 0)} puntos por cada $1.000 M</strong>.
+      {z.dentro_presupuesto ? "" : "No entra: con este presupuesto, la combinación que más rinde usa la plata en otras. "}
+      Puesto {z.orden} por rendimiento: {bajan === 1 ? "1 crítico baja de nivel" : `${numero(bajan)} críticos bajan de nivel`} con {millones(z.costo_cop)}. Cada crítico que
+      baja cuenta más si allí viven menores de 5, adultos mayores o personas con discapacidad (esa cifra no se muestra por
+      intervención para no señalar casas).
     </p>
   );
 }
@@ -108,9 +104,7 @@ export function Plan() {
             <span className="plan__zona">{nombreZona.get(z.id_zona) ?? z.id_zona}</span>
             <span className="plan__grupo-detalle">
               <Chip color={COLOR_MEDIDA[z.medida]}>{ETIQUETA_MEDIDA[z.medida]}</Chip>
-              <span>
-                {numero(z.inmuebles.length)} inm. · {numero(z.personas)} pers.
-              </span>
+              <span>{numero(z.inmuebles.length)} inm.</span>
             </span>
           </span>
           <span className="plan__grupo-cifras">
@@ -151,8 +145,10 @@ export function Plan() {
           <span className="plan__porcentaje"> (−{porcentaje(m.inmuebles_bajan, m.criticos_antes)})</span>
         </p>
         <p className="plan__personas">
-          <NumeroAnimado valor={m.personas_bajan} formato={numero} /> personas salen de riesgo crítico: {numero(m.vulnerables_bajan.menores_5)} menores de 5,{" "}
-          {numero(m.vulnerables_bajan.adultos_mayores)} adultos mayores y {numero(m.vulnerables_bajan.personas_discapacidad)} con discapacidad.
+          <NumeroAnimado valor={m.personas_bajan} formato={numero} /> personas salen de riesgo crítico
+          {m.vulnerables_bajan.menores_5 === null
+            ? "."
+            : `: ${numero(m.vulnerables_bajan.menores_5)} menores de 5, ${numero(m.vulnerables_bajan.adultos_mayores ?? 0)} adultos mayores y ${numero(m.vulnerables_bajan.personas_discapacidad ?? 0)} con discapacidad.`}
         </p>
         <p className="plan__costo">
           Con {millones(c.presupuesto)} se invierten {millones(m.costo_total_cop)} en {numero(m.zonas_atendidas)} zonas.

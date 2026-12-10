@@ -4,7 +4,7 @@ import { calcularIndicadores, calcularRiesgo } from "@cauce/motor";
 import { AuditoriaService } from "../audit/auditoria.service.js";
 import { ALMACEN, type Almacen } from "../database/almacen.js";
 import { ErrorApi } from "../common/errores.filter.js";
-import { pasaFiltros } from "./filtros.js";
+import { hayFiltros, pasaFiltros } from "./filtros.js";
 import { COLUMNAS_CSV, MAXIMO_EN_CACHE, type Calculo, type Consulta, type Filtros } from "./modelo.tipos.js";
 import { validarParametros } from "./parametros.js";
 
@@ -113,9 +113,10 @@ export class ModeloService {
     return { inmuebles, resultados: calculo.resultados.filter((r) => ids.has(r.id_inmueble)) };
   }
 
+  /** Con filtros no van menores, adultos mayores ni discapacidad: un barrio y un nivel pueden dejar una sola casa. */
   async indicadores(filtros: Filtros): Promise<Indicadores> {
     const { inmuebles, resultados } = await this.consultar(filtros);
-    return calcularIndicadores({ inmuebles }, resultados);
+    return calcularIndicadores({ inmuebles }, resultados, { conFiltros: hayFiltros(filtros) });
   }
 
   /** Entregable 2 del reto: id_inmueble, puntaje, nivel y posición, ordenado por posición. */

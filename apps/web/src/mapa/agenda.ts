@@ -3,7 +3,7 @@
 // práctico: empieza por la más urgente y sigue siempre a la más cercana. "Abrir en Google Maps" la arma con paradas.
 
 import { useEffect, useMemo, useState } from "react";
-import type { Inmueble, VisitaProgramada } from "@cauce/contrato";
+import type { InmuebleMapa, VisitaProgramada } from "@cauce/contrato";
 import { hoyLocal, listarAgenda } from "../api/visitas";
 
 export interface PuntoAgenda {
@@ -58,7 +58,7 @@ export function enlaceRuta(ruta: PuntoAgenda[]): string {
  * día elegido (o si ese día ya no tiene visitas) es el primero con visitas: hoy, o el próximo si hoy no hay. Se vuelve
  * a leer al volver a la pestaña o al cambiar de pantalla.
  */
-export function useAgendaMapa(activa: boolean, funcionario: string | null, inmueblePorId: Map<string, Inmueble>, puesto: (id: string) => number, diaElegido: string | null) {
+export function useAgendaMapa(activa: boolean, funcionario: string | null, inmueblePorId: Map<string, InmuebleMapa>, puesto: (id: string) => number, diaElegido: string | null) {
   const [agenda, setAgenda] = useState<VisitaProgramada[]>([]);
   useEffect(() => {
     if (!activa) return;

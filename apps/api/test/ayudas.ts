@@ -2,9 +2,10 @@
 
 import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
-import type { DesafioSegundoFactor, Rol, Sesion } from "@cauce/contrato";
+import type { DesafioSegundoFactor, Hogar, Inmueble, Rol, Sesion } from "@cauce/contrato";
 import { codigoTotp, pasoDe } from "../src/auth/claves.js";
 import { crearApp } from "../src/app.js";
+import { ModeloService } from "../src/model/modelo.service.js";
 import { leerConfig } from "../src/config.js";
 
 export const CLAVE_DE_PRUEBA = "clave-de-prueba";
@@ -29,6 +30,15 @@ export interface Prueba {
   como: (rol: Exclude<Rol, "publico">) => Agente;
   /** Secreto de la app de autenticación del superadministrador, ya configurada. */
   secretoSuperadmin: () => string;
+}
+
+/**
+ * Los inmuebles y hogares completos, como los tiene el servidor por dentro. Por la API ya no salen las personas de cada
+ * inmueble, así que los tests que comprueban totales los toman de aquí.
+ */
+export async function datosInternos(prueba: Prueba): Promise<{ inmuebles: Inmueble[]; hogares: Hogar[] }> {
+  const calculo = await prueba.app.get(ModeloService).calculo();
+  return { inmuebles: calculo.inmuebles, hogares: calculo.hogares };
 }
 
 export async function crearPrueba(env: NodeJS.ProcessEnv = {}): Promise<Prueba> {

@@ -11,16 +11,20 @@ import {
   type EventoHistorico,
   type Hogar,
   type Inmueble,
+  type InmuebleMapa,
   type InmueblesGeoJSON,
   type LecturaLluvia,
   type ParametrosModelo,
+  type PeticionSimulacion,
   type RespuestaIngreso,
   type ResultadoInmueble,
   type Sesion,
+  type Simulacion,
   type ZonasGeoJSON,
   PARAMETROS_POR_DEFECTO,
+  sinPersonas,
 } from "@cauce/contrato";
-import { calcularRiesgo } from "@cauce/motor";
+import { calcularIndicadores, calcularRiesgo, EFECTOS_POR_DEFECTO, generarPlan, reponderar } from "@cauce/motor";
 import { leerCsv, limpiarInmuebles } from "../carga/limpieza";
 import { CLAVE, fusionarPor, limpiarCostos, limpiarEventos, limpiarHogares, limpiarZonas } from "../carga/conjuntos";
 
@@ -28,7 +32,8 @@ export const MODO: "mock" | "real" = import.meta.env.VITE_API === "real" ? "real
 
 export interface DatosApp {
   zonas: ZonasGeoJSON;
-  inmuebles: Inmueble[];
+  /** Sin datos de las personas de cada inmueble: la API no los manda (los totales llegan por /simulacion). */
+  inmuebles: InmuebleMapa[];
   eventos: EventoHistorico[];
   costos: CostoReferencia[];
   estaciones: EstacionLluvia[];
@@ -111,8 +116,13 @@ export const configurarSegundoFactor = (desafio: string, codigo: string, nueva: 
   segundoFactor("/auth/segundo-factor/configurar", { desafio, codigo, nueva }, usuario);
 export const verificarSegundoFactor = (desafio: string, codigo: string, usuario: string) => segundoFactor("/auth/segundo-factor", { desafio, codigo }, usuario);
 
-/** Hogares del modo mock: el navegador hace de servidor y los necesita para puntuar una carga nueva. */
+/**
+ * Solo mock: el navegador hace de servidor y guarda aparte lo que la API real nunca manda (los hogares y los inmuebles
+ * con sus personas) para puntuar, sacar los indicadores y simular el plan. Las pantallas no los ven: `DatosApp` solo
+ * lleva los inmuebles sin personas, igual que con la API.
+ */
 let hogaresMock: Hogar[] = [];
+let inmueblesMock: Inmueble[] = [];
 
 async function cargarMock(): Promise<DatosApp> {
   const base = `${import.meta.env.BASE_URL}mock/`;
@@ -126,10 +136,11 @@ async function cargarMock(): Promise<DatosApp> {
     json<LecturaLluvia[]>(`${base}lluvia.json`),
     json<Carga>(`${base}carga.json`),
   ]);
-  // Solo en mock el navegador calcula con los hogares, haciendo de servidor. En real nunca los recibe.
+  // Solo en mock el navegador calcula con los hogares y las personas, haciendo de servidor. En real nunca los recibe.
   hogaresMock = hogares;
+  inmueblesMock = inmuebles;
   const resultadosBase = calcularRiesgo({ inmuebles, hogares, zonas, eventos }, PARAMETROS_POR_DEFECTO);
-  return { zonas, inmuebles, eventos, costos, estaciones, lluvia, carga, resultadosBase };
+  return { zonas, inmuebles: inmuebles.map(sinPersonas), eventos, costos, estaciones, lluvia, carga, resultadosBase };
 }
 
 async function cargarReal(): Promise<DatosApp> {
@@ -175,11 +186,61 @@ export type VersionCarga = { [C in ConjuntoDatos]: { conjunto: C; carga: Carga; 
  */
 export type ModoCarga = "completo" | "cambios";
 
-/** Solo mock: hogares vigentes (el navegador hace de servidor). */
+/** Solo mock: hogares e inmuebles completos vigentes (el navegador hace de servidor). */
 export const hogaresVigentesMock = () => hogaresMock;
 export const usarHogaresMock = (h: Hogar[]) => {
   hogaresMock = h;
 };
+export const inmueblesVigentesMock = () => inmueblesMock;
+export const usarInmueblesMock = (i: Inmueble[]) => {
+  inmueblesMock = i;
+};
+
+/**
+ * Indicadores, plan y después con los pesos, cortes, presupuesto y filtros que se estén probando. Con la API los
+ * calcula el servidor (POST /simulacion), porque necesitan las personas de cada inmueble y esas no salen de la API.
+ * En mock los calcula el navegador con los datos completos que guarda aparte, igual que lo haría el servidor.
+ */
+export async function simular(peticion: PeticionSimulacion, datos: DatosApp, senal?: AbortSignal): Promise<Simulacion> {
+  if (MODO === "real") {
+    const token = localStorage.getItem("cauce.token");
+    const r = await fetch(`${PREFIJO_API}/simulacion`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(peticion),
+      signal: senal,
+    });
+    if (!r.ok) {
+      const cuerpo = (await r.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(cuerpo?.error ?? `${r.status} al simular`);
+    }
+    return (await r.json()) as Simulacion;
+  }
+  return simularMock(peticion, datos);
+}
+
+function simularMock(peticion: PeticionSimulacion, datos: DatosApp): Simulacion {
+  const { modelo, presupuesto_cop, filtros = {} } = peticion;
+  const antes = reponderar(datos.resultadosBase, modelo);
+  const completos = { inmuebles: inmueblesMock, zonas: datos.zonas, costos: datos.costos };
+  const porId = new Map(inmueblesMock.map((i) => [i.id_inmueble, i]));
+  const pasa = (r: ResultadoInmueble) => {
+    const i = porId.get(r.id_inmueble);
+    return (
+      !!i &&
+      (!filtros.localidad || i.localidad === filtros.localidad) &&
+      (!filtros.barrio || i.barrio === filtros.barrio) &&
+      (!filtros.id_zona || i.id_zona === filtros.id_zona) &&
+      (!filtros.tipo_amenaza || i.tipo_amenaza === filtros.tipo_amenaza) &&
+      (!filtros.nivel || r.nivel === filtros.nivel)
+    );
+  };
+  const parametros = { presupuesto_cop, modelo, efectos: EFECTOS_POR_DEFECTO };
+  const ids = { id_plan: "simulacion", id_carga: datos.carga.id_carga, autor: "planeacion", fecha: new Date().toISOString() };
+  const { plan, despues } = generarPlan(completos, parametros, ids, antes);
+  const costo_total_cop = generarPlan(completos, { ...parametros, presupuesto_cop: Number.MAX_SAFE_INTEGER }, ids, antes).plan.meta.costo_total_cop;
+  return { indicadores: calcularIndicadores(completos, antes.filter(pasa), { conFiltros: Object.values(filtros).some(Boolean) }), plan, despues, costo_total_cop };
+}
 
 /** Historial de cargas: en real lo da el servidor; en mock vive en la sesión del navegador. */
 export async function listarCargas(): Promise<Carga[]> {
@@ -314,6 +375,6 @@ export async function subirCarga(
 }
 
 /** Solo mock: puntajes oficiales con los datos vigentes (el servidor lo haría al procesar una carga). */
-export function puntuarMock(datos: Pick<DatosApp, "inmuebles" | "zonas" | "eventos">): ResultadoInmueble[] {
-  return calcularRiesgo({ inmuebles: datos.inmuebles, hogares: hogaresMock, zonas: datos.zonas, eventos: datos.eventos }, PARAMETROS_POR_DEFECTO);
+export function puntuarMock(datos: Pick<DatosApp, "zonas" | "eventos">): ResultadoInmueble[] {
+  return calcularRiesgo({ inmuebles: inmueblesMock, hogares: hogaresMock, zonas: datos.zonas, eventos: datos.eventos }, PARAMETROS_POR_DEFECTO);
 }

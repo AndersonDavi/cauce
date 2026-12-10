@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef } from "react";
 import type { PuntoAgenda } from "./agenda";
 import maplibregl, { type ExpressionSpecification, type FilterSpecification, type GeoJSONSource, type LngLatBoundsLike, type Map as MapaML } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import type { Feature, FeatureCollection, Inmueble, NivelRiesgo, Punto as PuntoGeo, ResultadoInmueble, ZonasGeoJSON } from "@cauce/contrato";
+import type { Feature, FeatureCollection, InmuebleMapa, NivelRiesgo, Punto as PuntoGeo, ResultadoInmueble, ZonasGeoJSON } from "@cauce/contrato";
 import { COLOR_AMENAZA, COLOR_NIVEL } from "../ui";
 import type { Tema } from "../estado/cauce";
 import { centrosZonas, contornoSeleccion, etiquetasZonas, huellas, type SeleccionZona } from "./geometrias";
@@ -36,7 +36,7 @@ interface PropsPunto {
 
 export interface MapaProps {
   zonas: ZonasGeoJSON;
-  inmuebles: Inmueble[];
+  inmuebles: InmuebleMapa[];
   resultadoPorId: Map<string, ResultadoInmueble>;
   visibles: Set<string>;
   /** Zonas que pasan los filtros; null sin filtros. Las demás no se pintan (zonas, cauces, etiquetas, efectos). */
@@ -108,7 +108,7 @@ function agendaGeo(agenda: PuntoAgenda[] = []) {
   };
 }
 
-function puntos(inmuebles: Inmueble[], resultados: Map<string, ResultadoInmueble>, visibles: Set<string>): FeatureCollection<PuntoGeo, PropsPunto> {
+function puntos(inmuebles: InmuebleMapa[], resultados: Map<string, ResultadoInmueble>, visibles: Set<string>): FeatureCollection<PuntoGeo, PropsPunto> {
   return {
     type: "FeatureCollection",
     features: inmuebles.map<Feature<PuntoGeo, PropsPunto>>((i) => {

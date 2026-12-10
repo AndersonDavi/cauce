@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { ParametrosPlan, Plan, Usuario } from "@cauce/contrato";
-import { EFECTOS_POR_DEFECTO, PARAMETROS_PLAN_POR_DEFECTO, generarPlan, reponderar } from "@cauce/motor";
+import { planSinPersonas, type ParametrosPlan, type Plan, type Simulacion, type Usuario } from "@cauce/contrato";
+import { EFECTOS_POR_DEFECTO, PARAMETROS_PLAN_POR_DEFECTO, calcularIndicadores, generarPlan, reponderar } from "@cauce/motor";
+import { hayFiltros, leerFiltros, pasaFiltros } from "../model/filtros.js";
 import { AuditoriaService } from "../audit/auditoria.service.js";
 import { ErrorApi } from "../common/errores.filter.js";
 import { ALMACEN, type Almacen } from "../database/almacen.js";
@@ -30,6 +31,34 @@ export class PlanesService {
     return this.generar(await this.parametrosDe(cuerpo), ID_SIMULACION, usuario);
   }
 
+  /**
+   * Lo que el navegador mueve en vivo (pesos, cortes, presupuesto y filtros) calculado aquí, porque necesita las personas
+   * de cada inmueble y esas no salen de la API. Devuelve solo agregados: indicadores por nivel, el plan por zona, el
+   * después de cada inmueble (factores y nivel, sin personas) y el costo de atender todo.
+   */
+  async simulacion(cuerpo: unknown, usuario: Usuario): Promise<Simulacion> {
+    const parametros = await this.parametrosDe(cuerpo);
+    const filtros = leerFiltros((cuerpo as { filtros?: unknown } | null)?.filtros);
+    const [calculo, costos] = await Promise.all([this.modelo.calculo(), this.almacen.vigente("costos")]);
+    const antes = reponderar(calculo.resultados, parametros.modelo);
+    const porId = new Map(calculo.inmuebles.map((i) => [i.id_inmueble, i]));
+    const indicadores = calcularIndicadores(
+      { inmuebles: calculo.inmuebles },
+      antes.filter((r) => pasaFiltros(porId.get(r.id_inmueble)!, r.nivel, filtros)),
+      { conFiltros: hayFiltros(filtros) },
+    );
+    const datos = { inmuebles: calculo.inmuebles, zonas: calculo.zonas, costos: costos?.datos ?? [] };
+    const ids = { id_plan: ID_SIMULACION, id_carga: calculo.id_carga, autor: usuario.nombre, fecha: new Date().toISOString() };
+    const { plan, despues } = generarPlan(datos, parametros, ids, antes);
+    const costo_total_cop = generarPlan(datos, { ...parametros, presupuesto_cop: Number.MAX_SAFE_INTEGER }, ids, antes).plan.meta.costo_total_cop;
+    return {
+      indicadores,
+      plan,
+      despues: despues.map(({ id_inmueble, puntaje, nivel, posicion, A, Vf, Vs, E }) => ({ id_inmueble, puntaje, nivel, posicion, A, Vf, Vs, E })),
+      costo_total_cop,
+    };
+  }
+
   /** Calcula y guarda un plan como borrador. */
   guardar(cuerpo: unknown, usuario: Usuario): Promise<Plan> {
     return this.enTurno(async () => {
@@ -48,15 +77,15 @@ export class PlanesService {
     });
   }
 
-  /** Del más antiguo al más reciente. */
-  listar(): Promise<Plan[]> {
-    return this.almacen.planes();
+  /** Del más antiguo al más reciente. Los guardados antes traían personas por intervención: salen sin ellas. */
+  async listar(): Promise<Plan[]> {
+    return (await this.almacen.planes()).map(planSinPersonas);
   }
 
   async obtener(id_plan: string): Promise<Plan> {
     const plan = await this.almacen.plan(id_plan);
     if (!plan) throw new ErrorApi(404, `No existe el plan ${id_plan}`);
-    return plan;
+    return planSinPersonas(plan);
   }
 
   /** Un borrador pasa a aprobado. El plan no se recalcula: se aprueba tal como quedó guardado. */
@@ -91,7 +120,7 @@ export class PlanesService {
    */
   private async generar(parametros: ParametrosPlan, id_plan: string, usuario: Usuario): Promise<Plan> {
     const [calculo, costos] = await Promise.all([this.modelo.calculo(), this.almacen.vigente("costos")]);
-    const antes = reponderar(calculo.resultados, calculo.inmuebles, parametros.modelo);
+    const antes = reponderar(calculo.resultados, parametros.modelo);
     const { plan } = generarPlan(
       { inmuebles: calculo.inmuebles, zonas: calculo.zonas, costos: costos?.datos ?? [] },
       parametros,

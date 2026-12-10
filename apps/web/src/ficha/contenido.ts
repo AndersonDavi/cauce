@@ -2,7 +2,7 @@
 // esto; en real la arma el servidor con las mismas reglas. La ficha es pública: solo lleva la vivienda y su riesgo,
 // nunca datos del hogar (nombres, teléfonos, composición, SISBÉN), por Ley 1581.
 
-import type { EventoHistorico, FichaFamilia, Inmueble, Medida, NivelRiesgo, PlanZona, ResultadoInmueble, TipoAmenaza } from "@cauce/contrato";
+import type { EventoHistorico, FichaFamilia, InmuebleMapa, Medida, NivelRiesgo, PlanZona, ResultadoInmueble, TipoAmenaza } from "@cauce/contrato";
 
 // ---------- Código público ----------
 
@@ -142,7 +142,7 @@ export function medidaDelPlan(zonas: Pick<PlanZona, "inmuebles" | "medida" | "de
 // ---------- Por qué ----------
 
 type EntradaPorque = Pick<
-  Inmueble,
+  InmuebleMapa,
   | "tipo_amenaza"
   | "nivel_amenaza"
   | "distancia_cauce_m"
@@ -219,7 +219,7 @@ export function frasesPorque(inm: EntradaPorque, contribuciones: Aporte[], event
  * Una línea amable. La dirección, la amenaza y el nivel ya están arriba en la hoja: no se repiten. La IA local la
  * redactará más adelante; los parámetros quedan para eso.
  */
-export function textoPlantilla(_inm: Pick<Inmueble, "direccion_aprox" | "barrio" | "tipo_amenaza">, _nivel: NivelRiesgo): string {
+export function textoPlantilla(_inm: Pick<InmuebleMapa, "direccion_aprox" | "barrio" | "tipo_amenaza">, _nivel: NivelRiesgo): string {
   return "Léanla en familia, acuerden a dónde ir y guarden los teléfonos de emergencia.";
 }
 
@@ -233,7 +233,7 @@ export const SI_PASA: Record<TipoAmenaza, { titulo: string; accion: string }> = 
 // ---------- Ficha completa ----------
 
 export interface EntradaFicha {
-  inmueble: Inmueble;
+  inmueble: InmuebleMapa;
   resultado: ResultadoInmueble;
   /** Emergencias registradas en la zona del inmueble. */
   eventosZona: number;

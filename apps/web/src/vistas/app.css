@@ -289,10 +289,15 @@
   gap: var(--esp-2);
   padding: var(--esp-3);
 }
+.indicadores__nota {
+  margin: var(--esp-2) 0 0;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
 .indicadores__fila {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--esp-2);
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--esp-3) var(--esp-4);
 }
 
 /* Lista priorizada */
@@ -371,6 +376,19 @@
   flex-direction: column;
   gap: var(--esp-2);
   margin-top: var(--esp-1);
+}
+.lista__orden {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--esp-3);
+}
+.lista__fin {
+  margin: var(--esp-3) 0 0;
+  padding: var(--esp-3) 0;
+  text-align: center;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+  border-top: 1px solid var(--borde);
 }
 .vacio {
   color: var(--apagado);

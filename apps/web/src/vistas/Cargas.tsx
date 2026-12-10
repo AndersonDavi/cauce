@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Carga, ConjuntoDatos, Hallazgo, TipoHallazgo } from "@cauce/contrato";
 import { Aviso, Boton, Chip, Cifra, descargarArchivo, Esqueleto, IconoCosto, IconoEvento, IconoHogar, IconoInmueble, IconoZona, Pasos, Segmentado, Tarjeta, ZonaArchivo, numero, type Paso } from "../ui";
-import { hogaresVigentesMock, listarCargas, MODO, registrosDe, subirCarga, type DatosConjunto, type ModoCarga, type VersionCarga } from "../api/cliente";
+import { hogaresVigentesMock, inmueblesVigentesMock, listarCargas, MODO, registrosDe, subirCarga, type DatosConjunto, type ModoCarga, type VersionCarga } from "../api/cliente";
 import { diferenciaCargas, plantillaCsv } from "../carga/limpieza";
 import {
   CLAVE,
@@ -340,7 +340,8 @@ export function Cargas() {
     try {
       const numeroCarga = Math.max(0, ...c.historial.map((v) => Number(v.carga.id_carga.replace(/\D/g, "")) || 0)) + 1;
       const vigentes: DatosConjunto = {
-        inmuebles: c.datos.inmuebles,
+        // Mock: el navegador hace de servidor y limpia contra los inmuebles completos que guarda aparte.
+        inmuebles: inmueblesVigentesMock(),
         hogares: hogaresVigentesMock(),
         zonas: c.datos.zonas,
         eventos: c.datos.eventos,

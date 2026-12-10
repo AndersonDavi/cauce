@@ -28,7 +28,6 @@ function elQueQuepa(opciones: string[], maximo: number): string {
 }
 
 export function encargoDeZona(h: HechosZona): Encargo {
-  const dependientes = `${plural(h.menores_5, "menor de 5 años", "menores de 5 años")}, ${plural(h.adultos_mayores, "adulto mayor", "adultos mayores")} y ${plural(h.personas_discapacidad, "persona con discapacidad", "personas con discapacidad")}`;
   const emergencias = h.emergencias
     ? `${plural(h.emergencias, "emergencia registrada", "emergencias registradas")} en la zona, con ${plural(h.viviendas_afectadas, "vivienda afectada", "viviendas afectadas")}; la más reciente, en ${h.ultimo_anio}`
     : "Sin emergencias registradas en la zona";
@@ -39,7 +38,7 @@ export function encargoDeZona(h: HechosZona): Encargo {
     `Inmuebles evaluados en la zona: ${num(h.inmuebles)}`,
     `Inmuebles por nivel de riesgo: ${num(h.por_nivel.critico)} en crítico, ${num(h.por_nivel.alto)} en alto, ${num(h.por_nivel.medio)} en medio y ${num(h.por_nivel.bajo)} en bajo`,
     `Puesto de la zona por inmuebles en riesgo crítico: ${num(h.puesto)} de ${num(h.zonas)} zonas`,
-    `Personas en inmuebles de riesgo crítico o alto: ${num(h.personas)} (${dependientes})`,
+    `Personas en inmuebles de riesgo crítico o alto: ${num(h.personas)}`,
     ...(h.razones.length ? [`Lo que más pesa en el riesgo de esos inmuebles: ${lista(h.razones)}`] : []),
     ...(h.medida ? [`Medida que el modelo asigna a más inmuebles: ${h.medida.etiqueta} (${plural(h.medida.inmuebles, "inmueble", "inmuebles")})`] : []),
     emergencias,
@@ -47,7 +46,7 @@ export function encargoDeZona(h: HechosZona): Encargo {
 
   const plantilla = [
     `${h.nombre_zona} (${h.id_zona}) es una zona de ${AMENAZA[h.tipo_amenaza]} en ${h.localidad} con ${plural(h.por_nivel.critico, "inmueble", "inmuebles")} en riesgo crítico y ${num(h.por_nivel.alto)} en riesgo alto, de ${num(h.inmuebles)} evaluados: ocupa el puesto ${num(h.puesto)} de ${num(h.zonas)} zonas por inmuebles críticos.`,
-    `En los inmuebles de riesgo crítico o alto viven ${plural(h.personas, "persona", "personas")}, entre ellas ${dependientes}.`,
+    `En los inmuebles de riesgo crítico o alto viven ${plural(h.personas, "persona", "personas")}.`,
     ...(h.razones.length ? [`Lo que más pesa en ese riesgo es ${lista(h.razones)}.`] : []),
     ...(h.medida ? [`La medida que el modelo asigna a más inmuebles es ${h.medida.etiqueta.toLowerCase()} (${plural(h.medida.inmuebles, "inmueble", "inmuebles")}).`] : []),
     `${emergencias}.`,

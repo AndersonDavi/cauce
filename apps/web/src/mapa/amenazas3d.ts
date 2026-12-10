@@ -7,7 +7,7 @@
 // Los inmuebles que alcanza cada amenaza cambian de color mientras dura.
 
 import type { ExpressionSpecification, Map as MapaML } from "maplibre-gl";
-import type { FeatureCollection, Inmueble, Posicion, Punto, ZonasGeoJSON } from "@cauce/contrato";
+import type { FeatureCollection, InmuebleMapa, Posicion, Punto, ZonasGeoJSON } from "@cauce/contrato";
 import { BASE_RIO, ardor, capaEscena3d, enPantalla, estadoAgua, estadoDeslizamiento, estadoFuego, filtroEscena, inicioFoco, orillaAgua, reloj, semiancho, type Escena3d, type Ladera, type Rio } from "./escena3d";
 
 const M_LAT = 110_540;
@@ -88,7 +88,7 @@ const DESPRENDIMIENTOS_POR_ZONA = 3;
 /** Un inmueble a menos de estos metros de un foco encendido cuenta como alcanzado por el incendio. */
 const RADIO_FUEGO = 70;
 
-export function datosAmenazas3d(zonas: ZonasGeoJSON, inmuebles: Inmueble[]): DatosAmenazas3d {
+export function datosAmenazas3d(zonas: ZonasGeoJSON, inmuebles: InmuebleMapa[]): DatosAmenazas3d {
   const brasas: DatosAmenazas3d["brasas"] = { type: "FeatureCollection", features: [] };
   const escena: Escena3d = { focos: [], laderas: [], rios: [], lluvias: [] };
   const expuestos: Expuesto[] = [];
