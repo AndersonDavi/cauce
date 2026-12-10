@@ -300,6 +300,11 @@
   flex: 1;
   min-width: 0;
 }
+.ui-lista__detalle {
+  display: block;
+  font-size: var(--texto-xs);
+  color: var(--apagado);
+}
 .ui-lista__marca {
   flex: none;
   color: var(--texto);
@@ -2061,70 +2066,11 @@ a.ui-boton--primario {
   color: var(--apagado);
 }
 
-/* Elegir una persona (ElegirPersona): tarjetas con avatar; la elegida, con borde de tinta. */
-.ui-personas {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-.ui-personas legend {
-  padding: 0;
-  margin-bottom: 6px;
-}
-.ui-personas__lista {
-  display: grid;
-  gap: var(--esp-2);
-  max-height: 220px;
-  overflow-y: auto;
-}
+/* Elegir una persona (ElegirPersona): es un Selector con la foto como ícono; solo falta el aviso de lista vacía. */
 .ui-personas__vacio {
   margin: 0;
   font-size: var(--texto-s);
   color: var(--apagado);
-}
-.ui-persona {
-  display: flex;
-  align-items: center;
-  gap: var(--esp-3);
-  padding: 8px 12px;
-  border: 1px solid var(--borde);
-  border-radius: var(--radio-s);
-  background: var(--elevada);
-  cursor: pointer;
-  transition: border-color var(--rapido), background var(--rapido);
-}
-.ui-persona:hover {
-  background: var(--superficie);
-}
-.ui-persona input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-.ui-persona:has(input:focus-visible) {
-  outline: 2px solid var(--tinta);
-  outline-offset: 2px;
-}
-.ui-persona--elegida {
-  border-color: var(--tinta);
-  box-shadow: inset 0 0 0 1px var(--tinta);
-}
-.ui-persona__texto {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  font-size: var(--texto-s);
-}
-.ui-persona__texto span {
-  font-size: var(--texto-xs);
-  color: var(--apagado);
-}
-.ui-personas--error .ui-persona {
-  border-color: var(--senal-alerta);
 }
 
 /* Calendario (Calendario): mes en rejilla de 7; hoy con borde, el elegido en tinta y los días con marca con su número. */

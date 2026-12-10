@@ -62,6 +62,7 @@ import {
   NumeroAnimado,
   Segmentado,
   Pasos,
+  ElegirPersona,
   Selector,
   Tarjeta,
   VistaPreviaCanal,
@@ -161,6 +162,7 @@ export function SistemaDiseno() {
   const [conjunto, setConjunto] = useState("inmuebles");
   const [amenaza, setAmenaza] = useState("");
   const [barrio, setBarrio] = useState("");
+  const [persona, setPersona] = useState("Laura Gómez");
   const [archivo, setArchivo] = useState<File | null>(null);
   const [errorArchivo, setErrorArchivo] = useState<string | undefined>();
   const [foto, setFoto] = useState<string | null>(FOTO_EJEMPLO);
@@ -295,10 +297,22 @@ export function SistemaDiseno() {
             opciones={(["inundacion", "deslizamiento", "incendio_forestal"] as const).map((a) => ({ valor: a, etiqueta: ETIQUETA_AMENAZA[a], icono: <IconoAmenaza tipo={a} tamano={16} /> }))}
           />
           <Selector etiqueta="Barrio" valor={barrio} onCambio={setBarrio} todas="Todos" opciones={BARRIOS.map((b) => ({ valor: b, etiqueta: b }))} />
+          <ElegirPersona
+            etiqueta="¿Quién va?"
+            obligatorio
+            sinElegir="Elige quién va"
+            valor={persona}
+            onCambio={setPersona}
+            personas={[
+              { id: "Laura Gómez", nombre: "Laura Gómez", foto: null, detalle: "2 visitas ese día" },
+              { id: "Andrés Ruiz", nombre: "Andrés Ruiz", foto: null, detalle: "Sin visitas ese día" },
+            ]}
+          />
         </div>
         <p className="sd__nota">
           La lista sale por encima de todo y se ajusta a los bordes de la pantalla (abre hacia arriba si abajo no cabe). Con más de 7 opciones trae buscador, que
-          ignora tildes y mayúsculas. Las opciones pueden llevar ícono.
+          ignora tildes y mayúsculas. Las opciones pueden llevar ícono y una línea de detalle. <code>{"<ElegirPersona>"}</code> es el mismo desplegable con la foto
+          (o las iniciales) de cada persona; con una sola, la pantalla que lo usa la deja elegida.
         </p>
       </Seccion>
 

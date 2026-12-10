@@ -394,18 +394,23 @@ function DialogoAgendar({ prioridad, zona, funcionarios, agenda, onCerrar, onAge
   useEffect(() => {
     if (prioridad) {
       setFecha(hoyLocal());
-      // Nadie queda elegido de antemano, ni cuando hay uno solo: quien agenda dice a quién se lo asigna.
       setPara("");
       setError(null);
       setErrorPara(undefined);
     }
   }, [prioridad]);
+  // Con un solo funcionario de campo, ya queda elegido (se puede cambiar abriendo el desplegable). La lista puede llegar
+  // después de abrir el diálogo, por eso va aparte.
+  const unico = funcionarios?.length === 1 ? funcionarios[0]!.nombre : null;
+  useEffect(() => {
+    if (prioridad && unico) setPara((actual) => actual || unico);
+  }, [prioridad, unico]);
   const elige = funcionarios !== null;
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
     if (elige && !para) {
       setErrorPara("Elige quién hará la visita.");
-      return document.querySelector<HTMLInputElement>("#agenda-funcionario input")?.focus();
+      return document.querySelector<HTMLButtonElement>("#agenda-funcionario [role=combobox]")?.focus();
     }
     setEnviando(true);
     try {
@@ -458,6 +463,7 @@ function DialogoAgendar({ prioridad, zona, funcionarios, agenda, onCerrar, onAge
                   setErrorPara(undefined);
                 }}
                 error={errorPara}
+                sinElegir="Elige quién va"
                 vacio="No hay funcionarios de campo con acceso. Créalos en Gestores."
                 personas={funcionarios.map((f) => {
                   const n = pendientesDel(f.nombre);

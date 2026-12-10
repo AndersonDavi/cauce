@@ -172,8 +172,10 @@ function ubicarLista(campo: HTMLElement, lista: HTMLElement) {
 export interface OpcionSelector {
   valor: string;
   etiqueta: string;
-  /** Ícono opcional a la izquierda (p. ej. la insignia de una amenaza). */
+  /** Ícono opcional a la izquierda (p. ej. la insignia de una amenaza o la foto de una persona). */
   icono?: ReactNode;
+  /** Una línea más pequeña bajo la etiqueta, solo en la lista (p. ej. cuántas visitas tiene ese día). */
+  detalle?: string;
 }
 
 /**
@@ -383,7 +385,10 @@ export function Selector({ etiqueta, valor, opciones, onCambio, todas = "Todas",
                 onClick={() => elegir(i)}
               >
                 {o.icono}
-                <span className="ui-lista__texto">{o.etiqueta}</span>
+                <span className="ui-lista__texto">
+                  {o.etiqueta}
+                  {o.detalle && <span className="ui-lista__detalle">{o.detalle}</span>}
+                </span>
                 {o.valor === valor && (
                   <svg className="ui-lista__marca" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                     <path d="M5 12.5 10 17 19 7" />
