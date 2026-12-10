@@ -7,7 +7,11 @@ import { Boton, BotonCerrar } from "./componentes";
 
 const ENFOCABLES = 'a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
-export function Dialogo({ abierto, onCerrar, titulo, children, imprimible, ancho = 960 }: { abierto: boolean; onCerrar: () => void; titulo: string; children: ReactNode; imprimible?: boolean; ancho?: number }) {
+/**
+ * `portada`: sin barra de título (el título queda para lectores de pantalla y la X flota arriba a la derecha) y el
+ * contenido centrado en la altura: para una bienvenida que es casi una pantalla propia.
+ */
+export function Dialogo({ abierto, onCerrar, titulo, children, imprimible, ancho = 960, portada }: { abierto: boolean; onCerrar: () => void; titulo: string; children: ReactNode; imprimible?: boolean; ancho?: number; portada?: boolean }) {
   const idTitulo = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const cerrarRef = useRef(onCerrar);
@@ -54,9 +58,9 @@ export function Dialogo({ abierto, onCerrar, titulo, children, imprimible, ancho
         if (e.target === e.currentTarget) onCerrar();
       }}
     >
-      <div ref={panelRef} className="ui-dialogo__panel" style={{ maxWidth: ancho }} role="dialog" aria-modal="true" aria-labelledby={idTitulo} tabIndex={-1} onKeyDown={teclas}>
+      <div ref={panelRef} className={portada ? "ui-dialogo__panel ui-dialogo__panel--portada" : "ui-dialogo__panel"} style={{ maxWidth: ancho }} role="dialog" aria-modal="true" aria-labelledby={idTitulo} tabIndex={-1} onKeyDown={teclas}>
         <header className="ui-dialogo__cabecera">
-          <h2 id={idTitulo} className="ui-dialogo__titulo">
+          <h2 id={idTitulo} className={portada ? "ui-solo-lector" : "ui-dialogo__titulo"}>
             {titulo}
           </h2>
           <BotonCerrar onClick={onCerrar} />

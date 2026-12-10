@@ -1996,34 +1996,101 @@
   background: #fff;
 }
 
-/* Bienvenida de la consulta pública: la pregunta, la dirección y que no se guarda. */
+/* Bienvenida de la consulta pública: portada con el logo, las tres amenazas alrededor y una sola acción principal. */
 .bienvenida {
   display: grid;
+  justify-items: center;
   gap: var(--esp-3);
+  text-align: center;
 }
 .bienvenida p {
   margin: 0;
 }
-.bienvenida__amenazas {
+.bienvenida__sello {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 148px;
+  height: 128px;
+  margin-bottom: var(--esp-2);
+  /* Un halo suave detrás del logo. */
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--senal-alerta) 22%, transparent), transparent);
+}
+.bienvenida__amenaza {
+  position: absolute;
   display: flex;
-  gap: var(--esp-2);
+  border-radius: 50%;
+  box-shadow: 0 6px 16px -6px rgb(0 0 0 / 50%);
+  animation: bienvenida-flotar 3.6s ease-in-out infinite;
+}
+.bienvenida__amenaza--1 {
+  top: 4px;
+  left: 10px;
+}
+.bienvenida__amenaza--2 {
+  top: 0;
+  right: 14px;
+  animation-delay: -1.2s;
+}
+.bienvenida__amenaza--3 {
+  bottom: 2px;
+  right: 30px;
+  animation-delay: -2.4s;
+}
+@keyframes bienvenida-flotar {
+  50% {
+    translate: 0 -5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bienvenida__amenaza {
+    animation: none;
+  }
+}
+.bienvenida__titulo {
+  margin: 0;
+  font-size: clamp(26px, 7vw, 32px);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 .bienvenida__texto {
   color: var(--apagado);
+  font-size: var(--texto-m);
 }
 .bienvenida__buscar {
   display: grid;
   gap: var(--esp-2);
+  width: 100%;
+  margin-top: var(--esp-2);
+  text-align: left;
 }
 .bienvenida__privacidad {
-  padding: 10px 12px;
-  border-radius: var(--radio-s);
-  background: var(--relleno);
-  border-left: 3px solid var(--senal-ok);
-  font-size: var(--texto-s);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radio-pill);
+  background: color-mix(in srgb, var(--senal-ok) 14%, var(--relleno));
+  color: var(--tinta);
+  font-size: var(--texto-xs);
+  text-align: left;
+}
+.bienvenida__privacidad svg {
+  flex: none;
+  color: var(--senal-ok);
 }
 .bienvenida__saltar {
-  justify-self: center;
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  color: var(--apagado);
+  font: inherit;
+  font-size: var(--texto-s);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 /* Celular, consulta pública: todo más compacto para que el mapa y la respuesta quepan sin que la pantalla se sature.

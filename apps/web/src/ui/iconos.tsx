@@ -289,3 +289,19 @@ export const IconoHecha = ({ tamano }: PropsIcono) => (
     <path d="m8.5 12.2 2.4 2.4 4.6-4.8" />
   </Icono>
 );
+
+/** Candado: algo que no se guarda ni se comparte. */
+export const IconoCandado = ({ tamano }: PropsIcono) => (
+  <Icono {...t(tamano)}>
+    <rect x="5" y="11" width="14" height="9" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </Icono>
+);
+
+/** Ubicación del teléfono: una mira. */
+export const IconoUbicacion = ({ tamano }: PropsIcono) => (
+  <Icono {...t(tamano)}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+  </Icono>
+);
