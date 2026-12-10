@@ -23,7 +23,7 @@ export type VistaMapa = "antes" | "despues";
 /** Sesión temporal de diseño: el login acepta campos vacíos. La real vendrá de POST /auth/login. */
 export interface SesionLocal {
   usuario: string;
-  rol: "planeacion" | "campo" | "admin_datos" | "publico";
+  rol: "planeacion" | "campo" | "admin_datos" | "superadmin" | "publico";
 }
 export type Tema = "claro" | "oscuro";
 

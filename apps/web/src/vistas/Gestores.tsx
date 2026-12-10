@@ -1,0 +1,186 @@
+// Cuentas de gestores, solo para el superadministrador (con la API). Crea la cuenta con nombre, correo y rol; al correo
+// llega un enlace para que el gestor elija su clave (vistas/Invitacion.tsx). Mientras no la elija, la cuenta no ingresa.
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import type { Gestor, RolGestor } from "@cauce/contrato";
+import { Aviso, Boton, CampoTexto, Chip, COLOR_ESTADO_CUENTA, Esqueleto, Selector, Tarjeta, fechaLarga, numero } from "../ui";
+import { ErrorGestores, invitarGestor, listarGestores, reenviarInvitacion } from "../api/gestores";
+import "./gestores.css";
+
+const ROLES: { valor: RolGestor; etiqueta: string }[] = [
+  { valor: "planeacion", etiqueta: "Planeación" },
+  { valor: "campo", etiqueta: "Funcionario de campo" },
+  { valor: "admin_datos", etiqueta: "Administrador de datos" },
+];
+const ETIQUETA_ROL: Record<string, string> = { ...Object.fromEntries(ROLES.map((r) => [r.valor, r.etiqueta])), superadmin: "Superadministrador" };
+
+const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+type Errores = Partial<Record<"nombre" | "correo" | "rol", string>>;
+
+export function Gestores() {
+  const [gestores, setGestores] = useState<Gestor[] | null>(null);
+  const [errorLista, setErrorLista] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
+  const [reenviando, setReenviando] = useState<string | null>(null);
+
+  const cargar = useCallback(async () => {
+    try {
+      setGestores(await listarGestores());
+      setErrorLista(null);
+    } catch (e) {
+      setErrorLista(e instanceof Error ? e.message : String(e));
+      setGestores([]);
+    }
+  }, []);
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+
+  const reenviar = async (g: Gestor) => {
+    setReenviando(g.id_usuario);
+    setAviso(null);
+    try {
+      await reenviarInvitacion(g.id_usuario);
+      setAviso({ tipo: "ok", texto: `Se envió un enlace nuevo a ${g.correo}. El anterior ya no sirve.` });
+      await cargar();
+    } catch (e) {
+      setAviso({ tipo: "error", texto: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setReenviando(null);
+    }
+  };
+
+  const invitados = gestores?.filter((g) => g.estado === "invitado").length ?? 0;
+
+  return (
+    <div className="gestores">
+      <div className="gestores__contenido">
+        <div>
+          <h2 className="gestores__titulo">Cuentas de gestores</h2>
+          <p className="gestores__nota">
+            Crea la cuenta con el correo de la persona: le llega un enlace para elegir su clave. El enlace vence en 48 horas y sirve una sola vez; mientras no elija la clave, la cuenta no puede entrar.
+          </p>
+        </div>
+
+        <NuevaCuenta
+          onCreada={(g) => {
+            setAviso({ tipo: "ok", texto: `Cuenta creada para ${g.nombre}. Le llegó a ${g.correo} el enlace para elegir su clave.` });
+            void cargar();
+          }}
+        />
+
+        {aviso && <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso>}
+        {errorLista && <Aviso tipo="error">{errorLista}</Aviso>}
+
+        <section className="gestores__lista-seccion" aria-label="Cuentas">
+          <h3 className="gestores__subtitulo">
+            {gestores ? `${numero(gestores.length)} cuenta${gestores.length === 1 ? "" : "s"}` : "Cuentas"}
+            {invitados > 0 && <span className="gestores__nota"> · {numero(invitados)} esperando su clave</span>}
+          </h3>
+          {!gestores ? (
+            <Esqueleto alto={140} />
+          ) : gestores.length === 0 ? (
+            <p className="gestores__nota">Todavía no hay cuentas.</p>
+          ) : (
+            <ul className="gestores__lista">
+              {gestores.map((g) => (
+                <li key={g.id_usuario}>
+                  <Tarjeta className="gestores__tarjeta">
+                    <div className="gestores__datos">
+                      <strong>{g.nombre}</strong>
+                      <span className="gestores__nota">{g.correo}</span>
+                      <span className="gestores__nota">{ETIQUETA_ROL[g.rol] ?? g.rol}</span>
+                    </div>
+                    <div className="gestores__estado">
+                      <Chip color={COLOR_ESTADO_CUENTA[g.estado]}>{g.estado === "activo" ? "Activa" : "Esperando su clave"}</Chip>
+                      {g.estado === "invitado" && g.invitacion_vence && <span className="gestores__nota">El enlace vence el {fechaHora(g.invitacion_vence)}</span>}
+                      {g.estado === "invitado" && (
+                        <Boton tamano="s" disabled={reenviando === g.id_usuario} onClick={() => void reenviar(g)}>
+                          {reenviando === g.id_usuario ? "Enviando…" : "Enviar otro enlace"}
+                        </Boton>
+                      )}
+                    </div>
+                  </Tarjeta>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/** "10 de diciembre de 2026, 4:30 p. m.": la fecha larga con la hora, para saber cuándo vence un enlace. */
+function fechaHora(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return `${fechaLarga(iso)}, ${d.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })}`;
+}
+
+function NuevaCuenta({ onCreada }: { onCreada: (g: Gestor) => void }) {
+  const [nombre, setNombre] = useState("");
+  const [correo, setCorreo] = useState("");
+  const [rol, setRol] = useState<RolGestor | "">("");
+  const [errores, setErrores] = useState<Errores>({});
+  const [general, setGeneral] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+
+  const enfocar = (e: Errores) => {
+    const primero = (["nombre", "correo", "rol"] as const).find((k) => e[k]);
+    if (!primero) return;
+    const el = document.getElementById(`gestor-${primero}`);
+    el?.scrollIntoView({ block: "center" });
+    (el?.matches("input") ? el : el?.querySelector<HTMLElement>("button, input"))?.focus();
+  };
+
+  const crear = async (ev: FormEvent) => {
+    ev.preventDefault();
+    const e: Errores = {};
+    const n = nombre.trim();
+    if (!n) e.nombre = "Escribe el nombre de la persona.";
+    else if (n.length < 2 || n.length > 80) e.nombre = "Entre 2 y 80 caracteres.";
+    if (!correo.trim()) e.correo = "Escribe su correo: ahí le llega el enlace.";
+    else if (!CORREO.test(correo.trim())) e.correo = "Revisa el correo: falta algo (por ejemplo, la @).";
+    if (!rol) e.rol = "Elige el rol.";
+    setErrores(e);
+    setGeneral(null);
+    if (Object.keys(e).length) return enfocar(e);
+    setEnviando(true);
+    try {
+      const g = await invitarGestor({ nombre: n, correo, rol: rol as RolGestor });
+      setNombre("");
+      setCorreo("");
+      setRol("");
+      onCreada(g);
+    } catch (err) {
+      if (err instanceof ErrorGestores && err.estado === 409) {
+        const e2 = { correo: err.message };
+        setErrores(e2);
+        enfocar(e2);
+      } else setGeneral(err instanceof Error ? err.message : String(err));
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  return (
+    <Tarjeta className="gestores__formulario">
+      <form onSubmit={(e) => void crear(e)} noValidate>
+        <h3 className="gestores__subtitulo">Nueva cuenta</h3>
+        <div className="gestores__campos">
+          <CampoTexto id="gestor-nombre" etiqueta="Nombre" obligatorio valor={nombre} onCambio={setNombre} autoComplete="off" placeholder="María Pérez" error={errores.nombre} />
+          <CampoTexto id="gestor-correo" etiqueta="Correo" tipo="email" obligatorio valor={correo} onCambio={setCorreo} autoComplete="off" placeholder="maria.perez@entidad.gov.co" error={errores.correo} />
+          <div id="gestor-rol">
+            <Selector etiqueta="Rol" obligatorio valor={rol} onCambio={(v) => setRol(v as RolGestor)} opciones={ROLES} todas="Elige el rol" error={errores.rol} />
+          </div>
+        </div>
+        {general && <Aviso tipo="error">{general}</Aviso>}
+        <Boton variante="primario" type="submit" disabled={enviando}>
+          {enviando ? "Enviando la invitación…" : "Crear cuenta y enviar invitación"}
+        </Boton>
+      </form>
+    </Tarjeta>
+  );
+}
