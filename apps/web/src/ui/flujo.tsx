@@ -72,7 +72,7 @@ const MIN_PARTICULAS = 300;
 const CALMA_BORDE = 70;
 
 /** Velocidad y opacidad por defecto (1 = las originales). Lento a propósito: en pantallas grandes el fondo mareaba. */
-export const FLUJO_VELOCIDAD = 0.2;
+export const FLUJO_VELOCIDAD = 0.3;
 export const FLUJO_OPACIDAD = 0.9;
 
 export function Flujo({
