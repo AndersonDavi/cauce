@@ -42,13 +42,20 @@ El plan atiende 14 zonas por $9.975 M, con la combinación de medidas que más r
   </tr>
   <tr>
     <td><strong>Cargar datos.</strong> Cada archivo se limpia solo y queda como versión nueva, con su reporte: qué se corrigió y qué se marcó.</td>
-    <td><strong>Avisos.</strong> Cuando la lluvia pasa el umbral de una zona, Cauce redacta el aviso. Nada sale sin la aprobación de planeación.</td>
+    <td><strong>Avisos.</strong> Cuando la lluvia pasa el umbral de una zona, Cauce redacta el aviso y planeación lo aprueba. Si nadie lo revisa en 10 minutos, el aviso a la zona sale solo; si era falso, se aclara.</td>
   </tr>
   <tr>
     <td colspan="2"><img src="docs/img/publico.webp" alt="Consulta pública: riesgo agregado por zona, sin inmuebles ni hogares"></td>
   </tr>
   <tr>
-    <td colspan="2"><strong>Consulta pública.</strong> Sin cuenta, solo agregados por zona y las alertas activas: ningún inmueble ni ningún dato de las familias (Ley 1581).</td>
+    <td colspan="2"><strong>Consulta pública.</strong> Sin cuenta, solo agregados por zona, las alertas activas y qué hacer si vives ahí: ningún inmueble ni ningún dato de las familias (Ley 1581).</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/celular-ruta.webp" width="300" alt="Celular del funcionario de campo: la ruta del día en el mapa, en orden, con Google Maps"></td>
+    <td align="center"><img src="docs/img/celular-visitas.webp" width="300" alt="Celular del funcionario de campo: visitas por hacer, agenda y hechas"></td>
+  </tr>
+  <tr>
+    <td colspan="2"><strong>En campo, desde el celular.</strong> El funcionario ve su ruta del día en orden (la más urgente y luego la más cercana), la abre en Google Maps y registra la visita: el riesgo de la vivienda se actualiza con lo que vio.</td>
   </tr>
 </table>
 
