@@ -256,6 +256,28 @@ function Territorio({ publico }: { publico: boolean }) {
             </Boton>
           )}
         </div>
+        {/* Pie izquierdo del mapa: la ruta de hoy arriba y las leyendas abajo, en el espacio libre junto a los controles. */}
+        <div className="mapa__pie">
+          {conAgenda && capas.agenda && agendaMapa.ruta.length > 0 && (
+            <div className="mapa__ruta" role="region" aria-label="Ruta de hoy">
+              <span className="mapa__ruta-titulo">
+                Ruta de hoy · {agendaMapa.ruta.length} visita{agendaMapa.ruta.length === 1 ? "" : "s"}
+                {agendaMapa.ruta.some((p) => p.atrasada) && <span className="mapa__ruta-nota"> · incluye atrasadas</span>}
+              </span>
+              <span className="mapa__ruta-nota">
+                {rol === "campo" ? "En orden: la más urgente primero y luego la más cercana." : "De todos los funcionarios, en orden: la más urgente y luego la más cercana."}
+                {agendaMapa.ruta.length > MAXIMO_PARADAS ? ` Google Maps abre las primeras ${MAXIMO_PARADAS}.` : ""}
+              </span>
+              <div className="mapa__ruta-acciones">
+                <BotonEnlace tamano="s" variante="primario" href={enlaceRuta(agendaMapa.ruta)} target="_blank" rel="noopener noreferrer">
+                  Abrir ruta en Google Maps
+                </BotonEnlace>
+                <BotonEnlace tamano="s" href="#/visitas">
+                  Ver agenda
+                </BotonEnlace>
+              </div>
+            </div>
+          )}
         <div className="mapa__leyendas">
           {capas.relieve && (
             <Leyenda titulo="Altura" filas={ALTURAS.slice(0, 5).map((a, i) => ({ color: a.color, etiqueta: i === 4 ? `${a.m} m o más` : `${a.m} m`, forma: "area" as const }))} />
@@ -284,26 +306,7 @@ function Territorio({ publico }: { publico: boolean }) {
             />
           )}
         </div>
-        {conAgenda && capas.agenda && agendaMapa.ruta.length > 0 && (
-          <div className={conPlan ? "mapa__ruta mapa__ruta--alta" : "mapa__ruta"} role="region" aria-label="Ruta de hoy">
-            <span className="mapa__ruta-titulo">
-              Ruta de hoy · {agendaMapa.ruta.length} visita{agendaMapa.ruta.length === 1 ? "" : "s"}
-              {agendaMapa.ruta.some((p) => p.atrasada) && <span className="mapa__ruta-nota"> · incluye atrasadas</span>}
-            </span>
-            <span className="mapa__ruta-nota">
-              {rol === "campo" ? "En orden: la más urgente primero y luego la más cercana." : "De todos los funcionarios, en orden: la más urgente y luego la más cercana."}
-              {agendaMapa.ruta.length > MAXIMO_PARADAS ? ` Google Maps abre las primeras ${MAXIMO_PARADAS}.` : ""}
-            </span>
-            <div className="mapa__ruta-acciones">
-              <BotonEnlace tamano="s" variante="primario" href={enlaceRuta(agendaMapa.ruta)} target="_blank" rel="noopener noreferrer">
-                Abrir ruta en Google Maps
-              </BotonEnlace>
-              <BotonEnlace tamano="s" href="#/visitas">
-                Ver agenda
-              </BotonEnlace>
-            </div>
-          </div>
-        )}
+        </div>
         {conPlan && (
           <button className="mapa__aviso" onClick={() => c.setVistaMapa("antes")}>
             Mapa con el plan ejecutado · ver hoy
