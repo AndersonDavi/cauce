@@ -16,3 +16,11 @@ export const fechaLarga = (iso: string) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : fecha.format(d);
 };
+
+const fechaConHora = new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** Fecha corta con hora: 9 dic 2026, 10:00 a. m. Devuelve el texto tal cual si no es una fecha. */
+export const fechaHora = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : fechaConHora.format(d);
+};
