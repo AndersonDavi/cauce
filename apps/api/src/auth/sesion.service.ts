@@ -68,16 +68,20 @@ export class SesionService {
     // La clave se compara siempre, exista o no el usuario, para que la respuesta tarde lo mismo.
     const claveCorrecta = coincide(clave, cuenta?.clave ?? this.huellaDeRelleno);
     // Una cuenta invitada que aún no elige su clave no entra con ninguna.
-    if (!cuenta?.clave || !claveCorrecta) throw new ErrorApi(401, "Usuario o clave incorrectos");
+    // Una cuenta sin acceso responde igual que una clave equivocada: no se revela que existe.
+    if (!cuenta?.clave || cuenta.desactivada || !claveCorrecta) throw new ErrorApi(401, "Usuario o clave incorrectos");
     return this.sesionDe(cuenta);
   }
 
   /** Usuario de un token válido, o null si el token no sirve (mal firmado, vencido o de un usuario que ya no existe). */
   usuarioDe(token: string): Usuario | null {
     try {
-      const contenido = this.jwt.verify<{ sub?: string }>(token);
+      const contenido = this.jwt.verify<{ sub?: string; g?: number }>(token);
       const cuenta = this.cuentas.find((u) => u.id_usuario === contenido.sub);
-      return cuenta ? publico(cuenta) : null;
+      if (!cuenta || cuenta.desactivada) return null;
+      // Sesiones abiertas antes de quitarle el acceso no vuelven a valer al devolvérselo.
+      if ((contenido.g ?? 0) !== (cuenta.generacion ?? 0)) return null;
+      return publico(cuenta);
     } catch {
       return null;
     }
@@ -108,8 +112,8 @@ export class SesionService {
    */
   pedirRecuperacion(correo: string): void {
     const cuenta = this.cuentaPorCorreo(correo);
-    // Una cuenta invitada elige su primera clave con el enlace de la invitación, no con un código.
-    if (!cuenta?.clave) return;
+    // Una cuenta invitada elige su primera clave con el enlace de la invitación, no con un código; una sin acceso, nada.
+    if (!cuenta?.clave || cuenta.desactivada) return;
     const ahora = Date.now();
     const previa = this.recuperaciones.get(cuenta.id_usuario);
     if (previa && ahora - previa.pedido < ESPERA_ENTRE_CODIGOS_MS) return;
@@ -122,7 +126,7 @@ export class SesionService {
   confirmarRecuperacion(correo: string, codigo: string, nueva: string): Sesion {
     const cuenta = this.cuentaPorCorreo(correo);
     const pendiente = cuenta ? this.recuperaciones.get(cuenta.id_usuario) : undefined;
-    if (!cuenta || !pendiente || Date.now() > pendiente.vence) {
+    if (!cuenta || !pendiente || cuenta.desactivada || Date.now() > pendiente.vence) {
       coincide(codigo, this.huellaDeRelleno);
       if (cuenta) this.recuperaciones.delete(cuenta.id_usuario);
       throw new ErrorApi(400, CODIGO_INVALIDO);
@@ -168,6 +172,23 @@ export class SesionService {
     return this.sesionDe(cuenta);
   }
 
+  /** Nuevo rol de un gestor. Vale desde su siguiente llamada: el rol de cada petición sale de la cuenta, no del token. */
+  cambiarRol(cuenta: Cuenta, rol: Cuenta["rol"]): void {
+    cuenta.rol = rol;
+  }
+
+  /** Le quita el acceso: no ingresa, no recupera la clave y las sesiones que tenía abiertas dejan de valer. */
+  desactivar(cuenta: Cuenta): void {
+    cuenta.desactivada = true;
+    cuenta.generacion = (cuenta.generacion ?? 0) + 1;
+    this.recuperaciones.delete(cuenta.id_usuario);
+  }
+
+  /** Le devuelve el acceso. Las sesiones de antes siguen sin valer: vuelve a ingresar. */
+  reactivar(cuenta: Cuenta): void {
+    cuenta.desactivada = false;
+  }
+
   /** Guarda la foto de perfil. Se entrega como URL de datos: no hay un servidor de archivos aparte. */
   ponerFoto(id_usuario: string, foto: Foto): Usuario {
     const tipo = tipoDeImagen(foto.contenido);
@@ -207,7 +228,7 @@ export class SesionService {
   }
 
   private sesionDe(cuenta: Cuenta): Sesion {
-    return { token: this.jwt.sign({ sub: cuenta.id_usuario, rol: cuenta.rol }), usuario: publico(cuenta) };
+    return { token: this.jwt.sign({ sub: cuenta.id_usuario, rol: cuenta.rol, g: cuenta.generacion ?? 0 }), usuario: publico(cuenta) };
   }
 
   private cuentaPorCorreo(correo: string): Cuenta | undefined {

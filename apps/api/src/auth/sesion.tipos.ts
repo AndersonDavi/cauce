@@ -14,7 +14,14 @@ export interface Huella {
  * Una cuenta: los datos del contrato, el nombre con el que ingresa y la huella de su clave. La clave es null mientras
  * el gestor invitado no la elija: con esa cuenta todavía no se puede ingresar.
  */
-export type Cuenta = Usuario & { usuario: string; clave: Huella | null };
+export type Cuenta = Usuario & {
+  usuario: string;
+  clave: Huella | null;
+  /** El superadministrador le quitó el acceso: no ingresa, no recupera la clave y sus sesiones no valen. */
+  desactivada?: boolean;
+  /** Generación de sus sesiones: va en el token y sube al quitar el acceso, así las sesiones de antes no vuelven a valer. */
+  generacion?: number;
+};
 
 /** El enlace enviado a una cuenta invitada. Se guarda por la huella del token, nunca el token. */
 export interface InvitacionPendiente {

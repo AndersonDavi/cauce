@@ -68,3 +68,12 @@
   align-items: center;
   gap: var(--esp-2);
 }
+.gestores__rol {
+  width: 230px;
+  max-width: 100%;
+  margin-top: 4px;
+}
+/* Sin acceso: la tarjeta se apaga un poco, pero el botón para devolverlo se ve completo. */
+.gestores__tarjeta--sin-acceso .gestores__datos {
+  opacity: 0.6;
+}

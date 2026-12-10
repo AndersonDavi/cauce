@@ -261,3 +261,102 @@ describe("configuración del superadministrador", () => {
     vi.restoreAllMocks();
   });
 });
+
+describe("gestores: cambiar el rol y quitar o devolver el acceso (#74)", () => {
+  let prueba: Prueba;
+  const enlaces = new Map<string, string>();
+  const lista = async (): Promise<Gestor[]> => (await prueba.como("superadmin").get("/api/v1/usuarios").expect(200)).body;
+  const gestor = async (correo: string) => (await lista()).find((g) => g.correo === correo)!;
+  const ingresar = (usuario: string, clave: string) => prueba.publico().post("/api/v1/auth/login").send({ usuario, clave });
+  const conToken = (token: string) => prueba.publico().set("Authorization", `Bearer ${token}`);
+  /** Invita y acepta: devuelve el id y la sesión del gestor nuevo. */
+  const gestorActivo = async (correo: string, rol: string) => {
+    const g = (await prueba.como("superadmin").post("/api/v1/usuarios").send({ nombre: "Eva Mora", correo, rol }).expect(201)).body as Gestor;
+    const token = enlaces.get(correo)!.split("/#/invitacion/")[1];
+    const sesion = (await prueba.publico().post("/api/v1/auth/invitacion/aceptar").send({ token, nueva: "clave-de-eva-2026" }).expect(200)).body as Sesion;
+    return { id: g.id_usuario, token: sesion.token };
+  };
+
+  beforeAll(async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      const cuerpo = JSON.parse(String(init?.body)) as { to: { email: string }[]; textContent: string };
+      const enlace = /https?:\/\/\S+/.exec(cuerpo.textContent)?.[0];
+      if (enlace) enlaces.set(cuerpo.to[0]!.email, enlace);
+      return new Response("{}", { status: 201 });
+    });
+    prueba = await crearPrueba({ BREVO_API_KEY: "clave-de-prueba", CORREO_REMITENTE: "cauce@ejemplo.test", URL_WEB: "https://cauce.ejemplo.test" });
+  });
+  afterAll(async () => {
+    vi.restoreAllMocks();
+    await prueba.app.close();
+  });
+
+  it("solo el superadministrador, y nunca sobre otro superadministrador ni sobre sí mismo", async () => {
+    for (const rol of ["planeacion", "campo", "admin_datos"] as const) {
+      await prueba.como(rol).patch("/api/v1/usuarios/u-campo").send({ rol: "planeacion" }).expect(403);
+      await prueba.como(rol).post("/api/v1/usuarios/u-campo/desactivar").expect(403);
+      await prueba.como(rol).post("/api/v1/usuarios/u-campo/reactivar").expect(403);
+    }
+    expect((await prueba.como("superadmin").post("/api/v1/usuarios/u-superadmin/desactivar").expect(403)).body.error).toMatch(/superadministrador ni la propia/);
+    await prueba.como("superadmin").patch("/api/v1/usuarios/u-superadmin").send({ rol: "campo" }).expect(403);
+    await prueba.como("superadmin").post("/api/v1/usuarios/u-no-existe/desactivar").expect(404);
+    await prueba.como("superadmin").patch("/api/v1/usuarios/u-campo").send({ rol: "superadmin" }).expect(400);
+    await prueba.como("superadmin").patch("/api/v1/usuarios/u-campo").send({}).expect(400);
+  });
+
+  it("el rol nuevo vale desde la siguiente llamada, con la misma sesión", async () => {
+    const eva = await gestorActivo("eva@ejemplo.test", "campo");
+    await conToken(eva.token).post("/api/v1/planes/simular").send({}).expect(403);
+    const r = await prueba.como("superadmin").patch(`/api/v1/usuarios/${eva.id}`).send({ rol: "planeacion" }).expect(200);
+    expect(r.body).toMatchObject({ rol: "planeacion", estado: "activo" });
+    expect((await conToken(eva.token).get("/api/v1/auth/yo").expect(200)).body.rol).toBe("planeacion");
+    await conToken(eva.token).post("/api/v1/planes/simular").send({}).expect(200);
+  });
+
+  it("sin acceso no entra, no recupera la clave y su sesión abierta deja de valer; al devolvérselo vuelve a ingresar", async () => {
+    const eva = (await gestor("eva@ejemplo.test")).id_usuario;
+    const sesion = (await ingresar("eva@ejemplo.test", "clave-de-eva-2026").expect(200)).body as Sesion;
+    const r = await prueba.como("superadmin").post(`/api/v1/usuarios/${eva}/desactivar`).expect(200);
+    expect(r.body).toMatchObject({ estado: "desactivada", invitacion_vence: null });
+    await prueba.como("superadmin").post(`/api/v1/usuarios/${eva}/desactivar`).expect(200);
+
+    await conToken(sesion.token).get("/api/v1/auth/yo").expect(401);
+    expect((await ingresar("eva@ejemplo.test", "clave-de-eva-2026").expect(401)).body.error).toBe("Usuario o clave incorrectos");
+    const antes = enlaces.size;
+    await prueba.publico().post("/api/v1/auth/recuperar").send({ correo: "eva@ejemplo.test" }).expect(204);
+    await new Promise((listo) => setTimeout(listo, 50));
+    expect(enlaces.size).toBe(antes);
+
+    expect((await prueba.como("superadmin").post(`/api/v1/usuarios/${eva}/reactivar`).expect(200)).body.estado).toBe("activo");
+    // La sesión de antes no vuelve a valer; con un ingreso nuevo, sí (aunque sea en el mismo segundo).
+    await conToken(sesion.token).get("/api/v1/auth/yo").expect(401);
+    const nueva = (await ingresar("eva@ejemplo.test", "clave-de-eva-2026").expect(200)).body as Sesion;
+    await conToken(nueva.token).get("/api/v1/auth/yo").expect(200);
+  });
+
+  it("a una cuenta invitada se le anula el enlace; al devolverle el acceso queda invitada y se le manda otro", async () => {
+    const g = (await prueba.como("superadmin").post("/api/v1/usuarios").send({ nombre: "Leo Díaz", correo: "leo@ejemplo.test", rol: "campo" }).expect(201)).body as Gestor;
+    const primero = enlaces.get("leo@ejemplo.test")!.split("/#/invitacion/")[1];
+    await prueba.como("superadmin").post(`/api/v1/usuarios/${g.id_usuario}/desactivar`).expect(200);
+    await prueba.publico().post("/api/v1/auth/invitacion").send({ token: primero }).expect(400);
+    expect((await prueba.como("superadmin").post(`/api/v1/usuarios/${g.id_usuario}/invitacion`).expect(409)).body.error).toMatch(/no tiene acceso/);
+
+    expect((await prueba.como("superadmin").post(`/api/v1/usuarios/${g.id_usuario}/reactivar`).expect(200)).body).toMatchObject({ estado: "invitado", invitacion_vence: null });
+    await prueba.publico().post("/api/v1/auth/invitacion").send({ token: primero }).expect(400);
+    await prueba.como("superadmin").post(`/api/v1/usuarios/${g.id_usuario}/invitacion`).expect(200);
+    const segundo = enlaces.get("leo@ejemplo.test")!.split("/#/invitacion/")[1];
+    expect(segundo).not.toBe(primero);
+    await prueba.publico().post("/api/v1/auth/invitacion").send({ token: segundo }).expect(200);
+  });
+
+  it("deja en la auditoría el cambio de rol y quién quitó o devolvió el acceso", async () => {
+    const detalles = ((await prueba.como("superadmin").get("/api/v1/auditoria").expect(200)).body as EntradaAuditoria[])
+      .filter((e) => e.accion === "cuenta" && e.usuario === "Superadministrador")
+      .map((e) => e.detalle);
+    expect(detalles).toContain("Cambió el rol de eva@ejemplo.test: Funcionario de campo → Planeación");
+    expect(detalles).toContain("Le quitó el acceso a eva@ejemplo.test");
+    expect(detalles).toContain("Le devolvió el acceso a eva@ejemplo.test");
+    // Quitar el acceso dos veces deja una sola entrada.
+    expect(detalles.filter((d) => d === "Le quitó el acceso a eva@ejemplo.test")).toHaveLength(1);
+  });
+});
