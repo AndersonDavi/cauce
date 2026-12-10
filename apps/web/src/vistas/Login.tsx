@@ -7,6 +7,7 @@ import { useCauce, type SesionLocal } from "../estado/cauce";
 import { verificarClaveMock } from "../api/perfil";
 import { ingresar, MODO } from "../api/cliente";
 import { RecuperarClave } from "./RecuperarClave";
+import { Invitacion } from "./Invitacion";
 import "./login.css";
 
 /**
@@ -32,7 +33,8 @@ const ROLES: { valor: SesionLocal["rol"]; etiqueta: string }[] = [
   { valor: "admin_datos", etiqueta: "Administrador de datos" },
 ];
 
-export function Login() {
+/** Con `invitacion` (token del enlace del correo), la tarjeta es la de elegir la clave de una cuenta nueva. */
+export function Login({ invitacion }: { invitacion?: string } = {}) {
   const { iniciarSesion } = useCauce();
   const [usuario, setUsuario] = useState("");
   const [clave, setClave] = useState("");
@@ -82,7 +84,17 @@ export function Login() {
         <p className="login__lema">El territorio ya sabe dónde está el riesgo. Cauce le dice por dónde empezar.</p>
       </section>
 
-      {recuperar ? (
+      {invitacion ? (
+        <Invitacion
+          key={invitacion} // otro enlace, otra tarjeta: sin el error ni la clave del anterior
+          token={invitacion}
+          onIrAlIngreso={() => (location.hash = "/")}
+          onEntrar={(s) => {
+            location.hash = "/";
+            iniciarSesion(s);
+          }}
+        />
+      ) : recuperar ? (
         <RecuperarClave correoInicial={usuario} onVolver={() => setRecuperar(false)} onEntrar={iniciarSesion} />
       ) : (
       <form className="login__tarjeta" onSubmit={(e) => void entrar(e)} noValidate>

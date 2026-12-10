@@ -14,6 +14,7 @@ import {
   IconoPublico,
   IconoSalir,
   IconoVisitas,
+  IconoGestores,
   IconoSistema,
   IconoSol,
   Leyenda,
@@ -49,11 +50,13 @@ import { FichaPublica } from "./ficha/FichaPublica";
 import { useCodigoFicha } from "./ficha/estado";
 import { Avisos } from "./vistas/Avisos";
 import { Visitas } from "./vistas/Visitas";
+import { Gestores } from "./vistas/Gestores";
+import { tokenDeInvitacion } from "./api/gestores";
 import "./vistas/app.css";
 
 type Pestana = "prioridad" | "plan" | "datos";
 
-const ROL: Record<string, string> = { planeacion: "Planeación", campo: "Funcionario de campo", admin_datos: "Administrador de datos" };
+const ROL: Record<string, string> = { planeacion: "Planeación", campo: "Funcionario de campo", admin_datos: "Administrador de datos", superadmin: "Superadministrador" };
 
 const TITULO: Record<Ruta, string> = {
   territorio: "Territorio",
@@ -61,6 +64,7 @@ const TITULO: Record<Ruta, string> = {
   cargas: "Cargar datos",
   avisos: "Avisos",
   visitas: "Visitas de campo",
+  gestores: "Gestores",
   sistema: "Design system",
   perfil: "Mi perfil",
 };
@@ -284,17 +288,34 @@ function GuiaDeUso({ vista, usuario }: { vista: string; usuario: string }) {
   return null;
 }
 
+/** Token de `#/invitacion/<token>`, atento a cambios del hash. */
+function useInvitacion(): string | null {
+  const [token, setToken] = useState(() => tokenDeInvitacion());
+  useEffect(() => {
+    const cambio = () => setToken(tokenDeInvitacion());
+    addEventListener("hashchange", cambio);
+    return () => removeEventListener("hashchange", cambio);
+  }, []);
+  return token;
+}
+
 export function App() {
   const c = useCauce();
   const [ruta, ir] = useRuta();
   const codigoFicha = useCodigoFicha();
 
+  const tokenInvitacion = useInvitacion();
+
   // La ficha para la familia es pública: se abre sin cuenta y sin el marco de la app.
   if (codigoFicha) return <FichaPublica codigo={codigoFicha} />;
+  // El enlace del correo de invitación: el gestor nuevo elige su clave en la pantalla del ingreso.
+  if (tokenInvitacion) return <Login invitacion={tokenInvitacion} />;
   if (!c.sesion) return <Login />;
 
   const soloPublico = c.sesion.rol === "publico";
-  const conVisitas = c.sesion.rol === "campo" || c.sesion.rol === "planeacion";
+  const conVisitas = c.sesion.rol === "campo" || c.sesion.rol === "planeacion" || c.sesion.rol === "superadmin";
+  // Cuentas de gestores: solo el superadministrador, y solo con la API (las cuentas viven en el servidor).
+  const conGestores = c.sesion.rol === "superadmin" && MODO === "real";
   const vista: Ruta = soloPublico && ruta !== "sistema" && ruta !== "perfil" ? "publico" : ruta;
 
   return (
@@ -316,6 +337,7 @@ export function App() {
           ...(soloPublico ? [] : [{ id: "avisos", etiqueta: "Avisos", icono: <IconoAvisos /> }]),
           // Visitas de campo: las registra el funcionario de campo y las consulta planeación (como en la API).
           ...(conVisitas && c.sesion.rol !== "campo" ? [{ id: "visitas", etiqueta: "Visitas", icono: <IconoVisitas /> }] : []),
+          ...(conGestores ? [{ id: "gestores", etiqueta: "Gestores", icono: <IconoGestores /> }] : []),
           // Solo en desarrollo local (vite dev): nunca en el build de producción.
           ...(import.meta.env.DEV ? [{ id: "sistema", etiqueta: "Design system", icono: <IconoSistema /> }] : []),
         ]}
@@ -377,6 +399,10 @@ export function App() {
         ) : vista === "avisos" ? (
           <div className="ui-pagina">
             <Avisos />
+          </div>
+        ) : vista === "gestores" && conGestores ? (
+          <div className="ui-pagina">
+            <Gestores />
           </div>
         ) : vista === "visitas" && conVisitas ? (
           <div className="ui-pagina">

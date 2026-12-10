@@ -466,7 +466,7 @@ export function Avisos() {
   // Borrador abierto a la derecha (lista y detalle, como una bandeja de correo).
   const [elegido, setElegido] = useState<string | null>(null);
   // Solo planeación aprueba: los demás roles ven la bandeja, sin acciones.
-  const puedeAprobar = c.sesion?.rol === "planeacion";
+  const puedeAprobar = c.sesion?.rol === "planeacion" || c.sesion?.rol === "superadmin";
 
   const zonas = useMemo(() => {
     const m = new Map<string, ZonaInfo>();

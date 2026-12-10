@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-export type Ruta = "territorio" | "publico" | "cargas" | "avisos" | "visitas" | "sistema" | "perfil";
+export type Ruta = "territorio" | "publico" | "cargas" | "avisos" | "visitas" | "gestores" | "sistema" | "perfil";
 
 // El design system es una herramienta de desarrollo: solo existe con `vite dev`. En un build, #/sistema cae a la vista normal.
-const RUTAS: Ruta[] = ["territorio", "publico", "cargas", "avisos", "visitas", ...(import.meta.env.DEV ? (["sistema"] as const) : []), "perfil"];
+const RUTAS: Ruta[] = ["territorio", "publico", "cargas", "avisos", "visitas", "gestores", ...(import.meta.env.DEV ? (["sistema"] as const) : []), "perfil"];
 
 function leer(): Ruta {
   const r = location.hash.replace(/^#\/?/, "") as Ruta;

@@ -84,6 +84,16 @@ export const IconoAvisos = () => (
   </Icono>
 );
 
+/** Gestores: dos personas. */
+export const IconoGestores = () => (
+  <Icono>
+    <circle cx="9" cy="8" r="3" />
+    <path d="M3.5 19a5.5 5.5 0 0 1 11 0" />
+    <circle cx="17" cy="9" r="2.5" />
+    <path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5" />
+  </Icono>
+);
+
 /** Visitas de campo: tablero con una marca de revisado. */
 export const IconoVisitas = () => (
   <Icono>

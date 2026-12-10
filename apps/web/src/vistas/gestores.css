@@ -1,0 +1,70 @@
+/* Cuentas de gestores (superadministrador). Los componentes son de src/ui; aquí solo la disposición. */
+
+.gestores {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--esp-4);
+  background: var(--superficie);
+}
+.gestores__contenido {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+}
+.gestores__titulo {
+  margin: 0 0 4px;
+  font-size: var(--texto-l);
+}
+.gestores__subtitulo {
+  margin: 0 0 var(--esp-2);
+  font-size: var(--texto-m);
+}
+.gestores__nota {
+  margin: 0;
+  font-size: var(--texto-xs);
+  font-weight: 400;
+  color: var(--apagado);
+}
+.gestores__formulario form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--esp-3);
+}
+.gestores__campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--esp-3);
+  width: 100%;
+}
+.gestores__lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gestores__tarjeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2) var(--esp-3);
+  font-size: var(--texto-s);
+}
+.gestores__datos {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.gestores__estado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}

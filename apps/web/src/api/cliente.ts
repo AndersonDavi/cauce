@@ -71,7 +71,10 @@ export function vigilarSesion(alVencer: () => void): () => void {
  * Ingreso con la API (modo real): POST /auth/login. Guarda el token de sesión que usan las demás llamadas y devuelve el
  * rol que dice el servidor (no el que se elige en el formulario).
  */
-export async function ingresar(usuario: string, clave: string): Promise<{ usuario: string; rol: "planeacion" | "campo" | "admin_datos" }> {
+/** Rol de una cuenta con clave (no la consulta pública). */
+export type RolCuenta = "planeacion" | "campo" | "admin_datos" | "superadmin";
+
+export async function ingresar(usuario: string, clave: string): Promise<{ usuario: string; rol: RolCuenta }> {
   const r = await fetch(`${PREFIJO_API}/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -81,7 +84,7 @@ export async function ingresar(usuario: string, clave: string): Promise<{ usuari
     const cuerpo = (await r.json().catch(() => null)) as { error?: string } | null;
     throw new Error(r.status === 401 ? "Usuario o contraseña incorrectos." : (cuerpo?.error ?? `${r.status} al ingresar`));
   }
-  const d = (await r.json()) as { token: string; usuario: { rol: "planeacion" | "campo" | "admin_datos" } };
+  const d = (await r.json()) as { token: string; usuario: { rol: RolCuenta } };
   localStorage.setItem("cauce.token", d.token);
   return { usuario: usuario.trim(), rol: d.usuario.rol };
 }
@@ -209,7 +212,7 @@ export async function pedirCodigo(correo: string): Promise<void> {
 }
 
 /** Clave olvidada, paso 2: POST /auth/recuperar/confirmar. Cambia la clave y abre la sesión, como el ingreso. */
-export async function confirmarCodigo(correo: string, codigo: string, nueva: string): Promise<{ usuario: string; rol: "planeacion" | "campo" | "admin_datos" }> {
+export async function confirmarCodigo(correo: string, codigo: string, nueva: string): Promise<{ usuario: string; rol: RolCuenta }> {
   const r = await fetch(`${PREFIJO_API}/auth/recuperar/confirmar`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -219,7 +222,7 @@ export async function confirmarCodigo(correo: string, codigo: string, nueva: str
     const cuerpo = (await r.json().catch(() => null)) as { error?: string } | null;
     throw new Error(cuerpo?.error ?? `${r.status} al cambiar la clave`);
   }
-  const d = (await r.json()) as { token: string; usuario: { rol: "planeacion" | "campo" | "admin_datos"; correo?: string } };
+  const d = (await r.json()) as { token: string; usuario: { rol: RolCuenta; correo?: string } };
   localStorage.setItem("cauce.token", d.token);
   return { usuario: correo.trim(), rol: d.usuario.rol };
 }
