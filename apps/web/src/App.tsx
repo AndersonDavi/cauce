@@ -313,7 +313,8 @@ export function App() {
         pie={
           <>
             <BotonRiel etiqueta={c.tema === "oscuro" ? "Claro" : "Oscuro"} icono={c.tema === "oscuro" ? <IconoSol /> : <IconoLuna />} onClick={() => c.setTema(c.tema === "oscuro" ? "claro" : "oscuro")} />
-            <BotonRiel etiqueta="Salir" icono={<IconoSalir />} onClick={c.cerrarSesion} />
+            {/* Sin cuenta no hay sesión que cerrar: el botón lleva al ingreso. */}
+            <BotonRiel etiqueta={soloPublico ? "Ingresar" : "Salir"} icono={<IconoSalir />} onClick={c.cerrarSesion} />
           </>
         }
       />
@@ -330,15 +331,21 @@ export function App() {
               {c.datos.carga.id_carga} · {numero(c.datos.carga.inmuebles)} inmuebles{MODO === "mock" ? " · datos de ejemplo" : ""}
             </span>
           )}
+          {/* La consulta pública no es una cuenta: en vez del menú de usuario, un botón directo al ingreso. */}
+          {soloPublico ? (
+            <Boton variante="primario" tamano="s" className="barra__ingresar" onClick={c.cerrarSesion}>
+              Ingresar
+            </Boton>
+          ) : (
           <MenuUsuario
-            nombre={soloPublico ? "Consulta pública" : (c.perfil?.nombre ?? (c.sesion.usuario || "Usuario de prueba"))}
+            nombre={c.perfil?.nombre ?? (c.sesion.usuario || "Usuario de prueba")}
             correo={c.perfil?.correo}
             foto={c.perfil?.foto_url ?? null}
-            rol={soloPublico ? "sin cuenta" : (ROL[c.sesion.rol] ?? c.sesion.rol)}
-            onPerfil={soloPublico ? undefined : () => ir("perfil")}
+            rol={ROL[c.sesion.rol] ?? c.sesion.rol}
+            onPerfil={() => ir("perfil")}
             onSalir={c.cerrarSesion}
             extra={
-              !soloPublico && GUIAS[vista] ? (
+              GUIAS[vista] ? (
                 <button type="button" role="menuitem" className="ui-usuario__opcion" onClick={repetirGuia}>
                   <IconoGuia />
                   Ver la guía de esta pantalla
@@ -346,6 +353,7 @@ export function App() {
               ) : undefined
             }
           />
+          )}
         </header>
         {vista === "sistema" ? (
           <SistemaDiseno />
