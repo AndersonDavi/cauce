@@ -2059,12 +2059,23 @@
   color: var(--apagado);
   font-size: var(--texto-m);
 }
+/* Margenes que le ganan a «.bienvenida p { margin: 0 }». */
+.bienvenida .bienvenida__texto {
+  margin-top: calc(-1 * var(--esp-1));
+}
+.bienvenida .bienvenida__privacidad {
+  margin-top: var(--esp-1);
+}
+/* Ritmo: el título y su línea van juntos; el formulario se separa más, y dentro, campo y botones con el mismo aire. */
 .bienvenida__buscar {
   display: grid;
-  gap: var(--esp-2);
+  gap: var(--esp-3);
   width: 100%;
-  margin-top: var(--esp-2);
+  margin-top: var(--esp-3);
   text-align: left;
+}
+.bienvenida__buscar .ui-campo {
+  gap: 6px;
 }
 /* Campo y botones del mismo alto y la misma forma (píldora), para que se lean como un solo bloque. */
 .bienvenida__buscar .ui-input {

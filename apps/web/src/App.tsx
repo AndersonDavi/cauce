@@ -21,7 +21,7 @@ import {
   MenuOpciones,
   IconoFiltro,
   IconoPanel,
-  IconoRelieve,
+  IconoAjustes,
   IconoGuia,
   Marca,
   MenuUsuario,
@@ -184,7 +184,8 @@ function Territorio({ publico }: { publico: boolean }) {
   const menuCapas = (
     <MenuOpciones
       etiqueta={<span className="mapa__texto-control">Capas</span>}
-      icono={<IconoRelieve />}
+      // Una tuerca: se entiende como «ajustes del mapa» sin leer; la montaña se confundía con el relieve.
+      icono={<IconoAjustes tamano={18} />}
       titulo="Qué se ve en el mapa"
       opciones={[
         { id: "relieve", etiqueta: "Relieve (altura del terreno)", activa: capas.relieve },
