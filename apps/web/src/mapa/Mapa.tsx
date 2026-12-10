@@ -63,7 +63,14 @@ export interface MapaProps {
   capas: CapasMapa;
   /** Visitas agendadas pendientes: las de hoy con su número en la ruta, unidas por una línea; las de otro día, sin número. */
   agenda?: PuntoAgenda[];
+  /** Vista pública: el punto de «¿mi casa está en una zona de riesgo?». Pin que se arrastra; `volar` lleva el mapa a él. */
+  lugar?: { lon: number; lat: number; volar?: boolean } | null;
+  /** Vista pública: tocar el mapa, soltar el pin o el botón de ubicación del mapa ponen el punto ahí. */
+  onLugar?: (lon: number, lat: number, origen: "mapa" | "gps") => void;
 }
+
+/** Pide al mapa de la vista pública poner el pin en el centro de lo que se ve (botón «Marcar en el mapa» del panel). */
+export const EVENTO_PIN_CENTRO = "cauce:pin-centro";
 
 /** Capas que se pueden ocultar. Relieve: color según la altura del terreno y sombras marcadas, para ver laderas. */
 export interface CapasMapa {
@@ -602,6 +609,15 @@ export function Mapa(props: MapaProps) {
       const id = e.features?.[0]?.properties?.id as string | undefined;
       if (id) ultimas.current.onSeleccion(id);
     });
+    // Vista pública: tocar el mapa pone ahí el pin de «mi casa»; el botón de ubicación pide permiso y lo pone donde está.
+    m.on("click", (e) => {
+      if (ultimas.current.soloZonas && ultimas.current.onLugar) ultimas.current.onLugar(e.lngLat.lng, e.lngLat.lat, "mapa");
+    });
+    if (props.soloZonas && props.onLugar) {
+      const gps = new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true, timeout: 12_000 }, trackUserLocation: false, showAccuracyCircle: true });
+      m.addControl(gps, "top-right");
+      gps.on("geolocate", (p: GeolocationPosition) => ultimas.current.onLugar?.(p.coords.longitude, p.coords.latitude, "gps"));
+    }
     // Celular: la ficha es una hoja sobre el mapa; tocar el mapa fuera de un inmueble o una visita la cierra.
     m.on("click", (e) => {
       if (!ultimas.current.seleccion || !matchMedia("(max-width: 900px)").matches) return;
@@ -758,6 +774,45 @@ export function Mapa(props: MapaProps) {
     const inm = props.inmuebles.find((i) => i.id_inmueble === props.seleccion);
     if (inm) m.easeTo({ center: [inm.longitud, inm.latitud], zoom: Math.max(m.getZoom(), 16), duration: 800, offset: [-tapadoPorFicha(contenedor.current) / 2, 0] });
   }, [props.seleccion, props.inmuebles]);
+
+  // Vista pública: el pin de «mi casa». Se arrastra; al soltarlo, el punto pasa a donde quedó.
+  const pin = useRef<maplibregl.Marker | null>(null);
+  useEffect(() => {
+    const m = mapa.current;
+    const l = props.lugar;
+    if (!m) return;
+    if (!l) {
+      pin.current?.remove();
+      pin.current = null;
+      return;
+    }
+    if (!pin.current) {
+      const el = document.createElement("div");
+      el.className = "mapa__pin";
+      el.append(document.createElement("span"));
+      el.title = "Tu casa: arrástralo para ajustarlo";
+      el.setAttribute("aria-label", "Tu casa en el mapa");
+      pin.current = new maplibregl.Marker({ element: el, draggable: true, anchor: "bottom" }).setLngLat([l.lon, l.lat]).addTo(m);
+      pin.current.on("dragend", () => {
+        const p = pin.current!.getLngLat();
+        ultimas.current.onLugar?.(p.lng, p.lat, "mapa");
+      });
+    } else pin.current.setLngLat([l.lon, l.lat]);
+    // Si el mapa aún no carga, su encuadre inicial taparía el vuelo: se vuela después.
+    const volar = () => m.easeTo({ center: [l.lon, l.lat], zoom: Math.max(m.getZoom(), 15.5), duration: 900 });
+    if (l.volar) {
+      if (cargado.current) volar();
+      else m.once("load", volar);
+    }
+  }, [props.lugar]);
+  useEffect(() => {
+    const centro = () => {
+      const c = mapa.current?.getCenter();
+      if (c) ultimas.current.onLugar?.(c.lng, c.lat, "mapa");
+    };
+    addEventListener(EVENTO_PIN_CENTRO, centro);
+    return () => removeEventListener(EVENTO_PIN_CENTRO, centro);
+  }, []);
 
   // Vista pública o filtro de zona: encuadrar.
   useEffect(() => {

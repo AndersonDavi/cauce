@@ -1,0 +1,195 @@
+// «¿Tu casa está en una zona de riesgo?»: arriba de la consulta pública. Se escribe la dirección o el barrio, se usa la
+// ubicación del teléfono o se toca el mapa; el punto queda en el mapa y aquí se dice en qué zona cae y cómo recibir sus
+// alertas. La dirección se ubica en el navegador y no se manda a ningún lado (Ley 1581).
+
+import { useMemo, useRef, useState, type FormEvent } from "react";
+import { Boton, BotonEnlace, CampoTexto, COLOR_NIVEL, ETIQUETA_AMENAZA, IconoAmenaza, numero } from "../ui";
+import { useCauce } from "../estado/cauce";
+import { useResumenPublico } from "../vistas/Publico";
+import { centrosZonas } from "../mapa/geometrias";
+import { EVENTO_PIN_CENTRO } from "../mapa/Mapa";
+import { ponerLugar, useLugarPublico } from "./estado";
+import { enlaceWhatsapp, hayCanalWhatsapp } from "./canal";
+import { buscarBarrio, leerDireccion, sinTildes, ubicarDireccion, zonasDelPunto, type BarrioPunto, type Esquinas, type Lugar, type ZonaDelPunto } from "./ubicar";
+
+// Los dos archivos se bajan la primera vez que alguien busca, no al abrir la página.
+let esquinas: Promise<Esquinas> | null = null;
+let barrios: Promise<BarrioPunto[]> | null = null;
+const base = import.meta.env.BASE_URL;
+const cargarEsquinas = () =>
+  (esquinas ??= fetch(`${base}esquinas.json`).then((r) => {
+    if (!r.ok) throw new Error("esquinas");
+    return r.json() as Promise<Esquinas>;
+  }));
+const cargarBarrios = () =>
+  (barrios ??= fetch(`${base}barrios.geojson`)
+    .then((r) => r.json() as Promise<{ features: { properties: { nombre: string }; geometry: { coordinates: [number, number] } }[] }>)
+    .then((g) => g.features.map((f) => ({ nombre: f.properties.nombre, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }))));
+
+const NO_ENCONTRADA = "No encontramos esa dirección. Escríbela como «Calle 72 # 41C-64», prueba con el nombre de tu barrio o toca el mapa donde vives.";
+
+export function MiZona() {
+  const { datos, publico } = useCauce();
+  const zonasGeo = datos?.zonas ?? publico?.zonas ?? null;
+  const resumen = useResumenPublico();
+  const lugar = useLugarPublico();
+  const [texto, setTexto] = useState("");
+  const [error, setError] = useState("");
+  const [buscando, setBuscando] = useState<"" | "texto" | "gps">("");
+  const campo = useRef<HTMLDivElement>(null);
+
+  const enfocarCampo = () => campo.current?.querySelector("input")?.focus();
+
+  async function buscar(e: FormEvent) {
+    e.preventDefault();
+    const q = texto.trim();
+    if (!q) {
+      setError("Escribe tu dirección o el nombre de tu barrio.");
+      enfocarCampo();
+      return;
+    }
+    setError("");
+    setBuscando("texto");
+    try {
+      const encontrado = await ubicar(q);
+      if (encontrado) ponerLugar({ ...encontrado, volar: true });
+      else {
+        setError(NO_ENCONTRADA);
+        enfocarCampo();
+      }
+    } catch {
+      setError("No pudimos cargar el mapa de calles. Revisa la conexión e inténtalo de nuevo, o toca el mapa donde vives.");
+    } finally {
+      setBuscando("");
+    }
+  }
+
+  /** Dirección; si no tiene esa forma, un barrio de las zonas (los del sample) y luego uno de los 181 del POT. */
+  async function ubicar(q: string): Promise<Lugar | null> {
+    const d = leerDireccion(q);
+    if (d) return ubicarDireccion(d, await cargarEsquinas());
+    const nq = sinTildes(q).replace(/^barrio\s+/, "");
+    const deZona = resumen.find((z) => z.barrios.some((b) => sinTildes(b) === nq || (nq.length >= 4 && sinTildes(b).startsWith(nq))));
+    if (deZona && zonasGeo) {
+      const centro = centrosZonas(zonasGeo).features.find((f) => f.properties.id_zona === deZona.id_zona);
+      const nombre = deZona.barrios.find((b) => sinTildes(b).startsWith(nq)) ?? q;
+      if (centro) return { lon: centro.geometry.coordinates[0]!, lat: centro.geometry.coordinates[1]!, descripcion: `barrio ${nombre}`, exacto: false };
+    }
+    const b = buscarBarrio(q, await cargarBarrios());
+    return b ? { lon: b.lon, lat: b.lat, descripcion: `barrio ${b.nombre}`, exacto: false } : null;
+  }
+
+  function miUbicacion() {
+    if (!("geolocation" in navigator)) return setError("Este navegador no comparte la ubicación. Escribe tu dirección o toca el mapa.");
+    setError("");
+    setBuscando("gps");
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setBuscando("");
+        ponerLugar({ lon: p.coords.longitude, lat: p.coords.latitude, descripcion: "tu ubicación", exacto: p.coords.accuracy < 60, volar: true });
+      },
+      () => {
+        setBuscando("");
+        setError("No pudimos leer tu ubicación (quizá falta el permiso). Escribe tu dirección o toca el mapa donde vives.");
+      },
+      { enableHighAccuracy: true, timeout: 12_000 },
+    );
+  }
+
+  return (
+    <section className="mi-zona" aria-label="¿Tu casa está en una zona de riesgo?">
+      <h3 className="mi-zona__titulo">¿Tu casa está en una zona de riesgo?</h3>
+      <form className="mi-zona__buscar" onSubmit={buscar} noValidate>
+        <div ref={campo} className="mi-zona__campo">
+          <CampoTexto
+            etiqueta="Tu dirección o tu barrio"
+            valor={texto}
+            onCambio={(v) => {
+              setTexto(v);
+              if (error) setError("");
+            }}
+            placeholder="Calle 72 # 41C-64 o Rebolo"
+            autoComplete="street-address"
+            obligatorio
+            error={error}
+            ayuda="O toca el mapa donde vives: el pin se puede arrastrar."
+          />
+        </div>
+        <div className="mi-zona__acciones">
+          <Boton type="submit" variante="primario" tamano="s" disabled={!!buscando}>
+            {buscando === "texto" ? "Buscando…" : "Buscar"}
+          </Boton>
+          <Boton tamano="s" onClick={miUbicacion} disabled={!!buscando}>
+            {buscando === "gps" ? "Ubicando…" : "Usar mi ubicación"}
+          </Boton>
+          <Boton tamano="s" variante="fantasma" onClick={() => dispatchEvent(new Event(EVENTO_PIN_CENTRO))}>
+            Marcar en el mapa
+          </Boton>
+        </div>
+      </form>
+      <p className="publico__sub">Tu dirección no sale de este teléfono: se ubica aquí mismo y no se guarda.</p>
+      {lugar && zonasGeo && <Resultado lugar={lugar} zonas={zonasDelPunto(zonasGeo, lugar.lon, lugar.lat)} />}
+    </section>
+  );
+}
+
+const TEXTO_RELACION: Record<ZonaDelPunto["relacion"], string> = {
+  alta: "Está en el área de amenaza alta de",
+  media: "Está en el área de amenaza media de",
+  cerca: "Está cerca de",
+};
+const COLOR_RELACION: Record<ZonaDelPunto["relacion"], string> = { alta: COLOR_NIVEL.critico, media: COLOR_NIVEL.alto, cerca: COLOR_NIVEL.medio };
+
+function Resultado({ lugar, zonas }: { lugar: Lugar; zonas: ZonaDelPunto[] }) {
+  const { filtros, setFiltros } = useCauce();
+  const resumen = useResumenPublico();
+  const alerta = useMemo(() => new Set(resumen.filter((z) => z.alerta_activa).map((z) => z.id_zona)), [resumen]);
+  const principal = zonas[0] ?? null;
+
+  return (
+    <div className="mi-zona__resultado ui-aparecer" role="status" style={{ borderLeftColor: principal ? COLOR_RELACION[principal.relacion] : COLOR_NIVEL.bajo }}>
+      <p className="publico__sub">
+        Tu punto: {lugar.descripcion}
+        {!lugar.exacto && " (aproximado)"}.{" "}
+        <button type="button" className="mi-zona__quitar" onClick={() => ponerLugar(null)}>
+          Quitar
+        </button>
+      </p>
+      {zonas.length === 0 ? (
+        <p>
+          <strong>Este punto no está en ninguna zona de amenaza mapeada.</strong> Igual puedes recibir las alertas de la ciudad.
+        </p>
+      ) : (
+        zonas.map((z) => (
+          <p key={z.id_zona} className="mi-zona__veredicto">
+            <IconoAmenaza tipo={z.tipo_amenaza} tamano={18} />{" "}
+            <span>
+              <strong style={{ color: COLOR_RELACION[z.relacion] }}>
+                {TEXTO_RELACION[z.relacion]} {z.nombre_zona}
+                {z.relacion === "cerca" && ` (a ${numero(z.distancia)} m)`}
+              </strong>
+              <br />
+              <span className="publico__sub">
+                Amenaza de {ETIQUETA_AMENAZA[z.tipo_amenaza].toLowerCase()}
+                {alerta.has(z.id_zona) && " · hay alerta por lluvia ahora"}
+              </span>
+            </span>
+          </p>
+        ))
+      )}
+      <div className="publico__llamar">
+        {hayCanalWhatsapp && (
+          <BotonEnlace variante="primario" tamano="s" href={enlaceWhatsapp(principal)} target="_blank" rel="noopener noreferrer">
+            Recibir alertas por WhatsApp
+          </BotonEnlace>
+        )}
+        {principal && filtros.id_zona !== principal.id_zona && (
+          <Boton tamano="s" onClick={() => setFiltros({ ...filtros, id_zona: principal.id_zona })}>
+            Qué hacer si vives aquí
+          </Boton>
+        )}
+      </div>
+      {hayCanalWhatsapp && <p className="publico__sub">Se abre WhatsApp con el mensaje listo: al enviarlo quedas suscrito a los avisos de {principal ? "esa zona" : "la ciudad"}. Para salir, escribe «salir».</p>}
+    </div>
+  );
+}

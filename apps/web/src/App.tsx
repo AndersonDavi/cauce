@@ -43,6 +43,11 @@ import { Perfil } from "./vistas/Perfil";
 import { Asistente } from "./vistas/Asistente";
 import { Datos } from "./vistas/Datos";
 import { Publico, useResumenPublico } from "./vistas/Publico";
+import { ponerLugar, useLugarPublico } from "./publico/estado";
+
+/** Vista pública: un toque o un arrastre en el mapa, o su botón de ubicación, ponen ahí el punto de «mi casa». */
+const marcarLugar = (lon: number, lat: number, origen: "mapa" | "gps") =>
+  ponerLugar({ lon, lat, descripcion: origen === "gps" ? "tu ubicación" : "marcado en el mapa", exacto: true });
 import { TRAMOS_ZONA, tramoZona } from "./api/publico";
 import { Plan } from "./vistas/Plan";
 import { Login } from "./vistas/Login";
@@ -154,6 +159,7 @@ function Territorio({ publico }: { publico: boolean }) {
   );
   // Consulta pública: cada zona en el color de su riesgo agregado (en vez del mapa de calor por inmueble).
   const resumenPublico = useResumenPublico();
+  const lugarPublico = useLugarPublico();
   const riesgoZona = useMemo(() => Object.fromEntries(resumenPublico.map((z) => [z.id_zona, COLOR_NIVEL[tramoZona(z).nivel]])), [resumenPublico]);
 
   const cambiarModo = (m: ModoMapa) => {
@@ -319,6 +325,8 @@ function Territorio({ publico }: { publico: boolean }) {
             soloZonas={publico}
             riesgoZona={publico ? riesgoZona : null}
             agenda={conAgenda ? agendaMapa.todos : []}
+            lugar={publico ? lugarPublico : null}
+            onLugar={publico ? marcarLugar : undefined}
           />
         ) : (
           <Esqueleto ancho="100%" alto="100%" style={{ borderRadius: 0 }} />

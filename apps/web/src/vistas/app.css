@@ -1687,6 +1687,10 @@
   flex-direction: column;
   gap: var(--esp-2);
 }
+/* Consulta pública: el botón de ubicación de MapLibre va bajo la info; la columna baja un botón más. */
+.mapa:has(.maplibregl-ctrl-geolocate) .mapa__columna {
+  top: calc(var(--margen-mapa) + 170px);
+}
 .mapa__ruta-flotante {
   position: relative;
 }
@@ -1801,6 +1805,85 @@
   .barra__carga ~ * {
     margin-left: 0;
   }
+}
+
+/* Consulta pública: «¿Tu casa está en una zona de riesgo?», arriba de la lista de zonas. */
+.mi-zona {
+  display: grid;
+  gap: var(--esp-2);
+  padding: var(--esp-3);
+  border-radius: var(--radio-s);
+  background: var(--elevada);
+  border: 1px solid var(--borde);
+}
+.mi-zona__titulo {
+  margin: 0;
+  font-size: var(--texto-m);
+}
+.mi-zona__buscar {
+  display: grid;
+  gap: var(--esp-2);
+}
+.mi-zona__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mi-zona__resultado {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--tinta);
+  border-radius: var(--radio-s);
+  background: var(--relleno);
+  font-size: var(--texto-s);
+}
+.mi-zona__resultado p {
+  margin: 0;
+}
+.mi-zona__veredicto {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.mi-zona__quitar {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* El pin de «mi casa»: una gota con el punto blanco, que se agarra para moverla. MapLibre posiciona el elemento de
+   afuera con transform; la gota va adentro para que su giro no mueva el pin. */
+.mapa__pin {
+  width: 34px;
+  height: 40px;
+  display: grid;
+  place-items: start center;
+  cursor: grab;
+}
+.mapa__pin:active {
+  cursor: grabbing;
+}
+.mapa__pin > span {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  margin-top: 2px;
+  border-radius: 50% 50% 50% 0;
+  background: #1f6feb;
+  border: 3px solid #fff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 40%);
+  transform: rotate(-45deg);
+}
+.mapa__pin > span::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: #fff;
 }
 
 /* Consulta pública: «Qué hacer si vives aquí», bajo la zona elegida. */
